@@ -6,6 +6,7 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 func RunRead(read func(gray []byte, width, height int)) {
@@ -28,4 +29,5 @@ func RunRead(read func(gray []byte, width, height int)) {
 		read(g.Pix, g.Rect.Dx(), g.Rect.Dy())
 	}
 	report()
+	runtime.KeepAlive(read)
 }
