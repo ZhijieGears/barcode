@@ -6,6 +6,7 @@ package rustcall
 #include <stdint.h>
 int32_t barcode_encode(uint32_t lib, uint32_t sym, int32_t ecc, uint32_t flags, const uint8_t *data, uint32_t len,
 	uint8_t *out, uint32_t cap);
+int32_t barcode_read(const uint8_t *gray, uint32_t width, uint32_t height, uint8_t *out, uint32_t cap);
 */
 import "C"
 
@@ -18,6 +19,7 @@ import (
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 const (
@@ -74,12 +76,45 @@ func Cgo(r Request) []byte {
 	return append([]byte(nil), out[:n]...)
 }
 
+type Found struct{ Format, Text string }
+
+func parseFound(b []byte) []Found {
+	u32 := func() uint32 {
+		v := binary.LittleEndian.Uint32(b)
+		b = b[4:]
+		return v
+	}
+	str := func() string {
+		n := u32()
+		s := string(b[:n])
+		b = b[n:]
+		return s
+	}
+	out := make([]Found, u32())
+	for i := range out {
+		out[i].Format, out[i].Text = str(), str()
+	}
+	return out
+}
+
+func ReadCgo(gray []byte, width, height int) []Found {
+	buf, _ := buffers.Get().(*[outCap]byte)
+	defer buffers.Put(buf)
+	n := C.barcode_read((*C.uint8_t)(unsafe.Pointer(&gray[0])), C.uint32_t(width), C.uint32_t(height),
+		(*C.uint8_t)(unsafe.Pointer(&buf[0])), outCap)
+	if n < 0 {
+		return nil
+	}
+	return parseFound(buf[:n])
+}
+
 //go:embed barcode_rs.wasm
 var module []byte
 
 type Wasm struct {
 	mod           api.Module
-	encode        api.Function
+	encode, read  api.Function
+	alloc, free   api.Function
 	inPtr, outPtr uint32
 	inCap         int
 	stack         []uint64
@@ -88,12 +123,17 @@ type Wasm struct {
 func NewWasm(maxData int) (*Wasm, error) {
 	ctx := context.Background()
 	rt := wazero.NewRuntime(ctx)
-	mod, err := rt.Instantiate(ctx, module)
+	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
+	mod, err := rt.InstantiateWithConfig(ctx, module, wazero.NewModuleConfig().WithStartFunctions("_initialize"))
 	if err != nil {
 		return nil, err
 	}
-	w := &Wasm{mod: mod, encode: mod.ExportedFunction("barcode_encode"), inCap: maxData, stack: make([]uint64, 8)}
-	alloc := mod.ExportedFunction("alloc")
+	w := &Wasm{
+		mod: mod, encode: mod.ExportedFunction("barcode_encode"), read: mod.ExportedFunction("barcode_read"),
+		alloc: mod.ExportedFunction("alloc"), free: mod.ExportedFunction("dealloc"), inCap: maxData,
+		stack: make([]uint64, 8),
+	}
+	alloc := w.alloc
 	for _, p := range []struct {
 		ptr  *uint32
 		size int
@@ -128,4 +168,34 @@ func (w *Wasm) Encode(r Request) []byte {
 		return nil
 	}
 	return append([]byte(nil), b...)
+}
+
+func (w *Wasm) Read(gray []byte, width, height int) []Found {
+	ctx := context.Background()
+	if len(gray) > w.inCap {
+		if _, err := w.free.Call(ctx, uint64(w.inPtr), uint64(w.inCap)); err != nil {
+			return nil
+		}
+		r, err := w.alloc.Call(ctx, uint64(len(gray)))
+		if err != nil {
+			return nil
+		}
+		w.inPtr, w.inCap = uint32(r[0]), len(gray)
+	}
+	mem := w.mod.Memory()
+	mem.Write(w.inPtr, gray)
+	s := w.stack
+	s[0], s[1], s[2], s[3], s[4] = uint64(w.inPtr), uint64(width), uint64(height), uint64(w.outPtr), outCap
+	if err := w.read.CallWithStack(ctx, s); err != nil {
+		return nil
+	}
+	n := int32(uint32(s[0]))
+	if n < 0 {
+		return nil
+	}
+	b, ok := mem.Read(w.outPtr, uint32(n))
+	if !ok {
+		return nil
+	}
+	return parseFound(b)
 }

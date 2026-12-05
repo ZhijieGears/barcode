@@ -105,6 +105,8 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 44/57, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个；Code 128 里经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节，不是 UTF-8}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 57/57, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 57/57, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 56/57, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 56/57, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}
     - part: 模糊
@@ -115,6 +117,8 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 38/57, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 50/57, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 50/57, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 51/57, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 51/57, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}
     - part: 倾斜
@@ -125,6 +129,8 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 13/57, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 27/57, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 27/57, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 17/57, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 17/57, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}
     - part: 反光
@@ -135,6 +141,8 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 32/57, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 57/57, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 57/57, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 43/57, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 43/57, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}
     - part: 一图多码
@@ -145,6 +153,8 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 4/17, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 13/17, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 13/17, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 6/17, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 6/17, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}
     - part: 实拍照片
@@ -155,5 +165,7 @@ functions:
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 86/148, note: 没有 PDF417 读码器；多个码只有 QR 能一次读出，其余码制每种只读一个}
         - {name: zxing-cpp (cgo), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 136/148, note: 经 cgo 调它的 C API（读码部分的源码放在 bench/zxingcpp/），默认选项，文字取原样（TextMode Plain）}
         - {name: zxing-cpp (WASM), project: https://github.com/zxing-cpp/zxing-cpp, version: 3.2.1, lang: cpp, license: Apache-2.0, cases: 136/148, note: 同一份源码用 wasi-sdk 34 编成 WebAssembly（C++ 异常用 exnref），在进程内由 wazero v1.12.0 运行（bench/zxingwasm/）}
+        - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 119/148, note: 经 cgo 调 bench/lang/rust 包的 detect_multiple_in_luma（默认 TRY_HARDER）}
+        - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 119/148, note: 同一份 Rust 编成 wasm32-wasip1，在进程内由 wazero v1.12.0 运行}
         - {name: ZBar, project: https://github.com/mchehab/zbar, version: 0.23.95, lang: c, license: LGPL-2.1-or-later, why: LGPL 要求用户能换掉库，静态链接进 Gear 的可执行文件做不到，只能动态链接、随 Gear 另带共享库；也不读 Data Matrix 与 Aztec，覆盖不了这条功能，没有跑}
         - {name: OpenCV, project: https://github.com/opencv/opencv, version: 5.1.0, lang: cpp, license: Apache-2.0, why: objdetect 的读码器只读 QR 与 EAN/UPC（barcode_decoder 只有 EAN-8、EAN-13 与 UPC），没有 Code 128、Code 39、ITF、Data Matrix、PDF417 与 Aztec，覆盖不了这条功能，没有跑}

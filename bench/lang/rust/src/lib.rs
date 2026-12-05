@@ -120,6 +120,42 @@ pub unsafe extern "C" fn barcode_encode(
     encode_into(lib, sym, ecc, flags, data, out)
 }
 
+fn read_into(gray: &[u8], width: u32, height: u32, out: &mut [u8]) -> i32 {
+    let found = rxing::helpers::detect_multiple_in_luma(gray.to_vec(), width, height).unwrap_or_default();
+    let found: Vec<(String, String)> =
+        found.iter().map(|r| (r.getBarcodeFormat().to_string(), r.getText().to_owned())).collect();
+    let need = 4 + found.iter().map(|(f, t)| 8 + f.len() + t.len()).sum::<usize>();
+    if need > out.len() {
+        return -(need as i32);
+    }
+    let mut p = 0;
+    let mut put = |b: &[u8]| {
+        out[p..p + b.len()].copy_from_slice(b);
+        p += b.len();
+    };
+    put(&(found.len() as u32).to_le_bytes());
+    for (f, t) in &found {
+        put(&(f.len() as u32).to_le_bytes());
+        put(f.as_bytes());
+        put(&(t.len() as u32).to_le_bytes());
+        put(t.as_bytes());
+    }
+    need as i32
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn barcode_read(gray: *const u8, width: u32, height: u32, out: *mut u8, cap: u32) -> i32 {
+    let gray = unsafe { std::slice::from_raw_parts(gray, (width * height) as usize) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, cap as usize) };
+    read_into(gray, width, height, out)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dealloc(p: *mut u8, size: u32) {
+    drop(unsafe { Vec::from_raw_parts(p, size as usize, size as usize) });
+}
+
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub extern "C" fn alloc(size: u32) -> *mut u8 {
