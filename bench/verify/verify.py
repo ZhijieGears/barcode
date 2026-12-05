@@ -56,7 +56,7 @@ def matrix_ok(case, results):
 
 
 def gs1_element_string(value):
-    # (AI)data pairs; GS after a value whose length the AI does not fix, as the case's data would give.
+    # AIs of predefined length, GS1 General Specifications figure 7.8.5-2: no GS follows their data.
     fixed = {"00": 18, "01": 14, "02": 14, "03": 14, "04": 16, "11": 6, "12": 6, "13": 6, "14": 2, "15": 6, "16": 6,
              "17": 6, "18": 6, "19": 6, "20": 2, "31": 10, "32": 10, "33": 10, "34": 10, "35": 10, "36": 10, "41": 16}
     parts = []

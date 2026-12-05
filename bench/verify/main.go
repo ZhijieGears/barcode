@@ -47,8 +47,9 @@ func main() {
 			if c["valid"] != true {
 				continue
 			}
+			params, _ := c["params"].(map[string]any)
 			req := map[string]any{}
-			for k, v := range c["params"].(map[string]any) {
+			for k, v := range params {
 				req[k] = v
 			}
 			req["values"] = []any{c["value"]}

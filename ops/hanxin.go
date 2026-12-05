@@ -85,7 +85,6 @@ const (
 	hxStates
 )
 
-// hxGroup is the encoding mode of a state; the numeric and text states share theirs.
 func hxGroup(s int) int {
 	switch s {
 	case hxN1, hxN2:
@@ -105,8 +104,6 @@ var (
 
 type hxStep struct{ prev int }
 
-// hxModes chooses the mode of each character for the fewest bits by dynamic programming over the position and the
-// state, which includes the digits in the open numeric group and the text sub-mode.
 func hxModes(u []hxUnit) []int {
 	const inf = 1 << 40
 	n := len(u)
@@ -494,7 +491,7 @@ func hxGrid(size, version int) *Matrix {
 		column = !column
 		for x, j := size-1, 0; x >= 0; x, j = x-step(j), j+1 {
 			w := step(j)
-			if row && !(y == 0 && x == size-1) {
+			if row && (y != 0 || x != size-1) {
 				plot(x, y, true)
 				plot(x-1, y+1, false)
 				for d := 1; d <= w; d++ {
@@ -581,7 +578,7 @@ func hxPenalty(m *Matrix) int {
 		}
 		for a := range n {
 			for b := 0; b <= n-7; b++ {
-				if !(at(a, b) && at(a, b+1) != at(a, b+5) && at(a, b+2) && !at(a, b+3) && at(a, b+4) && at(a, b+6)) {
+				if !at(a, b) || at(a, b+1) == at(a, b+5) || !at(a, b+2) || at(a, b+3) || !at(a, b+4) || !at(a, b+6) {
 					continue
 				}
 				clear := func(from, step int) bool {

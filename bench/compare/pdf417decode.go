@@ -8,7 +8,6 @@ import (
 	"github.com/ZhijieGears/barcode/bench/zint"
 )
 
-// Codewords by cluster (0, 1, 2 for 0, 3, 6) and 17-module pattern, from Zint's table.
 var pdfCodewords = sync.OnceValue(func() [3]map[uint32]int {
 	var t [3]map[uint32]int
 	for c := range 3 {
@@ -130,7 +129,7 @@ func pdfText(words []int) string {
 			mode = 902
 		case w == 913 && i+1 < len(words):
 			i++
-			out = append(out, byte(words[i])) //nolint:gosec // a byte
+			out = append(out, byte(words[i]))
 		case w == 927 && i+1 < len(words):
 			i++
 			eci = words[i]
@@ -152,11 +151,11 @@ func pdfText(words []int) string {
 					v = v*900 + x
 				}
 				for s := 40; s >= 0; s -= 8 {
-					out = append(out, byte(v>>s)) //nolint:gosec // a byte
+					out = append(out, byte(v>>s))
 				}
 			}
 			for ; i < end; i++ {
-				out = append(out, byte(words[i])) //nolint:gosec // a byte
+				out = append(out, byte(words[i]))
 			}
 			i--
 		case mode == 902:

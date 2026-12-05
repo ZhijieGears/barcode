@@ -271,7 +271,6 @@ func gozxingMatrix(in Input) func() any {
 	}
 }
 
-// gs1ElementString is the element string of bracketed GS1 data with GS for each FNC1 separator.
 func gs1ElementString(v string) string {
 	l, p := ops.EncodeLinear(gen.EncodeLinearRequestSymbologyGs1128, v, ops.LinearOptions{})
 	if p != "" {
@@ -302,7 +301,6 @@ func gridImage(modules string) image.Image {
 	return img
 }
 
-// decodeMatrix reads a QR, Data Matrix or Aztec symbol with gozxing's readers; PDF417 with decodePDF417.
 func decodeMatrix(sym, modules string) string {
 	if modules == "" {
 		return ""
@@ -337,7 +335,7 @@ func decodeMatrix(sym, modules string) string {
 		// ISO/IEC 8859-1 characters.
 		b := make([]byte, 0, len(rest))
 		for _, r := range rest {
-			b = append(b, byte(r)) //nolint:gosec // ISO/IEC 8859-1
+			b = append(b, byte(r))
 		}
 		text = string(b)
 	}

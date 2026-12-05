@@ -3,7 +3,7 @@ package ops
 // Han Xin Code tables from ISO/IEC 20830:2021 as tabulated in Zint 2.16.0 backend/hanxin.h
 // (https://github.com/zint/zint).
 
-// Codewords of each version, table B.1.
+// Codewords of each version, ISO/IEC 20830:2021 table B.1.
 var hxTotalCodewords = [84]int{
 	25, 37, 50, 54, 69, 84, 100, 117, 136, 155, 161, 181, 203, 225,
 	249, 273, 299, 325, 353, 381, 411, 422, 453, 485, 518, 552, 587, 623,
@@ -13,7 +13,7 @@ var hxTotalCodewords = [84]int{
 	2900, 2977, 3056, 3135, 3171, 3252, 3334, 3416, 3500, 3585, 3671, 3758, 3798, 3886,
 }
 
-// Data codewords by error correction level L1 to L4 and version, table B.1.
+// Data codewords by error correction level L1 to L4 and version, ISO/IEC 20830:2021 table B.1.
 var hxDataCodewords = [4][84]int{
 	{
 		21, 31, 42, 46, 57, 70, 84, 99, 114, 131, 135, 153, 171, 189,
@@ -49,7 +49,7 @@ var hxDataCodewords = [4][84]int{
 	},
 }
 
-// Alignment pattern spacing k, r and m by version, annex A.
+// Alignment pattern spacing k, r and m by version, ISO/IEC 20830:2021 annex A.
 var hxModuleK = [84]int{
 	0, 0, 0, 14, 16, 16, 17, 18, 19, 20, 14, 15, 16, 16,
 	17, 17, 18, 19, 20, 20, 21, 16, 17, 17, 18, 18, 19, 19,
@@ -78,7 +78,7 @@ var hxModuleM = [84]int{
 }
 
 // Error correction blocks by version and level: three groups of the number of blocks, data codewords and error
-// correction codewords of each block, table D.1.
+// correction codewords of each block, ISO/IEC 20830:2021 table D.1.
 var hxBlocks = [84][4][9]int{
 	{{1, 21, 4, 0, 0, 0, 0, 0, 0}, {1, 17, 8, 0, 0, 0, 0, 0, 0}, {1, 13, 12, 0, 0, 0, 0, 0, 0}, {1, 9, 16, 0, 0, 0, 0, 0, 0}},
 	{{1, 31, 6, 0, 0, 0, 0, 0, 0}, {1, 25, 12, 0, 0, 0, 0, 0, 0}, {1, 19, 18, 0, 0, 0, 0, 0, 0}, {1, 15, 22, 0, 0, 0, 0, 0, 0}},

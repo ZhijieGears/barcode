@@ -38,8 +38,6 @@ func TestCorrectness(t *testing.T) {
 	}
 }
 
-// decode reads a candidate's modules back. No Go reader decodes Han Xin Code: a hanxin symbol counts as read when its
-// modules equal Zint's at the same level.
 func decode(in Input, modules string) string {
 	switch {
 	case in.Symbology == "hanxin":

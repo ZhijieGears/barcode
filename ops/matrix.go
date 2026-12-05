@@ -60,20 +60,12 @@ type MatrixOptions struct {
 	Rectangle bool
 }
 
-func (o MatrixOptions) gs1() bool {
-	switch o.Symbology {
-	case gen.EncodeMatrixRequestSymbologyGs1Qr, gen.EncodeMatrixRequestSymbologyGs1Datamatrix,
-		gen.EncodeMatrixRequestSymbologyGs1Aztec:
-		return true
-	}
-	return false
-}
+func (o MatrixOptions) gs1() bool { return strings.HasPrefix(string(o.Symbology), "gs1-") }
 
 func badOption(format string, a ...any) error {
 	return &RequestError{Detail: fmt.Sprintf(format, a...)}
 }
 
-// MatrixOptionsOf checks the options that depend on the symbology.
 func MatrixOptionsOf(req *gen.EncodeMatrixRequest) (MatrixOptions, error) {
 	o := MatrixOptions{
 		Symbology: req.Symbology, Hex: req.Input.Or(gen.EncodeMatrixRequestInputText) == gen.EncodeMatrixRequestInputHex,
@@ -114,7 +106,7 @@ func MatrixOptionsOf(req *gen.EncodeMatrixRequest) (MatrixOptions, error) {
 			return o, err
 		}
 	}
-	if o.Mask >= 0 && !(kind == kindQR || (kind == kindHanXin && o.Mask <= 3)) {
+	if o.Mask >= 0 && kind != kindQR && (kind != kindHanXin || o.Mask > 3) {
 		return o, badOption("mask %d is not a mask of %s", o.Mask, sym)
 	}
 	if o.Columns > 0 && kind != kindPDF417 {
@@ -155,8 +147,6 @@ func symKind(s gen.EncodeMatrixRequestSymbology) symbolKind {
 	return kindQR
 }
 
-// parseSize reads the size option: a version or layer count (negative for compact Aztec), or the index of a Data
-// Matrix size.
 func parseSize(k symbolKind, s string) (int, error) {
 	bad := badOption("size %q is not a size of this symbology", s)
 	switch k {
@@ -190,8 +180,10 @@ func parseSize(k symbolKind, s string) (int, error) {
 			}
 		}
 		return 0, bad
+	case kindPDF417:
+		return 0, badOption("size is not an option of pdf417; give columns")
 	}
-	return 0, badOption("size is not an option of pdf417; give columns")
+	return 0, bad
 }
 
 // Character sets of the ECI assignments, AIM ITS/04-023:2022 table 3; 27 is US-ASCII and 29 GB 2312 (the GBK
@@ -207,8 +199,6 @@ var eciCharsets = map[int]encoding.Encoding{
 	34: utf32.UTF32(utf32.BigEndian, utf32.IgnoreBOM), 35: utf32.UTF32(utf32.LittleEndian, utf32.IgnoreBOM),
 }
 
-// payload is the data for an encoder: bytes 0 to 255 and FNC1, the ECI to write (-1 none) and the character set
-// the bytes are in.
 type payload struct {
 	data []int
 	eci  int
@@ -338,8 +328,6 @@ func MatrixResult(v string, m *Matrix, p gen.ValueProblem) gen.MatrixResult {
 	return res
 }
 
-// MatrixCanvas draws the modules with the quiet zone; logo is the module rectangle the logo covers (with its pad)
-// and the rectangle of the image itself, or nil.
 func MatrixCanvas(m *Matrix, logo *LogoPlace) *canvas {
 	q := float64(m.Quiet)
 	c := &canvas{w: float64(m.Cols) + 2*q, h: float64(m.Rows*m.RowHeight) + 2*q}

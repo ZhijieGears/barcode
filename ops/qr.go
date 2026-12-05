@@ -153,8 +153,6 @@ func qrAlnumOf(c int, gs1 bool) int {
 	return 0
 }
 
-// qrSegments splits data into the segments of the fewest bits for a version class, by dynamic programming in
-// sixths of a bit: a digit costs 10/3 bits, an alphanumeric character 11/2, a byte 8, a Kanji pair 13.
 func qrSegments(p payload, class int) []segment {
 	const inf = 1 << 40
 	n := len(p.data)
@@ -430,8 +428,6 @@ func qrMisdecode(version, level int) int {
 	return 0
 }
 
-// interleave splits data into the error correction blocks, adds their check words and interleaves them; it also
-// gives each final codeword's block and each block's correction capacity in codewords.
 func interleave(data []int, total, blocks int, g *galois, first int) (out, blockOf, capacity []int) {
 	ec := (total - len(data)) / blocks
 	short := len(data) / blocks
@@ -542,7 +538,6 @@ func abs(x int) int {
 	return x
 }
 
-// bch appends the remainder of v * x^bits divided by poly.
 func bch(v, poly, bits int) int {
 	r := v << bits
 	for i := bitLen(r) - 1; i >= bits; i-- {
@@ -583,7 +578,7 @@ func qrPlace(m *Matrix, codewords []int) {
 				}
 				if bit/8 < len(codewords) {
 					m.Dark[idx] = codewords[bit/8]>>(7-bit%8)&1 == 1
-					m.Owner[idx] = int32(bit / 8) //nolint:gosec // at most 3706 codewords
+					m.Owner[idx] = int32(bit / 8)
 				}
 				bit++
 			}

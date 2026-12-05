@@ -38,11 +38,10 @@ type rsKey struct {
 
 var generators sync.Map
 
-// generator is the polynomial with roots alpha^first to alpha^(first+n-1), highest degree first without its
-// leading 1.
 func (g *galois) generator(n, first int) []int {
 	if v, ok := generators.Load(rsKey{g, n, first}); ok {
-		return v.([]int)
+		p, _ := v.([]int)
+		return p
 	}
 	p := []int{1}
 	for i := range n {
@@ -58,7 +57,6 @@ func (g *galois) generator(n, first int) []int {
 	return p[1:]
 }
 
-// rsEncode gives n check words for data, the remainder of data(x) * x^n divided by the generator.
 func (g *galois) rsEncode(data []int, n, first int) []int {
 	gen := g.generator(n, first)
 	r := make([]int, n)

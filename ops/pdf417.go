@@ -72,13 +72,11 @@ var pdfLatches = [4][4][]int{
 	pdfPunct: {pdfAlpha: {29}, pdfLower: {29, 27}, pdfMixed: {29, 28}},
 }
 
-// pdfTextMove writes a character from a sub-mode: its values and the sub-mode after them.
 type pdfTextMove struct {
 	vals    [3]int
 	n, next int
 }
 
-// pdfTextMoves gives the ways to write a character from a sub-mode, staying in it first, then shifts, then latches.
 func pdfTextMoves(sub, c int) (moves [6]pdfTextMove, count int) {
 	add := func(next, v int, pre ...int) {
 		mv := pdfTextMove{n: len(pre) + 1, next: next}
@@ -115,8 +113,6 @@ const (
 	pdfStates       = 15
 )
 
-// Steps of the encodation: latches to byte and text compaction at a position, a run of digits in numeric
-// compaction, a byte after shift 913 in text, a byte in byte compaction, and the text moves (pdfStepText+k).
 const (
 	pdfStepLatchByte = iota
 	pdfStepLatchText
@@ -128,7 +124,6 @@ const (
 
 type pdfStep struct{ prev, kind uint8 }
 
-// pdfPad is the half codeword that completes the last text codeword.
 func pdfPad(s int) int {
 	if s < pdfStateByte {
 		return s % 2
@@ -136,9 +131,6 @@ func pdfPad(s int) int {
 	return 0
 }
 
-// pdfCodewords chooses the compaction modes and text sub-modes of the fewest codewords by dynamic programming in
-// half codewords over the position and the state: a text sub-mode with an even or odd number of values written,
-// byte compaction with the bytes written modulo 6, or numeric compaction after a run of digits.
 func pdfCodewords(data []int) []int {
 	const inf = 1 << 30
 	n := len(data)
@@ -184,7 +176,7 @@ func pdfCodewords(data []int) []int {
 				nc := row[s] + int32(pdfPad(s)+2+2*pdfNumericWords(runEnd-i)) //nolint:gosec // at most 8000 digits
 				if row[s] < inf && nc < cost[runEnd*pdfStates+pdfStateNumeric] {
 					relax(runEnd, pdfStateNumeric, nc, s, pdfStepNumeric)
-					numFrom[runEnd] = int32(i) //nolint:gosec // at most 8000 characters
+					numFrom[runEnd] = int32(i)
 				}
 			}
 		}
@@ -198,7 +190,7 @@ func pdfCodewords(data []int) []int {
 				relax(i+1, mv.next*2+(par+mv.n)%2, row[s]+int32(mv.n), s, pdfStepText+k) //nolint:gosec // at most 3
 			}
 			if c >= 0 && (par == 0 || sub != pdfPunct) {
-				relax(i+1, sub*2, row[s]+int32(par)+4, s, pdfStepShift) //nolint:gosec // 0 or 1
+				relax(i+1, sub*2, row[s]+int32(par)+4, s, pdfStepShift)
 			}
 		}
 		for k := range 6 {

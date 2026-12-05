@@ -49,8 +49,6 @@ func DecodeLogo(b64 string, percent int) (*Logo, error) {
 	return &Logo{Image: img, PNG: buf.Bytes(), Percent: percent}, nil
 }
 
-// PlaceLogo puts the logo in the middle with a pad of one module and checks that it covers no function pattern but
-// alignment patterns and leaves every error correction block at least half of its correction capacity.
 func PlaceLogo(m *Matrix, l *Logo) (*LogoPlace, gen.ValueProblem) {
 	b := l.Image.Bounds()
 	w := float64(m.Cols) * float64(l.Percent) / 100

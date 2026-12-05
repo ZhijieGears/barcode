@@ -90,5 +90,6 @@ func (s *Symbol) Encode(o Options, data []byte) ([][]byte, error) {
 	return rows, nil
 }
 
-// PDF417Pattern is the first 16 modules of codeword i%929 of cluster 3*(i/929) from Zint's table.
+// PDF417Pattern is the first 16 modules of codeword i%929 of cluster 3*(i/929), from Zint 2.16.0
+// backend/pdf417_tabs.h (https://github.com/zint/zint/tree/2.16.0/backend).
 func PDF417Pattern(i int) uint16 { return uint16(C.pdf_pattern(C.int(i))) }

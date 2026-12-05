@@ -62,7 +62,6 @@ const (
 	dmBase256
 )
 
-// dmVals are up to four C40 or Text values.
 type dmVals struct {
 	v [4]int
 	n int
@@ -120,8 +119,6 @@ func dmX12Value(c int) int {
 	return -1
 }
 
-// dmState is an encodation mode with the values of a C40, Text or X12 triplet, or the EDIFACT sextets of a
-// codeword triple, written so far.
 type dmState struct{ mode, pending int }
 
 func dmStateIndex(s dmState) int {
@@ -150,7 +147,6 @@ var dmStates = func() []dmState {
 	return append(out, dmState{dmBase256, 0})
 }()
 
-// dmStep is a latch or unlatch (no character), a character, or an ASCII digit pair, from the state prev.
 type dmStep struct{ prev, kind uint8 }
 
 func dmPrev(s int) uint8 { return uint8(s) } //nolint:gosec // fewer than 256 states
@@ -161,9 +157,6 @@ const (
 	dmStepPair
 )
 
-// dmEncodation chooses the encodation of the fewest codewords by dynamic programming over the position and the
-// state: ASCII (digit pairs, upper shift), C40, Text and X12 in triplets that end before an unlatch, EDIFACT
-// ending with its unlatch in the last sextet of a triple, and Base256 with a one-codeword length (two when longer than 249).
 func dmEncodation(data []int, offset int) []dmEnding {
 	const inf = 1 << 30
 	n := len(data)
@@ -256,8 +249,6 @@ func dmEncodation(data []int, offset int) []dmEnding {
 	return out
 }
 
-// dmEnding is an encodation of the data; an open one ends in C40, Text, X12 or EDIFACT without the unlatch and
-// is only valid when it fills the symbol exactly.
 type dmEnding struct {
 	words []int
 	open  bool
@@ -285,17 +276,17 @@ func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
 		st, to := events[k].step, dmStates[events[k].state]
 		from := dmStates[st.prev]
 		if st.kind == dmStepLatch {
-			switch {
-			case from.mode == dmASCII:
+			switch from.mode {
+			case dmASCII:
 				out = append(out, [6]int{0, 230, 239, 238, 240, 231}[to.mode])
-			case from.mode == dmEDIFACT:
+			case dmEDIFACT:
 				edi.put(31, 6)
 				if r := edi.len() % 8; r != 0 {
 					edi.put(0, 8-r)
 				}
 				out = append(out, edi.bytes()...)
 				edi = &bitWriter{}
-			case from.mode == dmBase256:
+			case dmBase256:
 				b256At = append(b256At, len(out))
 				if l := len(b256); l > 249 {
 					out = append(out, l/250+249, l%250)
@@ -466,8 +457,8 @@ func dmMatrix(z dmSize, words []int) *Matrix {
 			c += nc
 			r += 4 - (nc+4)%8
 		}
-		bits[r*nc+c] = int8(words[pos] >> (8 - bit) & 1) //nolint:gosec // a bit
-		owner[r*nc+c] = int32(pos)                       //nolint:gosec // at most 2178 codewords
+		bits[r*nc+c] = int8(words[pos] >> (8 - bit) & 1)
+		owner[r*nc+c] = int32(pos) //nolint:gosec // at most 2178 codewords
 	}
 	utah := func(r, c, pos int) {
 		module(r-2, c-2, pos, 1)

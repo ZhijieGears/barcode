@@ -29,7 +29,8 @@ var azLatch = [5][5][]azBits{
 // Mixed mode characters by value from 1, ISO/IEC 24778:2008 table 2.
 var azMixedChars = []int{' ', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 29, 30, 31, '@', '\\', '^', '_', '`', '|', '~', 127}
 
-// Punctuation mode characters by value from 6; values 1 to 5 are CR and the pairs CR LF, ". ", ", ", ": ".
+// Punctuation mode characters by value from 6; values 1 to 5 are CR and the pairs CR LF, ". ", ", ", ": ",
+// ISO/IEC 24778:2008 table 2.
 const azPunctChars = "!\"#$%&'()*+,-./:;<=>?[]{}"
 
 func azValue(mode, c int) int {
@@ -99,7 +100,6 @@ func azWidth(mode int) int {
 	return 5
 }
 
-// Binary shift states: the mode to return to (upper, lower or mixed) and the bytes so far, 1 to 31 or 32 for more.
 const (
 	azBinary = 5
 	azStates = azBinary + 3*32
@@ -107,9 +107,6 @@ const (
 
 func azBinState(base, k int) int { return azBinary + base*32 + k - 1 }
 
-// Moves of the encodation: from a mode, a character after the latch to mode t (azChar+t), a two-character
-// punctuation pair after a latch or a shift, one punctuation or upper case character after a shift, FNC1 as FLG(0),
-// the first byte of a binary shift and each byte after it, and the end of a binary shift.
 const (
 	azExit       = 0
 	azChar       = 1
@@ -132,8 +129,6 @@ func azConsumed(kind int) int {
 	return 1
 }
 
-// azMove appends the bits of a move from state s at position i to dst and gives the state after it; ok is false
-// when the move cannot write the character there.
 func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int, ok bool) {
 	c := data[i]
 	m := s
@@ -202,9 +197,6 @@ func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int,
 
 type azStep struct{ prev, kind uint8 }
 
-// azEncode chooses the modes, shifts and binary shifts of the fewest bits by dynamic programming over the
-// position and the state. The bits a move adds to a binary shift (its length, 11 more bits past 31 bytes) are
-// counted where they occur and written when the shift ends.
 func azEncode(data []int) []azBits {
 	const inf = 1 << 30
 	n := len(data)
@@ -220,7 +212,7 @@ func azEncode(data []int) []azBits {
 		for s := azBinary; s < azStates; s++ {
 			if base := (s - azBinary) / 32; row[s] < row[base] {
 				row[base] = row[s]
-				from[i*azStates+base] = azStep{uint8(s), azExit} //nolint:gosec // fewer than 256 states
+				from[i*azStates+base] = azStep{uint8(s), azExit}
 			}
 		}
 		if i == n {
@@ -243,7 +235,7 @@ func azEncode(data []int) []azBits {
 				j := (i+azConsumed(kind))*azStates + to
 				if row[s]+w < cost[j] {
 					cost[j] = row[s] + w
-					from[j] = azStep{uint8(s), uint8(kind)} //nolint:gosec // fewer than 256 states and moves
+					from[j] = azStep{uint8(s), uint8(kind)}
 				}
 			}
 		}
@@ -342,10 +334,10 @@ func azStuff(bits []byte, ws int) []int {
 			w = w<<1 | int(b)
 		}
 		w <<= 1
-		switch {
-		case w&mask == mask:
+		switch w & mask {
+		case mask:
 			i += ws - 1
-		case w&mask == 0:
+		case 0:
 			w |= 1
 			i += ws - 1
 		default:
@@ -381,7 +373,6 @@ func (z azSymbol) totalBits() int {
 	return (112 + 16*z.layers) * z.layers
 }
 
-// azSymbols are the sizes from the smallest; a compact symbol comes before a full range one of the same side.
 var azSymbols = func() []azSymbol {
 	var out []azSymbol
 	for l := 1; l <= 4; l++ {
@@ -433,8 +424,6 @@ func encodeAztec(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	return nil, ProblemCapacity
 }
 
-// azMatrix places the mode message, the data layers from the inside out, the finder and orientation patterns and
-// the reference grid of full range symbols.
 func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 	ws := azWordSize(z.layers)
 	ec := azField(ws).rsEncode(words, total-len(words), 1)
@@ -443,7 +432,7 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 	bits := make([]byte, pad, z.totalBits())
 	for _, v := range all {
 		for k := ws - 1; k >= 0; k-- {
-			bits = append(bits, byte(v>>k&1)) //nolint:gosec // a bit
+			bits = append(bits, byte(v>>k&1))
 		}
 	}
 	size := z.side()
@@ -511,7 +500,7 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 	var mb []byte
 	for _, v := range mw {
 		for k := 3; k >= 0; k-- {
-			mb = append(mb, byte(v>>k&1)) //nolint:gosec // a bit
+			mb = append(mb, byte(v>>k&1))
 		}
 	}
 	if z.compact {
