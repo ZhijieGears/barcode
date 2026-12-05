@@ -3,31 +3,11 @@ package barcode
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
-	"os"
 	"strings"
 	"testing"
 
 	gearkit "github.com/ZhijieGears/gearkit/go"
-	"github.com/ZhijieGears/gearkit/go/datapack"
 )
-
-var dataDir string
-
-func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "barcode-data")
-	if err == nil {
-		err = datapack.Install(dir, Manifest)
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	dataDir = dir
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
-}
 
 type readSymbol struct {
 	Symbology string `json:"symbology"`
@@ -95,15 +75,7 @@ func abs(n int) int { return max(n, -n) }
 
 func TestReadWithoutTheDataPackage(t *testing.T) {
 	for _, m := range loadModes {
-		g, err := New(m.c, t.TempDir())
-		if err != nil {
-			t.Fatalf("%s: %v", m.name, err)
-		}
-		h, err := Handler(g)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s := serve(t, h)
+		s := serverWith(t, t.TempDir(), m.c)
 		code, _, body := post(t, s.URL+"/read", map[string]any{"values": []string{"AAAA"}})
 		if code != 503 || !strings.Contains(string(body), gearkit.CodeDataMissing) {
 			t.Errorf("%s: read %d %s", m.name, code, body)

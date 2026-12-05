@@ -29,22 +29,17 @@ type reader struct {
 	missing error
 }
 
-func Open(dir string, c gearkit.Config) (http.Handler, error) {
-	g, err := New(c, dir)
+func Open(dataDir string, c gearkit.Config) (http.Handler, error) {
+	g, _, err := New(dataDir, c)
 	if err != nil {
 		return nil, err
 	}
 	return Handler(g)
 }
 
-func New(c gearkit.Config, dir string) (*Gear, error) {
-	g, _, err := Load(c, dir)
-	return g, err
-}
-
-func Load(c gearkit.Config, dir string) (*Gear, *gearkit.Units, error) {
+func New(dataDir string, c gearkit.Config) (*Gear, *gearkit.Units, error) {
 	units := gearkit.NewUnits(c)
-	data, err := units.Data(dir, Manifest)
+	data, err := units.Data(dataDir, Manifest)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -21,11 +21,21 @@ import (
 	"testing"
 
 	gearkit "github.com/ZhijieGears/gearkit/go"
+	"github.com/ZhijieGears/gearkit/go/datapack"
 )
 
 func testServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	return serverWith(t, loadModes[0].c)
+	return serverWith(t, dataDir(t), loadModes[0].c)
+}
+
+func dataDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := datapack.Install(dir, Manifest); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 var loadModes = []struct {
@@ -33,13 +43,9 @@ var loadModes = []struct {
 	c    gearkit.Config
 }{{"lazy", gearkit.LoadModes()["lazy"]}, {"eager", gearkit.LoadModes()["eager"]}}
 
-func serverWith(t *testing.T, c gearkit.Config) *httptest.Server {
+func serverWith(t *testing.T, dir string, c gearkit.Config) *httptest.Server {
 	t.Helper()
-	g, err := New(c, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := Handler(g)
+	h, err := Open(dir, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +149,9 @@ func TestManifestListsEveryOperation(t *testing.T) {
 }
 
 func TestCasesOverHTTP(t *testing.T) {
+	dir := dataDir(t)
 	for _, m := range loadModes {
-		t.Run(m.name, func(t *testing.T) { casesOverHTTP(t, serverWith(t, m.c)) })
+		t.Run(m.name, func(t *testing.T) { casesOverHTTP(t, serverWith(t, dir, m.c)) })
 	}
 }
 

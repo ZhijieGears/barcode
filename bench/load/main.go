@@ -14,11 +14,7 @@ import (
 )
 
 func main() {
-	dir := filepath.Join(os.TempDir(), "barcode-load")
-	err := os.MkdirAll(dir, 0o755)
-	if err == nil {
-		err = datapack.Install(dir, barcode.Manifest)
-	}
+	dir, err := installed()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -28,7 +24,19 @@ func main() {
 		if lazy {
 			c = gearkit.LoadModes()["lazy"]
 		}
-		_, u, err := barcode.Load(c, dir)
-		return u, err
+		_, units, err := barcode.New(dir, c)
+		return units, err
 	})
+}
+
+func installed() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(cache, "gears", "load", "barcode")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return dir, datapack.Install(dir, barcode.Manifest)
 }
