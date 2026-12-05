@@ -133,19 +133,23 @@ func dmStateIndex(s dmState) int {
 	return 14
 }
 
-var dmStates = func() []dmState {
-	var out []dmState
-	out = append(out, dmState{dmASCII, 0})
-	for m := dmC40; m <= dmX12; m++ {
-		for p := range 3 {
-			out = append(out, dmState{m, p})
-		}
-	}
-	for p := range 4 {
-		out = append(out, dmState{dmEDIFACT, p})
-	}
-	return append(out, dmState{dmBase256, 0})
-}()
+var dmStates = [...]dmState{
+	{dmASCII, 0},
+	{dmC40, 0},
+	{dmC40, 1},
+	{dmC40, 2},
+	{dmText, 0},
+	{dmText, 1},
+	{dmText, 2},
+	{dmX12, 0},
+	{dmX12, 1},
+	{dmX12, 2},
+	{dmEDIFACT, 0},
+	{dmEDIFACT, 1},
+	{dmEDIFACT, 2},
+	{dmEDIFACT, 3},
+	{dmBase256, 0},
+}
 
 type dmStep struct{ prev, kind uint8 }
 
@@ -157,7 +161,7 @@ const (
 	dmStepPair
 )
 
-func dmEncodation(data []int, offset int) []dmEnding {
+func dmEncodation(data []int, offset int) ([]dmEnding, func(dmEnding) []int) {
 	const inf = 1 << 30
 	n := len(data)
 	ns := len(dmStates)
@@ -242,16 +246,47 @@ func dmEncodation(data []int, offset int) []dmEnding {
 	}
 	var out []dmEnding
 	for _, e := range []struct{ state, pad int }{{0, 0}, {1, 0}, {4, 0}, {7, 0}, {10, 0}, {3, 1}, {6, 1}} {
-		if cost[n*ns+e.state] < inf {
-			out = append(out, dmEnding{words: dmEmit(data, offset, from, e.state, e.pad == 1), open: e.state != 0})
+		if c := cost[n*ns+e.state]; c < inf {
+			out = append(out, dmEnding{
+				state: e.state, pad: e.pad == 1, open: e.state != 0,
+				words: c + 2*e.pad + dmLongBase256(from, n, e.state),
+			})
 		}
 	}
-	return out
+	return out, func(e dmEnding) []int { return dmEmit(data, offset, from, e.state, e.pad) }
+}
+
+// dmLongBase256 counts the Base256 fields on the path to state end longer than 249 bytes, which take a second
+// length codeword (as dm_update_b256_field_length in Zint 2.16.0 backend/dmatrix.c writes them).
+func dmLongBase256(from []dmStep, n, end int) int {
+	if n <= 249 {
+		return 0
+	}
+	ns := len(dmStates)
+	b256 := dmStateIndex(dmState{dmBase256, 0})
+	long, run := 0, 0
+	for i, s := n, end; i > 0 || s != 0; {
+		st := from[i*ns+s]
+		if s == b256 && st.kind != dmStepLatch {
+			run++
+		} else {
+			if run > 249 {
+				long++
+			}
+			run = 0
+		}
+		i -= int(st.kind)
+		s = int(st.prev)
+	}
+	if run > 249 {
+		long++
+	}
+	return long
 }
 
 type dmEnding struct {
-	words []int
-	open  bool
+	state, words int
+	pad, open    bool
 }
 
 func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
@@ -367,37 +402,36 @@ func encodeDataMatrix(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		words = append(words, 232)
 		data = data[1:]
 	}
-	endings := dmEncodation(data, len(words))
-	fits := func(z dmSize) []int {
-		var best []int
-		for _, e := range endings {
-			if (e.open && len(e.words) == z.data-len(words)) || (!e.open && len(e.words) <= z.data-len(words)) {
-				if best == nil || len(e.words) < len(best) {
-					best = e.words
+	endings, emit := dmEncodation(data, len(words))
+	fits := func(z dmSize) int {
+		best := -1
+		for k, e := range endings {
+			if (e.open && e.words == z.data-len(words)) || (!e.open && e.words <= z.data-len(words)) {
+				if best < 0 || e.words < endings[best].words {
+					best = k
 				}
 			}
 		}
 		return best
 	}
-	size := -1
-	var body []int
+	size, ending := -1, -1
 	if o.Size != "" {
 		size, _ = parseSize(kindDataMatrix, o.Size)
-		body = fits(dmSizes[size])
+		ending = fits(dmSizes[size])
 	} else {
 		for i, z := range dmSizes {
 			if z.rect() != o.Rectangle || (size >= 0 && z.data >= dmSizes[size].data) {
 				continue
 			}
-			if b := fits(z); b != nil {
-				size, body = i, b
+			if e := fits(z); e >= 0 {
+				size, ending = i, e
 			}
 		}
 	}
-	if body == nil {
+	if ending < 0 {
 		return nil, ProblemCapacity
 	}
-	words = append(words, body...)
+	words = append(words, emit(endings[ending])...)
 	z := dmSizes[size]
 	if len(words) < z.data {
 		words = append(words, 129)
@@ -413,27 +447,19 @@ func encodeDataMatrix(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	blocks := z.blocks()
 	all := make([]int, z.data+blocks*z.blockEC)
 	copy(all, words)
-	blockOf := make([]int, len(all))
+	d := make([]int, 0, z.data/blocks+1)
 	for b := range blocks {
-		var d []int
+		d = d[:0]
 		for i := b; i < z.data; i += blocks {
 			d = append(d, words[i])
-			blockOf[i] = b
 		}
-		ec := gfDM.rsEncode(d, z.blockEC, 1)
-		for k, v := range ec {
+		for k, v := range gfDM().rsEncode(d, z.blockEC, 1) {
 			all[z.data+b+k*blocks] = v
-			blockOf[z.data+b+k*blocks] = b
 		}
-	}
-	budget := make([]int, blocks)
-	for b := range budget {
-		budget[b] = z.blockEC / 2
 	}
 	m := dmMatrix(z, all)
 	m.Quiet = 1
 	m.Size, m.ECI = fmt.Sprintf("%dx%d", z.rows, z.cols), p.eci
-	m.BlockOf, m.Budget = blockOf, budget
 	return m, ""
 }
 
@@ -443,10 +469,8 @@ func dmMatrix(z dmSize, words []int) *Matrix {
 	hr, vr := z.rows/(z.regionRows+2), z.cols/(z.regionCols+2)
 	nr, nc := hr*z.regionRows, vr*z.regionCols
 	bits := make([]int8, nr*nc)
-	owner := make([]int32, nr*nc)
 	for i := range bits {
 		bits[i] = -1
-		owner[i] = -1
 	}
 	module := func(r, c, pos, bit int) {
 		if r < 0 {
@@ -458,7 +482,6 @@ func dmMatrix(z dmSize, words []int) *Matrix {
 			r += 4 - (nc+4)%8
 		}
 		bits[r*nc+c] = int8(words[pos] >> (8 - bit) & 1)
-		owner[r*nc+c] = int32(pos) //nolint:gosec // at most 2178 codewords
 	}
 	utah := func(r, c, pos int) {
 		module(r-2, c-2, pos, 1)
@@ -539,7 +562,6 @@ func dmMatrix(z dmSize, words []int) *Matrix {
 			default:
 				k := (ry*z.regionRows+ri-1)*nc + cx*z.regionCols + ci - 1
 				m.Dark[rr*z.cols+cc] = bits[k] == 1
-				m.Owner[rr*z.cols+cc] = owner[k]
 			}
 		}
 	}

@@ -12,7 +12,12 @@ import (
 var version = "dev"
 
 func main() {
-	h, err := barcode.Handler(barcode.New())
+	c, err := barcode.ConfigFromEnv()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	h, err := barcode.Handler(barcode.New(c))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

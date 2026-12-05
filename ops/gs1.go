@@ -47,9 +47,22 @@ func parseBracketed(v string) ([]element, gen.ValueProblem) {
 
 // Element strings with predefined length using AIs, GS1 General Specifications 24.0 figure 7.8.5-2:
 // the AI's first two digits and the length of AI plus value.
-var predefinedLength = map[string]int{
-	"00": 20, "01": 16, "02": 16, "03": 16, "04": 18, "11": 8, "12": 8, "13": 8, "14": 8, "15": 8, "16": 8,
-	"17": 8, "18": 8, "19": 8, "20": 4, "31": 10, "32": 10, "33": 10, "34": 10, "35": 10, "36": 10, "41": 16,
+func predefinedLength(ai2 string) (int, bool) {
+	switch ai2 {
+	case "00":
+		return 20, true
+	case "01", "02", "03", "41":
+		return 16, true
+	case "04":
+		return 18, true
+	case "11", "12", "13", "14", "15", "16", "17", "18", "19":
+		return 8, true
+	case "20":
+		return 4, true
+	case "31", "32", "33", "34", "35", "36":
+		return 10, true
+	}
+	return 0, false
 }
 
 func gs1Data(v string) ([]int, string, gen.ValueProblem) {
@@ -65,7 +78,7 @@ func gs1Data(v string) ([]int, string, gen.ValueProblem) {
 				return nil, "", ProblemCharset
 			}
 		}
-		n, fixed := predefinedLength[e.ai[:2]]
+		n, fixed := predefinedLength(e.ai[:2])
 		if fixed && len(e.ai)+len(e.value) != n {
 			return nil, "", ProblemLength
 		}

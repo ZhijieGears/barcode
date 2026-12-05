@@ -21,7 +21,14 @@ type Gear struct{}
 
 var _ gen.Handler = (*Gear)(nil)
 
-func New() *Gear { return &Gear{} }
+func New(c Config) *Gear {
+	for _, u := range ops.Units() {
+		if !c.lazy(u.Name) {
+			u.Load()
+		}
+	}
+	return &Gear{}
+}
 
 func (g *Gear) EncodeLinear(_ context.Context, req *gen.EncodeLinearRequest) (*gen.EncodeLinearOK, error) {
 	style, formats, err := ops.StyleOf(req.Render)

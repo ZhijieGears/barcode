@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"strconv"
+	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -29,7 +30,7 @@ const (
 	pdfPunctChars = ";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'"
 )
 
-func pdfValue(sub, c int) int {
+func pdfValueOf(sub, c int) int {
 	switch sub {
 	case pdfAlpha:
 		if c >= 'A' && c <= 'Z' {
@@ -64,6 +65,23 @@ func pdfValue(sub, c int) int {
 	return -1
 }
 
+var pdfValues = sync.OnceValue(func() *[4][256]int8 {
+	var t [4][256]int8
+	for sub := range t {
+		for c := range t[sub] {
+			t[sub][c] = int8(pdfValueOf(sub, c))
+		}
+	}
+	return &t
+})
+
+func pdfValue(vals *[4][256]int8, sub, c int) int {
+	if c < 0 || c > 255 {
+		return -1
+	}
+	return int(vals[sub][c])
+}
+
 // Sub-mode latches, ISO/IEC 15438:2015 figure 6: ll 27, ml 28, pl 25, al 28 in mixed and 29 in punctuation.
 var pdfLatches = [4][4][]int{
 	pdfAlpha: {pdfLower: {27}, pdfMixed: {28}, pdfPunct: {28, 25}},
@@ -78,6 +96,7 @@ type pdfTextMove struct {
 }
 
 func pdfTextMoves(sub, c int) (moves [6]pdfTextMove, count int) {
+	vals := pdfValues()
 	add := func(next, v int, pre ...int) {
 		mv := pdfTextMove{n: len(pre) + 1, next: next}
 		copy(mv.vals[:], pre)
@@ -85,18 +104,18 @@ func pdfTextMoves(sub, c int) (moves [6]pdfTextMove, count int) {
 		moves[count] = mv
 		count++
 	}
-	if v := pdfValue(sub, c); v >= 0 {
+	if v := pdfValue(vals, sub, c); v >= 0 {
 		add(sub, v)
 		return moves, count
 	}
-	if v := pdfValue(pdfAlpha, c); v >= 0 && sub == pdfLower {
+	if v := pdfValue(vals, pdfAlpha, c); v >= 0 && sub == pdfLower {
 		add(sub, v, 27)
 	}
-	if v := pdfValue(pdfPunct, c); v >= 0 && sub != pdfPunct {
+	if v := pdfValue(vals, pdfPunct, c); v >= 0 && sub != pdfPunct {
 		add(sub, v, 29)
 	}
 	for t := range 4 {
-		if v := pdfValue(t, c); v >= 0 && t != sub {
+		if v := pdfValue(vals, t, c); v >= 0 && t != sub {
 			add(t, v, pdfLatches[sub][t]...)
 		}
 	}

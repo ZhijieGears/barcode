@@ -6,7 +6,16 @@ contract: contract/openapi.yaml
 operations:
   encodeLinear: {call: request}
   encodeMatrix: {call: request}
-config: {type: object, additionalProperties: false}
+config:
+  type: object
+  additionalProperties: false
+  properties:
+    lazy:
+      type: array
+      items: {type: string}
+      description: >-
+        Units loaded on first use instead of at start-up, as path.Match patterns: qr, datamatrix, pdf417, aztec,
+        hanxin and font (the human readable text). Given as JSON in BARCODE_CONFIG.
 health: /healthz
 models: []
 data: []

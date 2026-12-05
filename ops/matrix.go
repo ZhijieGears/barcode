@@ -35,11 +35,8 @@ type Matrix struct {
 
 func newMatrix(rows, cols int) *Matrix {
 	m := &Matrix{
-		Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols),
-		Coverable: make([]bool, rows*cols), Owner: make([]int32, rows*cols), Mask: -1, ECI: -1, RowHeight: 1,
-	}
-	for i := range m.Owner {
-		m.Owner[i] = -1
+		Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols), Mask: -1, ECI: -1,
+		RowHeight: 1,
 	}
 	return m
 }
@@ -77,7 +74,7 @@ func MatrixOptionsOf(req *gen.EncodeMatrixRequest) (MatrixOptions, error) {
 		return o, badOption("%s takes GS1 AI data as text, without eci", sym)
 	}
 	if o.ECI >= 0 && !o.Hex {
-		if _, ok := eciCharsets[o.ECI]; !ok {
+		if _, ok := eciCharset(o.ECI); !ok {
 			return o, badOption("eci %d has no supported character set for text input", o.ECI)
 		}
 	}
@@ -188,15 +185,66 @@ func parseSize(k symbolKind, s string) (int, error) {
 
 // Character sets of the ECI assignments, AIM ITS/04-023:2022 table 3; 27 is US-ASCII and 29 GB 2312 (the GBK
 // characters with both bytes from 0xA1 to 0xFE).
-var eciCharsets = map[int]encoding.Encoding{
-	3: charmap.ISO8859_1, 4: charmap.ISO8859_2, 5: charmap.ISO8859_3, 6: charmap.ISO8859_4, 7: charmap.ISO8859_5,
-	8: charmap.ISO8859_6, 9: charmap.ISO8859_7, 10: charmap.ISO8859_8, 11: charmap.ISO8859_9, 12: charmap.ISO8859_10,
-	15: charmap.ISO8859_13, 16: charmap.ISO8859_14, 17: charmap.ISO8859_15, 18: charmap.ISO8859_16,
-	20: japanese.ShiftJIS, 21: charmap.Windows1250, 22: charmap.Windows1251, 23: charmap.Windows1252,
-	24: charmap.Windows1256, 25: unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM), 26: encoding.Nop,
-	27: encoding.Nop, 28: traditionalchinese.Big5, 29: simplifiedchinese.GBK, 30: korean.EUCKR,
-	31: simplifiedchinese.GBK, 32: simplifiedchinese.GB18030, 33: unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM),
-	34: utf32.UTF32(utf32.BigEndian, utf32.IgnoreBOM), 35: utf32.UTF32(utf32.LittleEndian, utf32.IgnoreBOM),
+func eciCharset(eci int) (encoding.Encoding, bool) {
+	switch eci {
+	case 3:
+		return charmap.ISO8859_1, true
+	case 4:
+		return charmap.ISO8859_2, true
+	case 5:
+		return charmap.ISO8859_3, true
+	case 6:
+		return charmap.ISO8859_4, true
+	case 7:
+		return charmap.ISO8859_5, true
+	case 8:
+		return charmap.ISO8859_6, true
+	case 9:
+		return charmap.ISO8859_7, true
+	case 10:
+		return charmap.ISO8859_8, true
+	case 11:
+		return charmap.ISO8859_9, true
+	case 12:
+		return charmap.ISO8859_10, true
+	case 15:
+		return charmap.ISO8859_13, true
+	case 16:
+		return charmap.ISO8859_14, true
+	case 17:
+		return charmap.ISO8859_15, true
+	case 18:
+		return charmap.ISO8859_16, true
+	case 20:
+		return japanese.ShiftJIS, true
+	case 21:
+		return charmap.Windows1250, true
+	case 22:
+		return charmap.Windows1251, true
+	case 23:
+		return charmap.Windows1252, true
+	case 24:
+		return charmap.Windows1256, true
+	case 25:
+		return unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM), true
+	case 26, 27:
+		return encoding.Nop, true
+	case 28:
+		return traditionalchinese.Big5, true
+	case 29, 31:
+		return simplifiedchinese.GBK, true
+	case 30:
+		return korean.EUCKR, true
+	case 32:
+		return simplifiedchinese.GB18030, true
+	case 33:
+		return unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM), true
+	case 34:
+		return utf32.UTF32(utf32.BigEndian, utf32.IgnoreBOM), true
+	case 35:
+		return utf32.UTF32(utf32.LittleEndian, utf32.IgnoreBOM), true
+	}
+	return nil, false
 }
 
 type payload struct {
@@ -219,7 +267,8 @@ func encodeText(eci int, v string) ([]byte, bool) {
 		}
 		return []byte(v), true
 	}
-	b, err := eciCharsets[eci].NewEncoder().Bytes([]byte(v))
+	cs, _ := eciCharset(eci)
+	b, err := cs.NewEncoder().Bytes([]byte(v))
 	if err != nil {
 		return nil, false
 	}
