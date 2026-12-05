@@ -3,6 +3,7 @@ package compare
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/ZhijieGears/barcode/gen"
 	"github.com/ZhijieGears/barcode/ops"
 
+	"github.com/ZhijieGears/barcode/bench/rustcall"
 	"github.com/ZhijieGears/barcode/bench/zint"
 )
 
@@ -31,20 +33,23 @@ var (
 )
 
 var (
-	qrCandidates = []Candidate{
+	qrCandidates = slices.Concat([]Candidate{
 		ownMatrixCandidate, boombulerMatrix,
 		{"skip2/go-qrcode", skip2QR, rowsModules, "skip2"},
 		{"yeqown/go-qrcode", yeqownQR, rowsModules, "yeqown"},
 		{"makiuchi-d/gozxing", gozxingMatrix, rowsModules, "gozxing-matrix"},
 		zintMatrixCandidate,
-	}
-	dataMatrixCandidates = []Candidate{
+	}, rustCandidates("qrcode", rustcall.LibQRCode), rustCandidates("fast_qr", rustcall.LibFastQR),
+		rustCandidates("rxing", rustcall.LibRxing))
+	dataMatrixCandidates = slices.Concat([]Candidate{
 		ownMatrixCandidate, boombulerMatrix,
 		{"makiuchi-d/gozxing", gozxingMatrix, rowsModules, "gozxing-matrix"},
 		zintMatrixCandidate,
-	}
-	pdf417Candidates = []Candidate{ownMatrixCandidate, boombulerMatrix, zintMatrixCandidate}
-	aztecCandidates  = []Candidate{ownMatrixCandidate, boombulerMatrix, zintMatrixCandidate}
+	}, rustCandidates("datamatrix", rustcall.LibDataMatrix), rustCandidates("rxing", rustcall.LibRxing))
+	pdf417Candidates = slices.Concat([]Candidate{ownMatrixCandidate, boombulerMatrix, zintMatrixCandidate},
+		rustCandidates("rxing", rustcall.LibRxing))
+	aztecCandidates = slices.Concat([]Candidate{ownMatrixCandidate, boombulerMatrix, zintMatrixCandidate},
+		rustCandidates("rxing", rustcall.LibRxing))
 	hanXinCandidates = []Candidate{ownMatrixCandidate, zintMatrixCandidate}
 )
 

@@ -56,7 +56,9 @@
 
 ## 候选与选择
 
-用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。
+用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。
+
+Rust 的候选（这个 `try/rust` 分支）：`bench/lang/rust` 把 qrcode、fast_qr、datamatrix 与 rxing 包成一个 C 接口，`bench/rustcall` 经 cgo 链它的静态库、经 wazero 跑它编成的 WebAssembly，两种调用各是一个候选。跑 bench 之前先 `bench/rustcall/build.sh`（要 Rust 工具链与 `wasm32-unknown-unknown` 目标）；静态库与 `.wasm` 不进 Git。足迹（常驻内存）连 C 与 Rust 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 与 Rust cgo 候选的读数包括它们自己分配的内存。
 
 ## 版本
 

@@ -1,0 +1,22 @@
+[package]
+name = "barcode-rs"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Rust symbol encoders called from the barcode bench through cgo and WebAssembly"
+
+[lib]
+name = "barcode_rs"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+qrcode = { version = "=0.15.0", default-features = false }
+fast_qr = { version = "=0.14.0", default-features = false }
+datamatrix = { version = "=0.3.3", default-features = false }
+rxing = { version = "=0.9.4", default-features = false, features = ["encoders", "qrcode", "datamatrix", "pdf417", "aztec", "encoding_rs"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

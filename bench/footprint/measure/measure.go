@@ -51,7 +51,7 @@ func Run(file string, encode func(Value)) {
 	runtime.GC()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	fmt.Printf("heap_bytes %d\n", m.HeapAlloc)
+	fmt.Printf("heap_bytes %d\n", m.HeapAlloc+cHeap())
 	runtime.KeepAlive(vs)
 	runtime.KeepAlive(encode)
 }
