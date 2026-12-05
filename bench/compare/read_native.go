@@ -4,7 +4,7 @@ package compare
 
 import "github.com/ZhijieGears/barcode/bench/zxingcpp"
 
-var nativeReadCandidates = []Candidate{{"zxing-cpp (cgo)", zxingCgoRead, readModules, "zxingcpp-cgo"}}
+var nativeReadCandidates = []Candidate{{"zxing-cpp@cgo", zxingCgoRead, readModules, "zxingcpp-cgo"}}
 
 func zxingCgoRead(in Input) func() any {
 	return func() any {

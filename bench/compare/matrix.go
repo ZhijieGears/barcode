@@ -26,7 +26,7 @@ import (
 
 var (
 	ownMatrixCandidate  = Candidate{Own, ownMatrix, ownMatrixModules, "own-matrix"}
-	zintMatrixCandidate = Candidate{"Zint", zintMatrix, rowsModules, "zint-matrix"}
+	zintMatrixCandidate = Candidate{"Zint@cgo", zintMatrix, rowsModules, "zint-matrix"}
 	boombulerMatrix     = Candidate{"boombuler/barcode", boombulerMatrixEncode, boombulerMatrixModules, "boombuler-matrix"}
 )
 

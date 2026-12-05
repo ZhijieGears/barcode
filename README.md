@@ -63,7 +63,7 @@
 
 `tests/cases/` 里每个能编的用例，都用 Gear 自己画的 PNG 交给独立的读码器读回：`bench/verify`（在 `bench/` 下 `go run ./verify DIR` 写出 PNG 与清单，再用装了 zxing-cpp、Pillow 与 zint-bindings 的 Python 在 `bench/verify/` 下 `python -I verify.py DIR`）。读回的数据与用例的 `data`（二维码是值）一致；用例文件的 `note` 写明读码器怎样表示 UPC、附加码与 GS1。
 
-- 没有开源的汉信码读码器：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同，自动选的版本与掩模也与 Zint 相同。
+- 没有读得全的开源汉信码读码器（anyd 只读 1 至 3 版）：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同，自动选的版本与掩模也与 Zint 相同。
 - 标准里印的码逐个模块核对（`ops/worked_test.go`，图由 Zint 的测试转录）：ISO/IEC 18004 图 1、图 29 与附录 I，ISO/IEC 16022 图 1、O.2、R.1，ISO/IEC 15438 图 1 与附录 Q，ISO/IEC 24778 图 1、G.2 与 I.1，ISO/IEC 20830 图 1 与附录 K 的 K.4、K.6、K.7、K.8，GS1 通用规范里的 GS1 QR 与 GS1 DataMatrix 各一个。
 
 ## 性能目标
@@ -72,13 +72,13 @@
 
 用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。足迹（常驻内存）连 C 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 的读数包括它自己分配的内存。
 
-读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。计时用 devkit 的 `bench.Part`（有候选错了几个用例时，另外只在它对的用例上与自己的实现成对计时），足迹用 `bench.Footprint`（量之前释放用例；经 C 分配内存的候选另加 glibc `mallinfo2` 的读数）；`bench/load` 给 `gearbench -load` 量每个加载单位的加载。
+读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。计时用 devkit 的 `bench.Part`（只在它对的用例上与自己的实现成对计时的同题对比要逐个候选打开，现在都没开：编码的部分已判为足够强，没有还在竞争的候选），足迹用 `bench.Footprint`（量之前释放用例；经 C 分配内存的候选另加 glibc `mallinfo2` 的读数）；`bench/load` 给 `gearbench -load` 量每个加载单位的加载。
 
-结论：编码的 9 个部分都用自己的实现。它们是唯一在全部用例上都对、又不要 cgo 的候选；在各自对的用例上比自己快的几个（gozxing 写 EAN 与 Data Matrix，boombuler 写 EAN 与 PDF417）都缺功能，Zint 写 Aztec 快约 25%，但要 cgo。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
+结论：编码的 9 个部分用自己的实现，复查时判为足够强（`candidates.yaml` 的 `strong`，带数字）：用例全过，每个值 0.4–55 µs、常驻约 50–100 KB，换实现对项目没有实际差别，所以不再找新的候选。当初自己写的理由各部分写在 `rewrite`：多数是现成的实现都缺功能或要 cgo；QR、Data Matrix、PDF417 与 Aztec 里用例全过、又能不带 C 工具链进 Gear 的候选要慢几倍到几十倍；Code 39 是重写代价很低的小算法。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。读码按五类找过候选（`search`），没测的各有明显落后的理由。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
 
 波动：两轮测量时别的程序分别占用约 3.6 与 4.2 个核，同一份代码两轮相差多在 5% 至 40%，第二轮在多数编码部分偏高（例如 Aztec 39 → 55 µs），按原样记下。比较只看同一轮里的比值：Zint 写 Aztec 两轮都快 22% 至 28%；gozxing 写 Data Matrix 快 15% 至 25%，差距不到约四分之一，不算证据。
 
-什么时候复测：换 Go 主版本、wazero 或 zxing-cpp 的版本；改了某个部分的编码路径；有新的候选（尤其是纯 Go 的读码器）；或项目考虑改用 cgo。
+什么时候复测：换 Go 主版本、wazero 或 zxing-cpp 的版本；改了某个部分的编码路径；读码出现新的候选（尤其是纯 Go 的读码器）；或项目考虑改用 cgo。编码的部分足够强，只在改了它的编码路径、或用例不再全过时才重新比。
 
 ## 版本
 

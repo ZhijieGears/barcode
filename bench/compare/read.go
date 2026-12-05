@@ -73,5 +73,5 @@ func zxingWasmRead(in Input) func() any {
 
 var readCandidates = slices.Concat([]Candidate{
 	{"makiuchi-d/gozxing", gozxingRead, readModules, "gozxing-read"},
-	{"zxing-cpp (WASM)", zxingWasmRead, readModules, "zxingcpp-wasm"},
+	{"zxing-cpp@wasm", zxingWasmRead, readModules, "zxingcpp-wasm"},
 }, nativeReadCandidates)

@@ -21,7 +21,7 @@ var linearCandidates = []Candidate{
 	{Own, ownLinear, ownLinearModules, "own"},
 	{"boombuler/barcode", boombulerLinear, boombulerModules, "boombuler"},
 	{"makiuchi-d/gozxing", gozxingLinear, gozxingModules, "gozxing"},
-	{"Zint", zintLinear, zintModules, "zint"},
+	{"Zint@cgo", zintLinear, zintModules, "zint"},
 }
 
 func ownLinear(in Input) func() any {
