@@ -31,6 +31,12 @@ var Parts = []Part{
 	{"PDF417", matrixInputs("pdf417"), pdf417Candidates},
 	{"Aztec", matrixInputs("aztec", "gs1-aztec"), aztecCandidates},
 	{"汉信码", matrixInputs("hanxin"), hanXinCandidates},
+	{"清晰图像", clearImages, readCandidates},
+	{"模糊", blurredImages, readCandidates},
+	{"倾斜", tiltedImages, readCandidates},
+	{"反光", glaredImages, readCandidates},
+	{"一图多码", multiImages, readCandidates},
+	{"实拍照片", photoImages, readCandidates},
 }
 
 func Find(names []string) ([]Part, error) {

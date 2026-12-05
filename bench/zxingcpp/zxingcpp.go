@@ -33,7 +33,7 @@ type Result struct {
 }
 
 // Read finds the symbols in a grey image of one byte per pixel with the library's default options (try harder,
-// rotate, invert and downscale).
+// rotate, invert and downscale) but the plain text: the data as it is, not the human readable form.
 func Read(gray []byte, width, height int) []Result {
 	if len(gray) == 0 {
 		return nil
@@ -46,6 +46,7 @@ func Read(gray []byte, width, height int) []Result {
 	defer C.ZXing_ImageView_delete(iv)
 	opts := C.ZXing_ReaderOptions_new()
 	defer C.ZXing_ReaderOptions_delete(opts)
+	C.ZXing_ReaderOptions_setTextMode(opts, C.ZXing_TextMode_Plain)
 	bs := C.ZXing_ReadBarcodes(iv, opts)
 	if bs == nil {
 		return nil

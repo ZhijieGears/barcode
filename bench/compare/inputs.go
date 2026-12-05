@@ -2,6 +2,7 @@ package compare
 
 import (
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,8 @@ import (
 )
 
 type Input struct {
+	Image     *image.Gray
+	Partial   bool
 	Symbology string
 	Value     string
 	AddCheck  bool

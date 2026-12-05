@@ -1,0 +1,5 @@
+These test images and their expected texts are from the ZXing project's blackbox test set,
+https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox
+(directories qrcode-3, datamatrix-2, pdf417-2, aztec-2, ean13-2 and itf-2, the images that have an expected text),
+under the Apache License 2.0 of that repository (LICENSE in this directory). The blackbox README thanks
+Enrique G-S for contributing many of the EAN-13 test images.
