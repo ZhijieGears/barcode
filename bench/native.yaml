@@ -1,0 +1,7 @@
+# Candidates in other languages, measured natively by gearbench (devkit README).
+- {part: 清晰图像, candidate: anyd, dir: anyd, run: [sh, run.sh, 清晰图像]}
+- {part: 模糊, candidate: anyd, dir: anyd, run: [sh, run.sh, 模糊]}
+- {part: 倾斜, candidate: anyd, dir: anyd, run: [sh, run.sh, 倾斜]}
+- {part: 反光, candidate: anyd, dir: anyd, run: [sh, run.sh, 反光]}
+- {part: 一图多码, candidate: anyd, dir: anyd, run: [sh, run.sh, 一图多码]}
+- {part: 实拍照片, candidate: anyd, dir: anyd, run: [sh, run.sh, 实拍照片]}
