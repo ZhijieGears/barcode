@@ -197,6 +197,353 @@ func (s *EncodeLinearRequestSymbology) UnmarshalText(data []byte) error {
 	}
 }
 
+type EncodeMatrixOK struct {
+	Results []MatrixResult `json:"results"`
+}
+
+// GetResults returns the value of Results.
+func (s *EncodeMatrixOK) GetResults() []MatrixResult {
+	return s.Results
+}
+
+// SetResults sets the value of Results.
+func (s *EncodeMatrixOK) SetResults(val []MatrixResult) {
+	s.Results = val
+}
+
+// Ref: #/components/schemas/EncodeMatrixRequest
+type EncodeMatrixRequest struct {
+	Symbology EncodeMatrixRequestSymbology `json:"symbology"`
+	Values    []string                     `json:"values"`
+	Input     OptEncodeMatrixRequestInput  `json:"input"`
+	// The ECI to write. With text input it must be one whose character set is supported: 3 to 12 and 15 to
+	// 18 (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 26 (UTF-8), 29 (GB 18030); with hex input
+	// any. Not with GS1 symbologies.
+	Eci OptInt `json:"eci"`
+	// Error correction level: qr L, M (default), Q, H; hanxin L1 to L4 (default L2); pdf417 0 to 8
+	// (default by the number of data codewords, ISO/IEC 15438 annex E); aztec the percentage of the symbol
+	// for error correction, 5 to 95 (default 23, plus 3 codewords). datamatrix has none.
+	Ecc OptString `json:"ecc"`
+	// An exact size instead of the smallest that fits: qr version 1 to 40; hanxin version 1 to 84;
+	// datamatrix rows x columns, "24x24" or "16x48" (ECC 200 sizes); aztec layers, c1 to c4 compact or 1
+	// to 32 full range.
+	Size OptString `json:"size"`
+	// The data mask instead of the one the penalty rules choose; qr 0 to 7, hanxin 0 to 3.
+	Mask OptInt `json:"mask"`
+	// Pdf417 data columns; default the number that makes the symbol closest to twice as wide as high.
+	Columns OptInt `json:"columns"`
+	// Datamatrix sizes to choose from when size is not given.
+	Shape OptEncodeMatrixRequestShape `json:"shape"`
+	// For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix.
+	Logo   OptEncodeMatrixRequestLogo `json:"logo"`
+	Render OptRender                  `json:"render"`
+}
+
+// GetSymbology returns the value of Symbology.
+func (s *EncodeMatrixRequest) GetSymbology() EncodeMatrixRequestSymbology {
+	return s.Symbology
+}
+
+// GetValues returns the value of Values.
+func (s *EncodeMatrixRequest) GetValues() []string {
+	return s.Values
+}
+
+// GetInput returns the value of Input.
+func (s *EncodeMatrixRequest) GetInput() OptEncodeMatrixRequestInput {
+	return s.Input
+}
+
+// GetEci returns the value of Eci.
+func (s *EncodeMatrixRequest) GetEci() OptInt {
+	return s.Eci
+}
+
+// GetEcc returns the value of Ecc.
+func (s *EncodeMatrixRequest) GetEcc() OptString {
+	return s.Ecc
+}
+
+// GetSize returns the value of Size.
+func (s *EncodeMatrixRequest) GetSize() OptString {
+	return s.Size
+}
+
+// GetMask returns the value of Mask.
+func (s *EncodeMatrixRequest) GetMask() OptInt {
+	return s.Mask
+}
+
+// GetColumns returns the value of Columns.
+func (s *EncodeMatrixRequest) GetColumns() OptInt {
+	return s.Columns
+}
+
+// GetShape returns the value of Shape.
+func (s *EncodeMatrixRequest) GetShape() OptEncodeMatrixRequestShape {
+	return s.Shape
+}
+
+// GetLogo returns the value of Logo.
+func (s *EncodeMatrixRequest) GetLogo() OptEncodeMatrixRequestLogo {
+	return s.Logo
+}
+
+// GetRender returns the value of Render.
+func (s *EncodeMatrixRequest) GetRender() OptRender {
+	return s.Render
+}
+
+// SetSymbology sets the value of Symbology.
+func (s *EncodeMatrixRequest) SetSymbology(val EncodeMatrixRequestSymbology) {
+	s.Symbology = val
+}
+
+// SetValues sets the value of Values.
+func (s *EncodeMatrixRequest) SetValues(val []string) {
+	s.Values = val
+}
+
+// SetInput sets the value of Input.
+func (s *EncodeMatrixRequest) SetInput(val OptEncodeMatrixRequestInput) {
+	s.Input = val
+}
+
+// SetEci sets the value of Eci.
+func (s *EncodeMatrixRequest) SetEci(val OptInt) {
+	s.Eci = val
+}
+
+// SetEcc sets the value of Ecc.
+func (s *EncodeMatrixRequest) SetEcc(val OptString) {
+	s.Ecc = val
+}
+
+// SetSize sets the value of Size.
+func (s *EncodeMatrixRequest) SetSize(val OptString) {
+	s.Size = val
+}
+
+// SetMask sets the value of Mask.
+func (s *EncodeMatrixRequest) SetMask(val OptInt) {
+	s.Mask = val
+}
+
+// SetColumns sets the value of Columns.
+func (s *EncodeMatrixRequest) SetColumns(val OptInt) {
+	s.Columns = val
+}
+
+// SetShape sets the value of Shape.
+func (s *EncodeMatrixRequest) SetShape(val OptEncodeMatrixRequestShape) {
+	s.Shape = val
+}
+
+// SetLogo sets the value of Logo.
+func (s *EncodeMatrixRequest) SetLogo(val OptEncodeMatrixRequestLogo) {
+	s.Logo = val
+}
+
+// SetRender sets the value of Render.
+func (s *EncodeMatrixRequest) SetRender(val OptRender) {
+	s.Render = val
+}
+
+type EncodeMatrixRequestInput string
+
+const (
+	EncodeMatrixRequestInputText EncodeMatrixRequestInput = "text"
+	EncodeMatrixRequestInputHex  EncodeMatrixRequestInput = "hex"
+)
+
+// AllValues returns all EncodeMatrixRequestInput values.
+func (EncodeMatrixRequestInput) AllValues() []EncodeMatrixRequestInput {
+	return []EncodeMatrixRequestInput{
+		EncodeMatrixRequestInputText,
+		EncodeMatrixRequestInputHex,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EncodeMatrixRequestInput) MarshalText() ([]byte, error) {
+	switch s {
+	case EncodeMatrixRequestInputText:
+		return []byte(s), nil
+	case EncodeMatrixRequestInputHex:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EncodeMatrixRequestInput) UnmarshalText(data []byte) error {
+	switch EncodeMatrixRequestInput(data) {
+	case EncodeMatrixRequestInputText:
+		*s = EncodeMatrixRequestInputText
+		return nil
+	case EncodeMatrixRequestInputHex:
+		*s = EncodeMatrixRequestInputHex
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix.
+type EncodeMatrixRequestLogo struct {
+	// A PNG or JPEG image in base64.
+	Image string `json:"image"`
+	// Width of the logo as a percentage of the symbol's width (without quiet zones); the height follows
+	// the image.
+	Size OptInt `json:"size"`
+}
+
+// GetImage returns the value of Image.
+func (s *EncodeMatrixRequestLogo) GetImage() string {
+	return s.Image
+}
+
+// GetSize returns the value of Size.
+func (s *EncodeMatrixRequestLogo) GetSize() OptInt {
+	return s.Size
+}
+
+// SetImage sets the value of Image.
+func (s *EncodeMatrixRequestLogo) SetImage(val string) {
+	s.Image = val
+}
+
+// SetSize sets the value of Size.
+func (s *EncodeMatrixRequestLogo) SetSize(val OptInt) {
+	s.Size = val
+}
+
+// Datamatrix sizes to choose from when size is not given.
+type EncodeMatrixRequestShape string
+
+const (
+	EncodeMatrixRequestShapeSquare    EncodeMatrixRequestShape = "square"
+	EncodeMatrixRequestShapeRectangle EncodeMatrixRequestShape = "rectangle"
+)
+
+// AllValues returns all EncodeMatrixRequestShape values.
+func (EncodeMatrixRequestShape) AllValues() []EncodeMatrixRequestShape {
+	return []EncodeMatrixRequestShape{
+		EncodeMatrixRequestShapeSquare,
+		EncodeMatrixRequestShapeRectangle,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EncodeMatrixRequestShape) MarshalText() ([]byte, error) {
+	switch s {
+	case EncodeMatrixRequestShapeSquare:
+		return []byte(s), nil
+	case EncodeMatrixRequestShapeRectangle:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EncodeMatrixRequestShape) UnmarshalText(data []byte) error {
+	switch EncodeMatrixRequestShape(data) {
+	case EncodeMatrixRequestShapeSquare:
+		*s = EncodeMatrixRequestShapeSquare
+		return nil
+	case EncodeMatrixRequestShapeRectangle:
+		*s = EncodeMatrixRequestShapeRectangle
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type EncodeMatrixRequestSymbology string
+
+const (
+	EncodeMatrixRequestSymbologyQr            EncodeMatrixRequestSymbology = "qr"
+	EncodeMatrixRequestSymbologyGs1Qr         EncodeMatrixRequestSymbology = "gs1-qr"
+	EncodeMatrixRequestSymbologyDatamatrix    EncodeMatrixRequestSymbology = "datamatrix"
+	EncodeMatrixRequestSymbologyGs1Datamatrix EncodeMatrixRequestSymbology = "gs1-datamatrix"
+	EncodeMatrixRequestSymbologyPdf417        EncodeMatrixRequestSymbology = "pdf417"
+	EncodeMatrixRequestSymbologyAztec         EncodeMatrixRequestSymbology = "aztec"
+	EncodeMatrixRequestSymbologyGs1Aztec      EncodeMatrixRequestSymbology = "gs1-aztec"
+	EncodeMatrixRequestSymbologyHanxin        EncodeMatrixRequestSymbology = "hanxin"
+)
+
+// AllValues returns all EncodeMatrixRequestSymbology values.
+func (EncodeMatrixRequestSymbology) AllValues() []EncodeMatrixRequestSymbology {
+	return []EncodeMatrixRequestSymbology{
+		EncodeMatrixRequestSymbologyQr,
+		EncodeMatrixRequestSymbologyGs1Qr,
+		EncodeMatrixRequestSymbologyDatamatrix,
+		EncodeMatrixRequestSymbologyGs1Datamatrix,
+		EncodeMatrixRequestSymbologyPdf417,
+		EncodeMatrixRequestSymbologyAztec,
+		EncodeMatrixRequestSymbologyGs1Aztec,
+		EncodeMatrixRequestSymbologyHanxin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EncodeMatrixRequestSymbology) MarshalText() ([]byte, error) {
+	switch s {
+	case EncodeMatrixRequestSymbologyQr:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyGs1Qr:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyDatamatrix:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyGs1Datamatrix:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyPdf417:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyAztec:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyGs1Aztec:
+		return []byte(s), nil
+	case EncodeMatrixRequestSymbologyHanxin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EncodeMatrixRequestSymbology) UnmarshalText(data []byte) error {
+	switch EncodeMatrixRequestSymbology(data) {
+	case EncodeMatrixRequestSymbologyQr:
+		*s = EncodeMatrixRequestSymbologyQr
+		return nil
+	case EncodeMatrixRequestSymbologyGs1Qr:
+		*s = EncodeMatrixRequestSymbologyGs1Qr
+		return nil
+	case EncodeMatrixRequestSymbologyDatamatrix:
+		*s = EncodeMatrixRequestSymbologyDatamatrix
+		return nil
+	case EncodeMatrixRequestSymbologyGs1Datamatrix:
+		*s = EncodeMatrixRequestSymbologyGs1Datamatrix
+		return nil
+	case EncodeMatrixRequestSymbologyPdf417:
+		*s = EncodeMatrixRequestSymbologyPdf417
+		return nil
+	case EncodeMatrixRequestSymbologyAztec:
+		*s = EncodeMatrixRequestSymbologyAztec
+		return nil
+	case EncodeMatrixRequestSymbologyGs1Aztec:
+		*s = EncodeMatrixRequestSymbologyGs1Aztec
+		return nil
+	case EncodeMatrixRequestSymbologyHanxin:
+		*s = EncodeMatrixRequestSymbologyHanxin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/LinearResult
 type LinearResult struct {
 	Value    string         `json:"value"`
@@ -307,6 +654,139 @@ func (s *LinearResult) SetPNG(val OptString) {
 	s.PNG = val
 }
 
+// Ref: #/components/schemas/MatrixResult
+type MatrixResult struct {
+	Value    string         `json:"value"`
+	Valid    bool           `json:"valid"`
+	Problems []ValueProblem `json:"problems"`
+	// The rows of modules from the top, "1" a dark module, without quiet zones; a pdf417 row is repeated
+	// for its height of 3 modules.
+	Modules []string `json:"modules"`
+	// Light modules on every side.
+	QuietZone OptInt `json:"quiet_zone"`
+	// The size in the form of the request's size; pdf417 columns x rows.
+	Size OptString `json:"size"`
+	// The error correction level in the form of the request's ecc.
+	Ecc OptString `json:"ecc"`
+	// The data mask of qr and hanxin.
+	Mask OptInt `json:"mask"`
+	// The ECI written.
+	Eci OptInt    `json:"eci"`
+	Svg OptString `json:"svg"`
+	// The PNG file in base64.
+	PNG OptString `json:"png"`
+}
+
+// GetValue returns the value of Value.
+func (s *MatrixResult) GetValue() string {
+	return s.Value
+}
+
+// GetValid returns the value of Valid.
+func (s *MatrixResult) GetValid() bool {
+	return s.Valid
+}
+
+// GetProblems returns the value of Problems.
+func (s *MatrixResult) GetProblems() []ValueProblem {
+	return s.Problems
+}
+
+// GetModules returns the value of Modules.
+func (s *MatrixResult) GetModules() []string {
+	return s.Modules
+}
+
+// GetQuietZone returns the value of QuietZone.
+func (s *MatrixResult) GetQuietZone() OptInt {
+	return s.QuietZone
+}
+
+// GetSize returns the value of Size.
+func (s *MatrixResult) GetSize() OptString {
+	return s.Size
+}
+
+// GetEcc returns the value of Ecc.
+func (s *MatrixResult) GetEcc() OptString {
+	return s.Ecc
+}
+
+// GetMask returns the value of Mask.
+func (s *MatrixResult) GetMask() OptInt {
+	return s.Mask
+}
+
+// GetEci returns the value of Eci.
+func (s *MatrixResult) GetEci() OptInt {
+	return s.Eci
+}
+
+// GetSvg returns the value of Svg.
+func (s *MatrixResult) GetSvg() OptString {
+	return s.Svg
+}
+
+// GetPNG returns the value of PNG.
+func (s *MatrixResult) GetPNG() OptString {
+	return s.PNG
+}
+
+// SetValue sets the value of Value.
+func (s *MatrixResult) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValid sets the value of Valid.
+func (s *MatrixResult) SetValid(val bool) {
+	s.Valid = val
+}
+
+// SetProblems sets the value of Problems.
+func (s *MatrixResult) SetProblems(val []ValueProblem) {
+	s.Problems = val
+}
+
+// SetModules sets the value of Modules.
+func (s *MatrixResult) SetModules(val []string) {
+	s.Modules = val
+}
+
+// SetQuietZone sets the value of QuietZone.
+func (s *MatrixResult) SetQuietZone(val OptInt) {
+	s.QuietZone = val
+}
+
+// SetSize sets the value of Size.
+func (s *MatrixResult) SetSize(val OptString) {
+	s.Size = val
+}
+
+// SetEcc sets the value of Ecc.
+func (s *MatrixResult) SetEcc(val OptString) {
+	s.Ecc = val
+}
+
+// SetMask sets the value of Mask.
+func (s *MatrixResult) SetMask(val OptInt) {
+	s.Mask = val
+}
+
+// SetEci sets the value of Eci.
+func (s *MatrixResult) SetEci(val OptInt) {
+	s.Eci = val
+}
+
+// SetSvg sets the value of Svg.
+func (s *MatrixResult) SetSvg(val OptString) {
+	s.Svg = val
+}
+
+// SetPNG sets the value of PNG.
+func (s *MatrixResult) SetPNG(val OptString) {
+	s.PNG = val
+}
+
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -347,6 +827,144 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEncodeMatrixRequestInput returns new OptEncodeMatrixRequestInput with value set to v.
+func NewOptEncodeMatrixRequestInput(v EncodeMatrixRequestInput) OptEncodeMatrixRequestInput {
+	return OptEncodeMatrixRequestInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEncodeMatrixRequestInput is optional EncodeMatrixRequestInput.
+type OptEncodeMatrixRequestInput struct {
+	Value EncodeMatrixRequestInput
+	Set   bool
+}
+
+// IsSet returns true if OptEncodeMatrixRequestInput was set.
+func (o OptEncodeMatrixRequestInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEncodeMatrixRequestInput) Reset() {
+	var v EncodeMatrixRequestInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEncodeMatrixRequestInput) SetTo(v EncodeMatrixRequestInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEncodeMatrixRequestInput) Get() (v EncodeMatrixRequestInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEncodeMatrixRequestInput) Or(d EncodeMatrixRequestInput) EncodeMatrixRequestInput {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEncodeMatrixRequestLogo returns new OptEncodeMatrixRequestLogo with value set to v.
+func NewOptEncodeMatrixRequestLogo(v EncodeMatrixRequestLogo) OptEncodeMatrixRequestLogo {
+	return OptEncodeMatrixRequestLogo{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEncodeMatrixRequestLogo is optional EncodeMatrixRequestLogo.
+type OptEncodeMatrixRequestLogo struct {
+	Value EncodeMatrixRequestLogo
+	Set   bool
+}
+
+// IsSet returns true if OptEncodeMatrixRequestLogo was set.
+func (o OptEncodeMatrixRequestLogo) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEncodeMatrixRequestLogo) Reset() {
+	var v EncodeMatrixRequestLogo
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEncodeMatrixRequestLogo) SetTo(v EncodeMatrixRequestLogo) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEncodeMatrixRequestLogo) Get() (v EncodeMatrixRequestLogo, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEncodeMatrixRequestLogo) Or(d EncodeMatrixRequestLogo) EncodeMatrixRequestLogo {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEncodeMatrixRequestShape returns new OptEncodeMatrixRequestShape with value set to v.
+func NewOptEncodeMatrixRequestShape(v EncodeMatrixRequestShape) OptEncodeMatrixRequestShape {
+	return OptEncodeMatrixRequestShape{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEncodeMatrixRequestShape is optional EncodeMatrixRequestShape.
+type OptEncodeMatrixRequestShape struct {
+	Value EncodeMatrixRequestShape
+	Set   bool
+}
+
+// IsSet returns true if OptEncodeMatrixRequestShape was set.
+func (o OptEncodeMatrixRequestShape) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEncodeMatrixRequestShape) Reset() {
+	var v EncodeMatrixRequestShape
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEncodeMatrixRequestShape) SetTo(v EncodeMatrixRequestShape) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEncodeMatrixRequestShape) Get() (v EncodeMatrixRequestShape, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEncodeMatrixRequestShape) Or(d EncodeMatrixRequestShape) EncodeMatrixRequestShape {
 	if v, ok := o.Get(); ok {
 		return v
 	}

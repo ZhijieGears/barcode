@@ -5,6 +5,7 @@ license: Apache-2.0
 contract: contract/openapi.yaml
 operations:
   encodeLinear: {call: request}
+  encodeMatrix: {call: request}
 config: {type: object, additionalProperties: false}
 health: /healthz
 models: []

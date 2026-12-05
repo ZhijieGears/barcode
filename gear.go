@@ -49,6 +49,43 @@ func (g *Gear) EncodeLinear(_ context.Context, req *gen.EncodeLinearRequest) (*g
 	return &gen.EncodeLinearOK{Results: out}, nil
 }
 
+func (g *Gear) EncodeMatrix(_ context.Context, req *gen.EncodeMatrixRequest) (*gen.EncodeMatrixOK, error) {
+	style, formats, err := ops.StyleOf(req.Render)
+	if err != nil {
+		return nil, err
+	}
+	o, err := ops.MatrixOptionsOf(req)
+	if err != nil {
+		return nil, err
+	}
+	var logo *ops.Logo
+	if req.Logo.Set {
+		if logo, err = ops.DecodeLogo(req.Logo.Value.Image, req.Logo.Value.Size.Or(20)); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]gen.MatrixResult, len(req.Values))
+	for i, v := range req.Values {
+		m, p := ops.EncodeMatrix(v, o)
+		var place *ops.LogoPlace
+		if p == "" && logo != nil {
+			place, p = ops.PlaceLogo(m, logo)
+		}
+		out[i] = ops.MatrixResult(v, m, p)
+		if p != "" || len(formats) == 0 {
+			continue
+		}
+		c := ops.MatrixCanvas(m, place)
+		if slices.Contains(formats, gen.RenderFormatsItemSvg) {
+			out[i].Svg = gen.NewOptString(c.SVG(style))
+		}
+		if slices.Contains(formats, gen.RenderFormatsItemPNG) {
+			out[i].PNG = gen.NewOptString(base64.StdEncoding.EncodeToString(c.PNG(style)))
+		}
+	}
+	return &gen.EncodeMatrixOK{Results: out}, nil
+}
+
 func (g *Gear) NewError(ctx context.Context, err error) *gen.ProblemStatusCode {
 	var p gearkit.Problem
 	if re := (*ops.RequestError)(nil); errors.As(err, &re) {

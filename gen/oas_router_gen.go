@@ -14,6 +14,9 @@ var (
 	rn1AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
+	rn3AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
 )
 
 func (s *Server) cutPrefix(path string) (string, bool) {
@@ -54,29 +57,68 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		switch elem[0] {
-		case '/': // Prefix: "/linear/encode"
+		case '/': // Prefix: "/"
 
-			if l := len("/linear/encode"); len(elem) >= l && elem[0:l] == "/linear/encode" {
+			if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 				elem = elem[l:]
 			} else {
 				break
 			}
 
 			if len(elem) == 0 {
-				// Leaf node.
-				switch r.Method {
-				case "POST":
-					s.handleEncodeLinearRequest([0]string{}, elemIsEscaped, w, r)
-				default:
-					s.notAllowed(w, r, notAllowedParams{
-						allowedMethods: "POST",
-						allowedHeaders: rn1AllowedHeaders,
-						acceptPost:     "application/json",
-						acceptPatch:    "",
-					})
+				break
+			}
+			switch elem[0] {
+			case 'l': // Prefix: "linear/encode"
+
+				if l := len("linear/encode"); len(elem) >= l && elem[0:l] == "linear/encode" {
+					elem = elem[l:]
+				} else {
+					break
 				}
 
-				return
+				if len(elem) == 0 {
+					// Leaf node.
+					switch r.Method {
+					case "POST":
+						s.handleEncodeLinearRequest([0]string{}, elemIsEscaped, w, r)
+					default:
+						s.notAllowed(w, r, notAllowedParams{
+							allowedMethods: "POST",
+							allowedHeaders: rn1AllowedHeaders,
+							acceptPost:     "application/json",
+							acceptPatch:    "",
+						})
+					}
+
+					return
+				}
+
+			case 'm': // Prefix: "matrix/encode"
+
+				if l := len("matrix/encode"); len(elem) >= l && elem[0:l] == "matrix/encode" {
+					elem = elem[l:]
+				} else {
+					break
+				}
+
+				if len(elem) == 0 {
+					// Leaf node.
+					switch r.Method {
+					case "POST":
+						s.handleEncodeMatrixRequest([0]string{}, elemIsEscaped, w, r)
+					default:
+						s.notAllowed(w, r, notAllowedParams{
+							allowedMethods: "POST",
+							allowedHeaders: rn3AllowedHeaders,
+							acceptPost:     "application/json",
+							acceptPatch:    "",
+						})
+					}
+
+					return
+				}
+
 			}
 
 		}
@@ -165,29 +207,68 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 			break
 		}
 		switch elem[0] {
-		case '/': // Prefix: "/linear/encode"
+		case '/': // Prefix: "/"
 
-			if l := len("/linear/encode"); len(elem) >= l && elem[0:l] == "/linear/encode" {
+			if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 				elem = elem[l:]
 			} else {
 				break
 			}
 
 			if len(elem) == 0 {
-				// Leaf node.
-				switch method {
-				case "POST":
-					r.name = EncodeLinearOperation
-					r.summary = "Linear (1D) barcodes with their quiet zones and human readable text"
-					r.operationID = "encodeLinear"
-					r.operationGroup = ""
-					r.pathPattern = "/linear/encode"
-					r.args = args
-					r.count = 0
-					return r, true
-				default:
-					return
+				break
+			}
+			switch elem[0] {
+			case 'l': // Prefix: "linear/encode"
+
+				if l := len("linear/encode"); len(elem) >= l && elem[0:l] == "linear/encode" {
+					elem = elem[l:]
+				} else {
+					break
 				}
+
+				if len(elem) == 0 {
+					// Leaf node.
+					switch method {
+					case "POST":
+						r.name = EncodeLinearOperation
+						r.summary = "Linear (1D) barcodes with their quiet zones and human readable text"
+						r.operationID = "encodeLinear"
+						r.operationGroup = ""
+						r.pathPattern = "/linear/encode"
+						r.args = args
+						r.count = 0
+						return r, true
+					default:
+						return
+					}
+				}
+
+			case 'm': // Prefix: "matrix/encode"
+
+				if l := len("matrix/encode"); len(elem) >= l && elem[0:l] == "matrix/encode" {
+					elem = elem[l:]
+				} else {
+					break
+				}
+
+				if len(elem) == 0 {
+					// Leaf node.
+					switch method {
+					case "POST":
+						r.name = EncodeMatrixOperation
+						r.summary = "Two-dimensional barcodes, optionally with a logo over their centre"
+						r.operationID = "encodeMatrix"
+						r.operationGroup = ""
+						r.pathPattern = "/matrix/encode"
+						r.args = args
+						r.count = 0
+						return r, true
+					default:
+						return
+					}
+				}
+
 			}
 
 		}

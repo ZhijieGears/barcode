@@ -2,6 +2,8 @@ package ops
 
 import (
 	"bytes"
+	"encoding/base64"
+	"image/draw"
 	"fmt"
 	"image"
 	"image/color"
@@ -12,6 +14,7 @@ import (
 	"sync"
 
 	"golang.org/x/image/font"
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -68,9 +71,11 @@ type pathOp struct {
 }
 
 type canvas struct {
-	w, h  float64
-	rects [][4]float64
-	path  []pathOp
+	w, h     float64
+	rects    [][4]float64
+	path     []pathOp
+	image    *Logo
+	imageBox [4]float64
 }
 
 func (c *canvas) rect(x, y, w, h float64) { c.rects = append(c.rects, [4]float64{x, y, w, h}) }
@@ -155,23 +160,23 @@ func num(v float64) string {
 	return strconv.FormatFloat(math.Round(v*1000)/1000, 'f', -1, 64)
 }
 
-func hex(c color.RGBA) string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
+func hexColor(c color.RGBA) string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
 
 func (c *canvas) SVG(s Style) string {
 	var b strings.Builder
 	px := float64(s.ModulePx)
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s" shape-rendering="crispEdges">`,
 		num(c.w*px), num(c.h*px), num(c.w), num(c.h))
-	fmt.Fprintf(&b, `<rect width="%s" height="%s" fill="%s"/>`, num(c.w), num(c.h), hex(s.Background))
+	fmt.Fprintf(&b, `<rect width="%s" height="%s" fill="%s"/>`, num(c.w), num(c.h), hexColor(s.Background))
 	if len(c.rects) > 0 {
-		fmt.Fprintf(&b, `<path fill="%s" d="`, hex(s.Color))
+		fmt.Fprintf(&b, `<path fill="%s" d="`, hexColor(s.Color))
 		for _, r := range c.rects {
 			fmt.Fprintf(&b, "M%s %sh%sv%sh-%sz", num(r[0]), num(r[1]), num(r[2]), num(r[3]), num(r[2]))
 		}
 		b.WriteString(`"/>`)
 	}
 	if len(c.path) > 0 {
-		fmt.Fprintf(&b, `<path fill="%s" shape-rendering="geometricPrecision" d="`, hex(s.Color))
+		fmt.Fprintf(&b, `<path fill="%s" shape-rendering="geometricPrecision" d="`, hexColor(s.Color))
 		for _, op := range c.path {
 			b.WriteByte(op.op)
 			n := map[byte]int{'M': 1, 'L': 1, 'Q': 2, 'C': 3}[op.op]
@@ -183,6 +188,10 @@ func (c *canvas) SVG(s Style) string {
 			}
 		}
 		b.WriteString(`"/>`)
+	}
+	if c.image != nil {
+		fmt.Fprintf(&b, `<image x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none" href="data:image/png;base64,%s"/>`,
+			num(c.imageBox[0]), num(c.imageBox[1]), num(c.imageBox[2]), num(c.imageBox[3]), base64.StdEncoding.EncodeToString(c.image.PNG))
 	}
 	b.WriteString("</svg>")
 	return b.String()
@@ -242,9 +251,19 @@ func (c *canvas) PNG(s Style) []byte {
 			}
 		}
 	}
+	var out image.Image = img
+	if c.image != nil {
+		rgba := image.NewRGBA(img.Bounds())
+		draw.Draw(rgba, rgba.Bounds(), img, image.Point{}, draw.Src)
+		box := c.imageBox
+		r := image.Rect(int(math.Round(box[0]*px)), int(math.Round(box[1]*px)),
+			int(math.Round((box[0]+box[2])*px)), int(math.Round((box[1]+box[3])*px)))
+		xdraw.CatmullRom.Scale(rgba, r, c.image.Image, c.image.Image.Bounds(), draw.Over, nil)
+		out = rgba
+	}
 	var buf bytes.Buffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	if err := enc.Encode(&buf, img); err != nil {
+	if err := enc.Encode(&buf, out); err != nil {
 		panic(err)
 	}
 	return buf.Bytes()

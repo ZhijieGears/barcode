@@ -7,4 +7,5 @@ type OperationName = string
 
 const (
 	EncodeLinearOperation OperationName = "EncodeLinear"
+	EncodeMatrixOperation OperationName = "EncodeMatrix"
 )

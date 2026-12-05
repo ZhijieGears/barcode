@@ -44,6 +44,23 @@ type Invoker interface {
 	//
 	// POST /linear/encode
 	EncodeLinear(ctx context.Context, request *EncodeLinearRequest) (*EncodeLinearOK, error)
+	// EncodeMatrix invokes encodeMatrix operation.
+	//
+	// Symbologies: qr (ISO/IEC 18004), datamatrix (ECC 200, ISO/IEC 16022), pdf417 (ISO/IEC 15438), aztec
+	// (ISO/IEC 24778), hanxin (ISO/IEC 20830, GB/T 21049); gs1-qr, gs1-datamatrix and gs1-aztec take GS1
+	// AI data in brackets as gs1-128 does and start with FNC1 in the first position. A text value is
+	// encoded in ISO/IEC 8859-1 without ECI when every character has a code there, otherwise in UTF-8
+	// under ECI 26; hanxin encodes text in GB 18030, its own default, with its Chinese character modes.
+	// With eci, text is encoded in that ECI's character set and the ECI is written. With input hex, the
+	// value is bytes in hexadecimal, encoded as they are, under eci when given. The mode segmentation is
+	// chosen for the fewest bits; the size is the smallest that holds the data at the error correction
+	// level unless size is given; the mask is chosen by the standard's penalty rules unless given. A logo
+	// is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only when
+	// it covers no function pattern and every error correction block keeps at least half of its correction
+	// capacity for damage in print and scanning (problem logo otherwise).
+	//
+	// POST /matrix/encode
+	EncodeMatrix(ctx context.Context, request *EncodeMatrixRequest) (*EncodeMatrixOK, error)
 }
 
 // Client implements OAS client.
@@ -172,6 +189,100 @@ func (c *Client) sendEncodeLinear(ctx context.Context, request *EncodeLinearRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeEncodeLinearResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// EncodeMatrix invokes encodeMatrix operation.
+//
+// Symbologies: qr (ISO/IEC 18004), datamatrix (ECC 200, ISO/IEC 16022), pdf417 (ISO/IEC 15438), aztec
+// (ISO/IEC 24778), hanxin (ISO/IEC 20830, GB/T 21049); gs1-qr, gs1-datamatrix and gs1-aztec take GS1
+// AI data in brackets as gs1-128 does and start with FNC1 in the first position. A text value is
+// encoded in ISO/IEC 8859-1 without ECI when every character has a code there, otherwise in UTF-8
+// under ECI 26; hanxin encodes text in GB 18030, its own default, with its Chinese character modes.
+// With eci, text is encoded in that ECI's character set and the ECI is written. With input hex, the
+// value is bytes in hexadecimal, encoded as they are, under eci when given. The mode segmentation is
+// chosen for the fewest bits; the size is the smallest that holds the data at the error correction
+// level unless size is given; the mask is chosen by the standard's penalty rules unless given. A logo
+// is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only when
+// it covers no function pattern and every error correction block keeps at least half of its correction
+// capacity for damage in print and scanning (problem logo otherwise).
+//
+// POST /matrix/encode
+func (c *Client) EncodeMatrix(ctx context.Context, request *EncodeMatrixRequest) (*EncodeMatrixOK, error) {
+	res, err := c.sendEncodeMatrix(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendEncodeMatrix(ctx context.Context, request *EncodeMatrixRequest) (res *EncodeMatrixOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("encodeMatrix"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/matrix/encode"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EncodeMatrixOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/matrix/encode"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeEncodeMatrixRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeEncodeMatrixResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

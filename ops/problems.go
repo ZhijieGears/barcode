@@ -9,9 +9,11 @@ const (
 	ProblemLength   gen.ValueProblem = "length"
 	ProblemChecksum gen.ValueProblem = "checksum"
 	ProblemSyntax   gen.ValueProblem = "syntax"
+	ProblemCapacity gen.ValueProblem = "capacity"
+	ProblemLogo     gen.ValueProblem = "logo"
 )
 
-var Problems = []gen.ValueProblem{ProblemEmpty, ProblemCharset, ProblemLength, ProblemChecksum, ProblemSyntax}
+var Problems = []gen.ValueProblem{ProblemEmpty, ProblemCharset, ProblemLength, ProblemChecksum, ProblemSyntax, ProblemCapacity, ProblemLogo}
 
 type RequestError struct{ Detail string }
 

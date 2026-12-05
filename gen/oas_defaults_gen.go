@@ -15,6 +15,26 @@ func (s *EncodeLinearRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *EncodeMatrixRequest) setDefaults() {
+	{
+		val := EncodeMatrixRequestInput("text")
+		s.Input.SetTo(val)
+	}
+	{
+		val := EncodeMatrixRequestShape("square")
+		s.Shape.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *EncodeMatrixRequestLogo) setDefaults() {
+	{
+		val := int(20)
+		s.Size.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Render) setDefaults() {
 	{
 		val := int(4)

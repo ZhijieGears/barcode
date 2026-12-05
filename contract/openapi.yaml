@@ -3,7 +3,7 @@ info:
   title: barcode
   version: 0.1.0
   description: |
-    Generates barcode symbols. Every operation takes a batch of values with one set of options and returns one result
+    Generates barcode symbols, linear and two-dimensional. Every operation takes a batch of values with one set of options and returns one result
     per value, in the same order. A value that cannot be encoded is a normal result (valid: false with the problem
     found), not an error; errors are only for requests that cannot be processed at all, such as colours with too
     little contrast. Every symbol is given as its modules (dark is "1"); SVG and PNG images are given when asked for.
@@ -47,6 +47,42 @@ paths:
                   results:
                     type: array
                     items: {$ref: '#/components/schemas/LinearResult'}
+        default: {$ref: '#/components/responses/Problem'}
+  /matrix/encode:
+    post:
+      operationId: encodeMatrix
+      summary: Two-dimensional barcodes, optionally with a logo over their centre
+      description: |
+        Symbologies: qr (ISO/IEC 18004), datamatrix (ECC 200, ISO/IEC 16022), pdf417 (ISO/IEC 15438), aztec (ISO/IEC
+        24778), hanxin (ISO/IEC 20830, GB/T 21049); gs1-qr, gs1-datamatrix and gs1-aztec take GS1 AI data in brackets
+        as gs1-128 does and start with FNC1 in the first position.
+        A text value is encoded in ISO/IEC 8859-1 without ECI when every character has a code there, otherwise in
+        UTF-8 under ECI 26; hanxin encodes text in GB 18030, its own default, with its Chinese character modes. With
+        eci, text is encoded in that ECI's character set and the ECI is written. With input hex, the value is bytes
+        in hexadecimal, encoded as they are, under eci when given.
+        The mode segmentation is chosen for the fewest bits; the size is the smallest that holds the data at the
+        error correction level unless size is given; the mask is chosen by the standard's penalty rules unless
+        given.
+        A logo is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only when
+        it covers no function pattern and every error correction block keeps at least half of its correction
+        capacity for damage in print and scanning (problem logo otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EncodeMatrixRequest'}
+      responses:
+        '200':
+          description: One result per value
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: {$ref: '#/components/schemas/MatrixResult'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   responses:
@@ -126,6 +162,94 @@ components:
           description: |
             Colour of the light modules and quiet zones. It must be lighter than color, with a symbol contrast of at
             least 40% (ISO/IEC 15416 grade C) by relative luminance, or the request is rejected
+    EncodeMatrixRequest:
+      type: object
+      required: [symbology, values]
+      properties:
+        symbology:
+          type: string
+          enum: [qr, gs1-qr, datamatrix, gs1-datamatrix, pdf417, aztec, gs1-aztec, hanxin]
+        values:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, maxLength: 8000}
+        input:
+          type: string
+          enum: [text, hex]
+          default: text
+        eci:
+          type: integer
+          minimum: 0
+          maximum: 999999
+          description: |
+            The ECI to write. With text input it must be one whose character set is supported: 3 to 12 and 15 to 18
+            (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 26 (UTF-8), 29 (GB 18030); with hex input any. Not with GS1
+            symbologies
+        ecc:
+          type: string
+          description: |
+            Error correction level: qr L, M (default), Q, H; hanxin L1 to L4 (default L2); pdf417 0 to 8 (default by
+            the number of data codewords, ISO/IEC 15438 annex E); aztec the percentage of the symbol for error
+            correction, 5 to 95 (default 23, plus 3 codewords). datamatrix has none
+        size:
+          type: string
+          description: |
+            An exact size instead of the smallest that fits: qr version 1 to 40; hanxin version 1 to 84; datamatrix
+            rows x columns, "24x24" or "16x48" (ECC 200 sizes); aztec layers, c1 to c4 compact or 1 to 32 full range
+        mask:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: The data mask instead of the one the penalty rules choose; qr 0 to 7, hanxin 0 to 3
+        columns:
+          type: integer
+          minimum: 1
+          maximum: 30
+          description: pdf417 data columns; default the number that makes the symbol closest to twice as wide as high
+        shape:
+          type: string
+          enum: [square, rectangle]
+          default: square
+          description: datamatrix sizes to choose from when size is not given
+        logo:
+          type: object
+          required: [image]
+          description: For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix
+          properties:
+            image:
+              type: string
+              maxLength: 1400000
+              description: A PNG or JPEG image in base64
+            size:
+              type: integer
+              minimum: 5
+              maximum: 40
+              default: 20
+              description: Width of the logo as a percentage of the symbol's width (without quiet zones); the height
+                follows the image
+        render: {$ref: '#/components/schemas/Render'}
+    MatrixResult:
+      type: object
+      required: [value, valid, problems]
+      properties:
+        value: {type: string}
+        valid: {type: boolean}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/ValueProblem'}
+        modules:
+          type: array
+          items: {type: string}
+          description: The rows of modules from the top, "1" a dark module, without quiet zones; a pdf417 row is
+            repeated for its height of 3 modules
+        quiet_zone: {type: integer, description: Light modules on every side}
+        size: {type: string, description: The size in the form of the request's size; pdf417 columns x rows}
+        ecc: {type: string, description: The error correction level in the form of the request's ecc}
+        mask: {type: integer, description: The data mask of qr and hanxin}
+        eci: {type: integer, description: The ECI written, if any}
+        svg: {type: string}
+        png: {type: string, description: The PNG file in base64}
     LinearResult:
       type: object
       required: [value, valid, problems]
@@ -157,8 +281,11 @@ components:
       description: |
         A problem found in a value. The set grows as symbologies are added: clients treat a value they do not know as
         "the value cannot be encoded for another reason".
-        empty: nothing to encode. charset: a character the symbology cannot encode, or a upc-e number system
-        other than 0 or 1. length: too few or too many characters for the symbology, an odd number of itf digits,
-        or an AI value whose length the AI fixes given with another length. checksum: a check digit given with the
-        value is wrong. syntax: GS1 AI data not written as "(AI)value" with an AI of 2 to 4 digits.
-      x-extensible-enum: [empty, charset, length, checksum, syntax]
+        empty: nothing to encode. charset: a character the symbology or the character set cannot encode, or a
+        upc-e number system other than 0 or 1. length: too few or too many characters for the symbology, an odd
+        number of itf digits, or an AI value whose length the AI fixes given with another length. checksum: a check
+        digit given with the value is wrong. syntax: GS1 AI data not written as "(AI)value" with an AI of 2 to 4
+        digits, or hex input that is not pairs of hexadecimal digits. capacity: more data than the largest symbol, or
+        the given size, holds at the error correction level. logo: the logo covers a function pattern or takes more
+        than half of an error correction block's correction capacity.
+      x-extensible-enum: [empty, charset, length, checksum, syntax, capacity, logo]
