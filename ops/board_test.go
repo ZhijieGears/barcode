@@ -152,7 +152,7 @@ func TestQRBoardScoresAsModules(t *testing.T) {
 		for k := range 8 {
 			masked := &Matrix{Rows: n, Cols: n, Dark: slices.Clone(m.Dark), Func: m.Func}
 			qrApplyMask(masked, k)
-			b.masked(base, qrMasks()[k], data)
+			b.masked(base, qrMasks.get()[k], data)
 			if got, want := penalty(b), refPenalty(masked, make([]bool, n*n)); got != want {
 				t.Fatalf("n=%d mask %d: board %d, modules %d", n, k, got, want)
 			}
@@ -171,7 +171,7 @@ func TestHanXinBoardScoresAsModules(t *testing.T) {
 			hxMask(masked, k)
 			flip := maskPatternOf(n, n, func(y, x int) bool { return hxMaskBit(k, y, x) })
 			if k < 3 {
-				flip = hxMasks()[k]
+				flip = hxMasks.get()[k]
 			}
 			b.masked(base, flip, data)
 			if got, want := hxPenalty(b), refHxPenalty(masked, make([]bool, n*n)); got != want {

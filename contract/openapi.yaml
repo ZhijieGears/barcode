@@ -3,10 +3,11 @@ info:
   title: barcode
   version: 0.1.0
   description: |
-    Generates barcode symbols, linear and two-dimensional. Every operation takes a batch of values with one set of options and returns one result
-    per value, in the same order. A value that cannot be encoded is a normal result (valid: false with the problem
-    found), not an error; errors are only for requests that cannot be processed at all, such as colours with too
-    little contrast. Every symbol is given as its modules (dark is "1"); SVG and PNG images are given when asked for.
+    Generates barcode symbols, linear and two-dimensional, and reads the symbols in images. Every operation takes a
+    batch of values with one set of options and returns one result per value, in the same order. A value that cannot
+    be encoded or read is a normal result (valid: false with the problem found), not an error; errors are only for
+    requests that cannot be processed at all, such as colours with too little contrast. Every symbol made is given as
+    its modules (dark is "1"); SVG and PNG images are given when asked for.
   license:
     name: Apache-2.0
 paths:
@@ -83,6 +84,35 @@ paths:
                   results:
                     type: array
                     items: {$ref: '#/components/schemas/MatrixResult'}
+        default: {$ref: '#/components/responses/Problem'}
+  /read:
+    post:
+      operationId: read
+      summary: Find and read the barcode symbols in images and scans, several in one image
+      description: |
+        Each value is a PNG or JPEG image in base64; colour is read as luminance, transparent pixels as white. The
+        whole image is searched for linear and two-dimensional symbols in any orientation, also mirrored or light on
+        dark, blurred, tilted or under glare as far as the reader recovers them. The reader is zxing-cpp, run as the
+        WebAssembly data package zxing.wasm: without it installed the operation fails with gear.data_missing.
+        Each symbol gives its symbology, its text and where it lies. An image without a readable symbol is a valid
+        result with no symbols.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReadRequest'}
+      responses:
+        '200':
+          description: One result per image
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: {$ref: '#/components/schemas/ReadResult'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   responses:
@@ -277,16 +307,88 @@ components:
           description: Light modules before and after the bars
         svg: {type: string}
         png: {type: string, description: The PNG file in base64}
+    ReadRequest:
+      type: object
+      required: [values]
+      properties:
+        values:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: {type: string, maxLength: 14000000, description: A PNG or JPEG image in base64}
+        symbologies:
+          type: array
+          maxItems: 30
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ReadSymbology'}
+          description: Only symbols of these symbologies, which also makes the search faster; default all
+    ReadSymbology:
+      type: string
+      description: |
+        A UPC-A symbol is an EAN-13 symbol starting with 0 and is given as ean-13 unless only upc-a is asked for, an
+        ITF-14 symbol as itf with 14 digits
+      enum: [code128, gs1-128, ean-13, ean-8, upc-a, upc-e, code39, code39-full-ascii, code32, pzn, code93, codabar,
+        itf, databar, databar-limited, databar-expanded, telepen, dx-film-edge, qr, gs1-qr, micro-qr, rmqr,
+        datamatrix, gs1-datamatrix, pdf417, micropdf417, aztec, gs1-aztec, aztec-rune, maxicode]
+    ReadResult:
+      type: object
+      required: [valid, problems, symbols]
+      properties:
+        valid: {type: boolean, description: False when the value is not an image that can be read (see problems)}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/ValueProblem'}
+        symbols:
+          type: array
+          description: The symbols found, by the top of their corners, then the left
+          items: {$ref: '#/components/schemas/ReadSymbol'}
+    ReadSymbol:
+      type: object
+      required: [symbology, identifier, text, position]
+      properties:
+        symbology:
+          type: string
+          description: |
+            One of the names of ReadSymbology; gs1-128, gs1-qr, gs1-datamatrix and gs1-aztec when the symbol starts
+            with FNC1 in the first position. The set grows with the reader: clients treat a name they do not know as
+            "another symbology"
+        identifier:
+          type: string
+          description: |
+            The symbology identifier of ISO/IEC 15424 for the text as given, for example "]Q1" or "]C1": with the ECI
+            already applied, without the ECI modifiers
+        text:
+          type: string
+          description: |
+            The data as text: bytes in the character set the symbol's ECI names, ISO/IEC 8859-1 without one; GS1 data
+            as the element string with GS (U+001D) for each FNC1 separator; ean-13, upc-a and upc-e the 13 digits of
+            the GTIN-13 with the check digit (ISO/IEC 15420 annex B), ean-8 its 8, an add-on appended without a
+            separator
+        position:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: {$ref: '#/components/schemas/Point'}
+          description: |
+            The corners in pixels from the image's top left, starting at the symbol's top left as it is read and going
+            clockwise; for a linear symbol they may span only the rows where it was read
+    Point:
+      type: object
+      required: [x, y]
+      properties:
+        x: {type: integer}
+        y: {type: integer}
     ValueProblem:
       type: string
       description: |
         A problem found in a value. The set grows as symbologies are added: clients treat a value they do not know as
-        "the value cannot be encoded for another reason".
+        "the value cannot be encoded or read for another reason".
         empty: nothing to encode. charset: a character the symbology or the character set cannot encode, or a
         upc-e number system other than 0 or 1. length: too few or too many characters for the symbology, an odd
         number of itf digits, or an AI value whose length the AI fixes given with another length. checksum: a check
         digit given with the value is wrong. syntax: GS1 AI data not written as "(AI)value" with an AI of 2 to 4
         digits, or hex input that is not pairs of hexadecimal digits. capacity: more data than the largest symbol, or
         the given size, holds at the error correction level. logo: the logo covers a function pattern other than an
-        alignment pattern, or takes more than half of an error correction block's correction capacity.
-      x-extensible-enum: [empty, charset, length, checksum, syntax, capacity, logo]
+        alignment pattern, or takes more than half of an error correction block's correction capacity. image: not a
+        PNG or JPEG image in base64, or one without pixels. pixels: more than 33,554,432 pixels or 65,535 a side.
+      x-extensible-enum: [empty, charset, length, checksum, syntax, capacity, logo, image, pixels]

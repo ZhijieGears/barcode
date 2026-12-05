@@ -348,13 +348,13 @@ func azWordSize(layers int) int {
 func azField(ws int) *galois {
 	switch ws {
 	case 6:
-		return gf64()
+		return gf64.get()
 	case 8:
-		return gfDM()
+		return gfDM.get()
 	case 10:
-		return gf1024()
+		return gf1024.get()
 	}
-	return gf4096()
+	return gf4096.get()
 }
 
 // azStuff splits the bits into words; a word whose first ws-1 bits are all equal gets the complement as its
@@ -518,12 +518,12 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 		mode.put(z.layers-1, 2)
 		mode.put(len(words)-1, 6)
 		mw = append(mw, mode.bits4()...)
-		mw = append(mw, gf16().rsEncode(mw, 5, 1)...)
+		mw = append(mw, gf16.get().rsEncode(mw, 5, 1)...)
 	} else {
 		mode.put(z.layers-1, 5)
 		mode.put(len(words)-1, 11)
 		mw = append(mw, mode.bits4()...)
-		mw = append(mw, gf16().rsEncode(mw, 6, 1)...)
+		mw = append(mw, gf16.get().rsEncode(mw, 6, 1)...)
 	}
 	var mb []byte
 	for _, v := range mw {

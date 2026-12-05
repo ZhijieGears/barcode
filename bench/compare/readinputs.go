@@ -43,7 +43,8 @@ func readValues() []symbolValue {
 }
 
 func symbolBitmap(v symbolValue) [][]bool {
-	if l, p := ops.EncodeLinear(gen.EncodeLinearRequestSymbology(v.symbology), v.value, ops.LinearOptions{AddCheck: v.addCheck}); v.ecc == "" {
+	if sym := gen.EncodeLinearRequestSymbology(v.symbology); sym.Validate() == nil {
+		l, p := ops.EncodeLinear(sym, v.value, ops.LinearOptions{AddCheck: v.addCheck})
 		if p != "" {
 			return nil
 		}

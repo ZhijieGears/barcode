@@ -14,15 +14,15 @@ var syms = map[string]uint32{
 var defaultECC = map[uint32]int32{rustcall.SymQR: 1, rustcall.SymPDF417: 2, rustcall.SymAztec: 23}
 
 func Run(lib uint32, symbologies []uint32, wasm bool) {
-	encode := rustcall.Cgo
+	encode, run := rustcall.Cgo, measure.RunC
 	if wasm {
 		w, err := rustcall.NewWasm(1 << 16)
 		if err != nil {
 			panic(err)
 		}
-		encode = w.Encode
+		encode, run = w.Encode, measure.Run
 	}
-	measure.Run("encode-matrix.json", func(v measure.Value) {
+	run("encode-matrix.json", func(v measure.Value) {
 		sym, ok := syms[v.Symbology]
 		if !ok {
 			return

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/ZhijieGears/devkit/go/bench"
+
 	_ "github.com/ZhijieGears/barcode/gen"
 )
 
@@ -38,8 +40,12 @@ func values(file string) []Value {
 }
 
 func Run(file string, encode func(Value)) {
+	bench.Footprint(func() []Value { return values(file) }, encode)
+}
+
+func RunC(file string, encode func(Value)) {
 	vs := values(file)
-	for range 10 {
+	for range 100 {
 		for _, v := range vs {
 			func() {
 				defer func() { _ = recover() }()
@@ -47,8 +53,8 @@ func Run(file string, encode func(Value)) {
 			}()
 		}
 	}
+	vs = nil
 	report()
-	runtime.KeepAlive(vs)
 	runtime.KeepAlive(encode)
 }
 

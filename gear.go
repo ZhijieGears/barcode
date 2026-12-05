@@ -6,23 +6,59 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"runtime"
 	"slices"
 
 	gearkit "github.com/ZhijieGears/gearkit/go"
+	"github.com/ZhijieGears/gearkit/go/datapack"
 
 	"github.com/ZhijieGears/barcode/gen"
 	"github.com/ZhijieGears/barcode/ops"
+	"github.com/ZhijieGears/barcode/zxing"
 )
 
 //go:embed gear.yaml
 var Manifest []byte
 
-type Gear struct{}
+type Gear struct {
+	reader func() (reader, error)
+}
 
-var _ gen.Handler = (*Gear)(nil)
+type reader struct {
+	r       *zxing.Reader
+	missing error
+}
 
-func New(c gearkit.Config) (*Gear, error) {
+func Open(dir string, c gearkit.Config) (http.Handler, error) {
+	g, err := New(c, dir)
+	if err != nil {
+		return nil, err
+	}
+	return Handler(g)
+}
+
+func New(c gearkit.Config, dir string) (*Gear, error) {
+	g, _, err := Load(c, dir)
+	return g, err
+}
+
+func Load(c gearkit.Config, dir string) (*Gear, *gearkit.Units, error) {
 	units := gearkit.NewUnits(c)
+	data, err := units.Data(dir, Manifest)
+	if err != nil {
+		return nil, nil, err
+	}
+	g := &Gear{reader: gearkit.Unit(units, "zxing", func() (reader, error) {
+		b, err := data.File("zxing")
+		if errors.Is(err, datapack.ErrMissing) {
+			return reader{missing: err}, nil
+		}
+		if err != nil {
+			return reader{}, err
+		}
+		r, err := zxing.New(b, runtime.GOMAXPROCS(0))
+		return reader{r: r}, err
+	})}
 	for _, u := range ops.Units() {
 		gearkit.Unit(units, u.Name, func() (struct{}, error) {
 			u.Load()
@@ -30,9 +66,34 @@ func New(c gearkit.Config) (*Gear, error) {
 		})
 	}
 	if err := units.Start(); err != nil {
+		return nil, nil, err
+	}
+	return g, units, nil
+}
+
+func (g *Gear) Read(ctx context.Context, req *gen.ReadRequest) (*gen.ReadOK, error) {
+	rd, err := g.reader()
+	if err != nil {
 		return nil, err
 	}
-	return &Gear{}, nil
+	if rd.missing != nil {
+		return nil, rd.missing
+	}
+	formats := ops.ReadFormats(req.Symbologies)
+	out := make([]gen.ReadResult, len(req.Values))
+	for i, v := range req.Values {
+		img, p := ops.Grey(v)
+		if p != "" {
+			out[i] = ops.ReadProblem(p)
+			continue
+		}
+		found, err := rd.r.Read(ctx, img.Pix, img.Rect.Dx(), img.Rect.Dy(), formats)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = ops.ReadResult(found, req.Symbologies)
+	}
+	return &gen.ReadOK{Results: out}, nil
 }
 
 func (g *Gear) EncodeLinear(_ context.Context, req *gen.EncodeLinearRequest) (*gen.EncodeLinearOK, error) {

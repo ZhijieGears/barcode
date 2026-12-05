@@ -1,12 +1,12 @@
 # barcode
 
-生成条码：一维码（Code 128、GS1-128、EAN 与 UPC、Code 39、ITF）与二维码（QR、Data Matrix、PDF417、Aztec、汉信码，QR 可带 Logo）。每个操作收一批值（最多 100 个）与一组选项，按顺序给出每个值的结果：`valid`、发现的问题 `problems`、码的模块（`modules`，`1` 是深色），请求要时再给 SVG 与 PNG。值编不成码是正常的结果，不是错误；错误只用于整个请求无法处理的情况（颜色对比不够、选项不合法）。`problems` 的取值随码制增多，调用方遇到不认识的值，按“因别的原因编不成”处理。
+生成条码：一维码（Code 128、GS1-128、EAN 与 UPC、Code 39、ITF）与二维码（QR、Data Matrix、PDF417、Aztec、汉信码，QR 可带 Logo）；从图片与扫描件里找出并识读码，一张图可以有好几个。每个操作收一批值与一组选项，按顺序给出每个值的结果：`valid` 与发现的问题 `problems`；生成给码的模块（`modules`，`1` 是深色），请求要时再给 SVG 与 PNG；读码给找到的码。值编不成码、读不成图是正常的结果，不是错误；错误只用于整个请求无法处理的情况（颜色对比不够、选项不合法、读码器没装）。`problems` 的取值随码制增多，调用方遇到不认识的值，按“因别的原因编不成或读不成”处理。
 
 - 契约：[`contract/openapi.yaml`](contract/openapi.yaml)；清单：[`gear.yaml`](gear.yaml)。
 - 各语言的实现都要通过的用例：[`tests/cases/`](tests/cases/)。
-- Go：`github.com/ZhijieGears/barcode`；`barcode.New(config)` 实现生成的 `gen.Handler`，launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
-- 加载单位：`qr`、`datamatrix`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形）与人读文字的字体 `font`；字符值表是编进二进制的静态数组（`ops/lookup_tables.go`，`ops/tables_test.go` 按标准的定义核对），不用加载，一维码与 PDF417 也没有要加载的。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，gearkit 的 `Config`，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节），进程内经 `barcode.New(config)` 传入；单独运行时 gearkit v0.3.0 只把 `--config` 交给读数据包的 Gear，这个 Gear 不读数据包，所以照默认全部在启动时加载。测试在两种方式下各跑一遍。
-- 单独运行：`gear-barcode serve --socket PATH` 或 `--port N`；`/healthz`、`/manifest` 与 `Gear-Timeout` 头来自 [gearkit](https://github.com/ZhijieGears/gearkit)。
+- Go：`github.com/ZhijieGears/barcode`；`barcode.New(config, 数据目录)` 实现生成的 `gen.Handler`（数据目录里放清单列出的 `zxing.wasm`），launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
+- 加载单位：`qr`、`datamatrix`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形），人读文字的字体 `font`，读码器 `zxing`（编译 `zxing.wasm`）；字符值表是编进二进制的静态数组（`ops/lookup_tables.go`，`ops/tables_test.go` 按标准的定义核对），不用加载，一维码与 PDF417 也没有要加载的。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，gearkit 的 `Config`，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节），进程内经 `barcode.New(config, 数据目录)`、单独运行时经 `--config` 传入。测试在两种方式下各跑一遍。
+- 单独运行：`gear-barcode serve --data DIR --socket PATH` 或 `--port N`，`DIR` 里放 `zxing.wasm`（没有时读码返回 `gear.data_missing`，生成照常）；`/healthz`、`/manifest` 与 `Gear-Timeout` 头来自 [gearkit](https://github.com/ZhijieGears/gearkit)。
 
 功能目录分给这个 Gear 的功能：
 
@@ -46,6 +46,18 @@
 - Data Matrix 只做 ECC 200 的 24 种正方形与 6 种长方形尺寸（`shape: rectangle` 时只在长方形里选），不做 DMRE（ISO/IEC 21471）。EDIFACT 只在一组三个码字的末尾退出：zxing-cpp 按整组读 EDIFACT，组中间退出它读不出。数据正好填满符号时省去最后的退出码（标准允许）。
 - Logo 只给 QR：画在中央，四周留 1 个模块宽的底色；Logo 遮住的模块按丢失算，只有不遮住定位、时序、格式与版本信息（校正图形可以遮，读码器缺一个校正图形照样能读），并且每个纠错块丢失的码字不超过它能纠正的一半时才接受，否则报 `logo`，留一半给印刷与扫描的损伤。默认宽度 15%：H 级下常见长度的网址在 15% 时都能放下，20% 在小版本上常常超出。Aztec 的中央是定位图形、PDF417 没有中央，都不收 Logo；Data Matrix 与汉信码试过：小尺寸时即使 10% 也超出纠错的一半，大尺寸时中央是校正图形，实际上放不下，所以也不收。有 Logo 时 PNG 是 RGBA（Logo 按 Catmull-Rom 缩放），SVG 里是 PNG 的 data URI。
 
+## 读码
+
+`read` 的每个值是一张 base64 的 PNG 或 JPEG，结果给出图里找到的每个码：码制 `symbology`、ISO/IEC 15424 的码制标识 `identifier`、文字 `text` 与四个角的像素位置 `position`，按角的最上沿、再按最左排序。
+
+- 读码器是 zxing-cpp 3.2.1，编成 WebAssembly 的数据文件 `zxing.wasm`，由 wazero 在进程内运行（比较与选择见下文的候选）。它不进 Git，照数据包发布（launchpad 的 Gear 规范 3.3 节）：配方在 `data/build/main.go`，钉住 zxing-cpp 的发布包与各平台 wasi-sdk 34 的地址与 sha256，`data/zxing/build.sh` 编 `data/zxing/files.txt` 列出的源码（`data/zxing/Version.h` 是上游 `core/Version.h.in` 只开读码器时的配置结果）与 `data/zxing/glue.cpp`，结果要等于配方钉住的 sha256。本地 `go run ./data/build build zxing dist` 编出并放进 gearkit 的缓存，测试与 bench 从缓存取；`list` 把清单的 `data` 条目写好；发布打标签 `data/zxing/<zxing-cpp 的版本>`，CI 照同一个配方构建。
+- C++ 的异常只在 zxing-cpp 真正抛出与捕获的源码里保留清理代码（`build.sh` 的注释写明哪些），其余用 `-fignore-exceptions` 编：wazero v1.12 每进入一个 `try_table` 都复制整个 wasm 栈，全部保留时每张图约 25,000 次、分配 273 MB；这样编之后约 2.7 MB，437 个读码输入上的结果与 cgo 编的 zxing-cpp 逐个相同。
+- 实例池：编译一次，实例按需要建，最多 `GOMAXPROCS` 个，每个实例一次读一张图；每个实例约 1.3 MB 线性内存，读大图时随图增长、读完不缩。一次调用出错（陷入）的实例丢弃，不再复用。
+- 图按亮度读（颜色按 zxing-cpp 的 `RGBToLum` 换算），透明的像素当作白色；JPEG 直接取亮度通道。一张图最多 33,554,432 像素、每边最多 65,535，超出报 `pixels`；不是 PNG 或 JPEG 报 `image`。
+- `symbologies` 只找列出的码制，也让查找更快。码制名与生成的一致；GS1 数据（FNC1 在第一位）给 `gs1-128`、`gs1-qr`、`gs1-datamatrix`、`gs1-aztec`；只能读、不能生成的码制（Micro QR、rMQR、MaxiCode、DataBar、Codabar、Code 93 等）也给出，契约列着全部名字，以后随读码器增多。
+- 文字与码制标识：EAN-13、UPC-A、UPC-E 给 GTIN-13 的 13 位（ISO/IEC 15420 附录 B 的 `]E0`），UPC-A 就是以 0 开头的 EAN-13，只在只找 `upc-a` 时给 `upc-a`；ITF-14 给 14 位的 `itf`；码制标识是已经按 ECI 转成文字之后的，不带 ECI 的修饰符。
+- 用例 `tests/cases/read.json` 由 `bench/readcases` 从 Gear 自己画的码生成（`bench/compare/readcases.go`），期望的是画进去的内容，不是读码器读出的；位置随读码器而异，用例不比（文件的 `unchecked`），`TestReadPositions` 核对它落在画出的码的四角附近。
+
 ## 用例怎样核对
 
 `tests/cases/` 里每个能编的用例，都用 Gear 自己画的 PNG 交给独立的读码器读回：`bench/verify`（在 `bench/` 下 `go run ./verify DIR` 写出 PNG 与清单，再用装了 zxing-cpp、Pillow 与 zint-bindings 的 Python 在 `bench/verify/` 下 `python -I verify.py DIR`）。读回的数据与用例的 `data`（二维码是值）一致；用例文件的 `note` 写明读码器怎样表示 UPC、附加码与 GS1。
@@ -61,7 +73,7 @@
 
 Rust 的候选（这个 `try/rust` 分支）：`bench/lang/rust` 把 qrcode、fast_qr、datamatrix 与 rxing 的写码器、rxing 的读码器（`detect_multiple_in_luma`）包成一个 C 接口，`bench/rustcall` 经 cgo 链它的静态库、经 wazero 跑它编成的 WebAssembly，两种调用各是一个候选。跑 bench 之前先 `bench/rustcall/build.sh`（要 Rust 工具链与 `wasm32-wasip1` 目标：rxing 的读码结果取 `SystemTime::now()`，在 `wasm32-unknown-unknown` 上会 panic；wazero 给它 WASI）；静态库与 `.wasm` 不进 Git；这些候选同样在构建标签 `native` 后面。足迹（常驻内存）连 C 与 Rust 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 与 Rust cgo 候选的读数包括它们自己分配的内存。
 
-读码（“从图片与扫描件里找出并识读多个码”）先比现成的读码器，Gear 还没有读码的操作。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。同一份源码编成的 WebAssembly 由 wazero 在进程内运行：`bench/zxingwasm/build.sh` 取 wasi-sdk 34（没设 `WASI_SDK` 时下载发布的压缩包、按发布列出的 sha256 核对），编出 `zxing.wasm` 并按仓库里的 `zxing.wasm.sha256` 核对（`--update` 改写它）；`.wasm` 不进仓库，没有它 `bench/compare` 编译不过。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。
+读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。计时用 devkit 的 `bench.Part`（有候选错了几个用例时，另外只在它对的用例上与自己的实现成对计时），足迹用 `bench.Footprint`（量之前释放用例；经 C 分配内存的候选另加 glibc `mallinfo2` 的读数）；`bench/load` 给 `gearbench -load` 量每个加载单位的加载。
 
 ## 版本
 

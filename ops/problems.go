@@ -11,9 +11,11 @@ const (
 	ProblemSyntax   gen.ValueProblem = "syntax"
 	ProblemCapacity gen.ValueProblem = "capacity"
 	ProblemLogo     gen.ValueProblem = "logo"
+	ProblemImage    gen.ValueProblem = "image"
+	ProblemPixels   gen.ValueProblem = "pixels"
 )
 
-var Problems = []gen.ValueProblem{ProblemEmpty, ProblemCharset, ProblemLength, ProblemChecksum, ProblemSyntax, ProblemCapacity, ProblemLogo}
+var Problems = []gen.ValueProblem{ProblemEmpty, ProblemCharset, ProblemLength, ProblemChecksum, ProblemSyntax, ProblemCapacity, ProblemLogo, ProblemImage, ProblemPixels}
 
 type RequestError struct{ Detail string }
 

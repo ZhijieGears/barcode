@@ -1,2 +1,5 @@
 # go test -cpuprofile and -c leave the test binary here; it must not be committed.
 *.test
+
+# data/build writes the built data files here.
+/dist/

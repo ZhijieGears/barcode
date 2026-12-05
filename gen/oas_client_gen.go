@@ -61,6 +61,17 @@ type Invoker interface {
 	//
 	// POST /matrix/encode
 	EncodeMatrix(ctx context.Context, request *EncodeMatrixRequest) (*EncodeMatrixOK, error)
+	// Read invokes read operation.
+	//
+	// Each value is a PNG or JPEG image in base64; colour is read as luminance, transparent pixels as
+	// white. The whole image is searched for linear and two-dimensional symbols in any orientation, also
+	// mirrored or light on dark, blurred, tilted or under glare as far as the reader recovers them. The
+	// reader is zxing-cpp, run as the WebAssembly data package zxing.wasm: without it installed the
+	// operation fails with gear.data_missing. Each symbol gives its symbology, its text and where it lies.
+	// An image without a readable symbol is a valid result with no symbols.
+	//
+	// POST /read
+	Read(ctx context.Context, request *ReadRequest) (*ReadOK, error)
 }
 
 // Client implements OAS client.
@@ -283,6 +294,94 @@ func (c *Client) sendEncodeMatrix(ctx context.Context, request *EncodeMatrixRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeEncodeMatrixResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// Read invokes read operation.
+//
+// Each value is a PNG or JPEG image in base64; colour is read as luminance, transparent pixels as
+// white. The whole image is searched for linear and two-dimensional symbols in any orientation, also
+// mirrored or light on dark, blurred, tilted or under glare as far as the reader recovers them. The
+// reader is zxing-cpp, run as the WebAssembly data package zxing.wasm: without it installed the
+// operation fails with gear.data_missing. Each symbol gives its symbology, its text and where it lies.
+// An image without a readable symbol is a valid result with no symbols.
+//
+// POST /read
+func (c *Client) Read(ctx context.Context, request *ReadRequest) (*ReadOK, error) {
+	res, err := c.sendRead(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendRead(ctx context.Context, request *ReadRequest) (res *ReadOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("read"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/read"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ReadOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/read"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeReadRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeReadResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

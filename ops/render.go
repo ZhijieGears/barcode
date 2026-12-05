@@ -11,7 +11,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"sync"
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
@@ -80,16 +79,16 @@ type canvas struct {
 
 func (c *canvas) rect(x, y, w, h float64) { c.rects = append(c.rects, [4]float64{x, y, w, h}) }
 
-var mono = sync.OnceValue(func() *sfnt.Font {
+var mono = lazy[*sfnt.Font]{build: func() *sfnt.Font {
 	f, err := sfnt.Parse(gomono.TTF)
 	if err != nil {
 		panic(err)
 	}
 	return f
-})
+}}
 
 func (c *canvas) text(s string, x, y, em float64) {
-	f := mono()
+	f := mono.get()
 	var buf sfnt.Buffer
 	upem := fixed.I(int(f.UnitsPerEm()))
 	scale := em / float64(f.UnitsPerEm())
@@ -144,7 +143,7 @@ func (c *canvas) text(s string, x, y, em float64) {
 }
 
 func capHeight(em float64) float64 {
-	f := mono()
+	f := mono.get()
 	var buf sfnt.Buffer
 	m, err := f.Metrics(&buf, fixed.I(int(f.UnitsPerEm())), font.HintingNone)
 	if err != nil || m.CapHeight == 0 {

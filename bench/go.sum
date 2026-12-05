@@ -1,5 +1,7 @@
-github.com/ZhijieGears/gearkit/go v0.3.0 h1:Ouag7CnD+fHmN6FbPiMKEOKwOVjEBnQ2dh6P9pT5UCQ=
-github.com/ZhijieGears/gearkit/go v0.3.0/go.mod h1:7ltc2zUQ8sFJIyxahunkOBYz/YnXPehSgrwC6/ch0Wo=
+github.com/ZhijieGears/devkit/go v0.8.0 h1:UF8phOIVtBWBt39mv/oXdnKE3rsVQt0OkUkpCHj4GbM=
+github.com/ZhijieGears/devkit/go v0.8.0/go.mod h1:PP+5/ZLPkJgU3gdPQoIf4XJOVowAGXrJ35RWKHynSG8=
+github.com/ZhijieGears/gearkit/go v0.4.0 h1:/EWmYKri1vnPFu2WYjXnXqThjEZ+5YhxMXjLagtm0zs=
+github.com/ZhijieGears/gearkit/go v0.4.0/go.mod h1:7ltc2zUQ8sFJIyxahunkOBYz/YnXPehSgrwC6/ch0Wo=
 github.com/boombuler/barcode v1.1.1 h1:L7a025eARYfC7mcb3RblJnqeyWsYBuOEMWP3CauuqkA=
 github.com/boombuler/barcode v1.1.1/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
