@@ -63,17 +63,17 @@ functions:
       note: 纠错 0 至 8 级（默认按数据码字数取附录 E 的推荐值），列数默认取符号宽最接近高两倍的，行高 3 个模块；文本（四个子模式）、字节与数字压缩按半码字的动态规划取码字最少的。比较时用 bench 里的读码程序读出：按 Zint 的码字图形表还原码字、核对纠错的伴随式全为 0、再解压缩（gozxing 没有 PDF417 读码器）
       refs: [{title: ISO/IEC 15438:2015 PDF417 bar code symbology specification}]
       candidates:
-        - {own: true, lang: go, cases: 11/11, ns: [32174, 29215], cpu: [51056, 46826], alloc: [32386, 32386], mem: [219168, 220112]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 10/11, ns: [15933, 14609], cpu: [19511, 17872], alloc: [8223, 8223], mem: [139472, 132768], note: 没有 ECI，UTF-8 的字节按 ISO/IEC 8859-1 读出}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [67720, 62724], cpu: [69000, 63934], alloc: [1912, 1912], mem: [35656, 35608], note: 经 cgo 调它的 C 库}
+        - {own: true, lang: go, cases: 11/11, ns: [21331, 21940], cpu: [28056, 28862], alloc: [21882, 21882], mem: [132080, 122568]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 10/11, ns: [14989, 15456], cpu: [17303, 17875], alloc: [8223, 8223], mem: [175720, 172808], note: 没有 ECI，UTF-8 的字节按 ISO/IEC 8859-1 读出}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [70632, 70985], cpu: [71773, 71975], alloc: [1912, 1912], mem: [105408, 105280], note: 经 cgo 调它的 C 库}
     - part: Aztec
       status: 进行中
       note: 紧凑型 1 至 4 层与全尺寸 1 至 32 层，纠错默认 23% 加 3 个码字；大写、小写、混合、标点、数字模式与二进制转移按位置与状态动态规划取位数最少的；GS1 Aztec 用 FLG(0)。比较同上，用 gozxing 的读码器
       refs: [{title: ISO/IEC 24778:2008 Aztec Code bar code symbology specification}, {title: GS1 General Specifications 24.0}]
       candidates:
-        - {own: true, lang: go, cases: 11/11, ns: [42754, 42945], cpu: [57444, 58058], alloc: [36022, 36022], mem: [138688, 120752]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [126420, 125499], cpu: [249296, 244504], alloc: [228957, 228957], mem: [165392, 167456], note: 没有 ECI 与 FLG(0)}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [31298, 31710], cpu: [32103, 32554], alloc: [1596, 1596], mem: [99400, 99944], note: 经 cgo 调它的 C 库}
+        - {own: true, lang: go, cases: 11/11, ns: [39627, 38822], cpu: [49978, 48938], alloc: [36022, 36022], mem: [132080, 122568]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [115941, 118866], cpu: [202099, 204443], alloc: [228957, 228957], mem: [175720, 172808], note: 没有 ECI 与 FLG(0)}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [31040, 32741], cpu: [31705, 33454], alloc: [1596, 1596], mem: [105408, 105280], note: 经 cgo 调它的 C 库}
     - part: 汉信码
       status: 进行中
       note: 1 至 84 版，纠错 L1 至 L4（默认 L2），4 个掩模按罚分规则选；数字、文本、二进制、一区与二区汉字、双字节、四字节模式按位置与状态动态规划取位数最少的。没有开源的汉信码读码器：比较的是与 Zint 在同一纠错等级下的模块是否相同，另外标准里印的图逐个模块核对（ops/worked_test.go）
