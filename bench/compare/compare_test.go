@@ -25,7 +25,8 @@ func TestCorrectness(t *testing.T) {
 		for _, c := range p.Candidates {
 			var wrong []string
 			for _, in := range inputs {
-				if got := decodeLinear(in.Symbology, c.Modules(safe(c.Prepare(in)))); got != in.Want {
+				modules := c.Modules(safe(c.Prepare(in)))
+				if got := decode(in, modules); got != in.Want {
 					wrong = append(wrong, fmt.Sprintf("%s %q: %q, want %q", in.Symbology, in.Value, got, in.Want))
 				}
 			}
@@ -35,6 +36,21 @@ func TestCorrectness(t *testing.T) {
 			}
 		}
 	}
+}
+
+// decode reads a candidate's modules back. No Go reader decodes Han Xin Code: a hanxin symbol counts as read when its
+// modules equal Zint's at the same level.
+func decode(in Input, modules string) string {
+	switch {
+	case in.Symbology == "hanxin":
+		if modules != "" && modules == zintMatrixCandidate.Modules(safe(zintMatrix(in))) {
+			return in.Want
+		}
+		return ""
+	case in.ECC != "" || strings.Contains(modules, "\n"):
+		return decodeMatrix(in.Symbology, modules)
+	}
+	return decodeLinear(in.Symbology, modules)
 }
 
 func first(s []string, n int) []string { return s[:min(n, len(s))] }

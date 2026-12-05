@@ -9,6 +9,8 @@ require (
 	github.com/ZhijieGears/gearkit/go v0.2.1
 	github.com/boombuler/barcode v1.1.1
 	github.com/makiuchi-d/gozxing v0.1.2-0.20250720151325-95e256b768ac
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/yeqown/go-qrcode/v2 v2.3.0
 )
 
 require (
@@ -26,6 +28,7 @@ require (
 	github.com/ogen-go/ogen v1.27.0 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
+	github.com/yeqown/reedsolomon v1.0.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/log v1.47.0 // indirect

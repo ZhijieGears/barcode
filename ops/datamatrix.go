@@ -62,37 +62,44 @@ const (
 	dmBase256
 )
 
+// dmVals are up to four C40 or Text values.
+type dmVals struct {
+	v [4]int
+	n int
+}
+
 // dmValues gives the C40 (text false) or Text values of a character, ISO/IEC 16022:2006 tables C.1 and C.2.
-func dmValues(c int, text bool) []int {
+func dmValues(c int, text bool) dmVals {
 	if c == FNC1 {
-		return []int{1, 27}
+		return dmVals{v: [4]int{1, 27}, n: 2}
 	}
 	if c > 127 {
-		return append([]int{1, 30}, dmValues(c-128, text)...)
+		r := dmValues(c-128, text)
+		return dmVals{v: [4]int{1, 30, r.v[0], r.v[1]}, n: 2 + r.n}
 	}
 	switch {
 	case c == ' ':
-		return []int{3}
+		return dmVals{v: [4]int{3}, n: 1}
 	case c >= '0' && c <= '9':
-		return []int{c - '0' + 4}
+		return dmVals{v: [4]int{c - '0' + 4}, n: 1}
 	case c >= 'A' && c <= 'Z' && !text, c >= 'a' && c <= 'z' && text:
-		return []int{c&^0x20 - 'A' + 14}
+		return dmVals{v: [4]int{c&^0x20 - 'A' + 14}, n: 1}
 	case c < 32:
-		return []int{0, c}
+		return dmVals{v: [4]int{0, c}, n: 2}
 	case c >= 33 && c <= 47:
-		return []int{1, c - 33}
+		return dmVals{v: [4]int{1, c - 33}, n: 2}
 	case c >= 58 && c <= 64:
-		return []int{1, c - 58 + 15}
+		return dmVals{v: [4]int{1, c - 58 + 15}, n: 2}
 	case c >= 91 && c <= 95:
-		return []int{1, c - 91 + 22}
+		return dmVals{v: [4]int{1, c - 91 + 22}, n: 2}
 	case c >= 'a' && c <= 'z':
-		return []int{2, c - 'a' + 1}
+		return dmVals{v: [4]int{2, c - 'a' + 1}, n: 2}
 	case c >= 'A' && c <= 'Z':
-		return []int{2, c - 'A' + 1}
+		return dmVals{v: [4]int{2, c - 'A' + 1}, n: 2}
 	case c == 96:
-		return []int{2, 0}
+		return dmVals{v: [4]int{2, 0}, n: 2}
 	}
-	return []int{2, c - 123 + 27}
+	return dmVals{v: [4]int{2, c - 123 + 27}, n: 2}
 }
 
 func dmX12Value(c int) int {
@@ -143,13 +150,16 @@ var dmStates = func() []dmState {
 	return append(out, dmState{dmBase256, 0})
 }()
 
-type dmStep struct {
-	prev  int
-	pos   int
-	latch bool
-	n     int
-	pair  bool
-}
+// dmStep is a latch or unlatch (no character), a character, or an ASCII digit pair, from the state prev.
+type dmStep struct{ prev, kind uint8 }
+
+func dmPrev(s int) uint8 { return uint8(s) } //nolint:gosec // fewer than 256 states
+
+const (
+	dmStepLatch = iota
+	dmStepOne
+	dmStepPair
+)
 
 // dmEncodation chooses the encodation of the fewest codewords by dynamic programming over the position and the
 // state: ASCII (digit pairs, upper shift), C40, Text and X12 in triplets that end before an unlatch, EDIFACT
@@ -179,22 +189,22 @@ func dmEncodation(data []int, offset int) []dmEnding {
 			switch st.mode {
 			case dmC40, dmText, dmX12:
 				if st.pending == 0 {
-					relax(i, 0, c+1, dmStep{prev: s, pos: i, latch: true})
+					relax(i, 0, c+1, dmStep{dmPrev(s), dmStepLatch})
 				}
 			case dmEDIFACT:
 				if st.pending == 3 {
-					relax(i, 0, c+3, dmStep{prev: s, pos: i, latch: true})
+					relax(i, 0, c+3, dmStep{dmPrev(s), dmStepLatch})
 				}
 			case dmBase256:
-				relax(i, 0, c, dmStep{prev: s, pos: i, latch: true})
+				relax(i, 0, c, dmStep{dmPrev(s), dmStepLatch})
 			}
 		}
 		if a := cost[i*ns]; a < inf {
-			relax(i, 1, a+1, dmStep{prev: 0, pos: i, latch: true})
-			relax(i, 4, a+1, dmStep{prev: 0, pos: i, latch: true})
-			relax(i, 7, a+1, dmStep{prev: 0, pos: i, latch: true})
-			relax(i, 10, a+1, dmStep{prev: 0, pos: i, latch: true})
-			relax(i, 14, a+2, dmStep{prev: 0, pos: i, latch: true})
+			relax(i, 1, a+1, dmStep{dmPrev(0), dmStepLatch})
+			relax(i, 4, a+1, dmStep{dmPrev(0), dmStepLatch})
+			relax(i, 7, a+1, dmStep{dmPrev(0), dmStepLatch})
+			relax(i, 10, a+1, dmStep{dmPrev(0), dmStepLatch})
+			relax(i, 14, a+2, dmStep{dmPrev(0), dmStepLatch})
 		}
 		if i == n {
 			break
@@ -209,30 +219,30 @@ func dmEncodation(data []int, offset int) []dmEnding {
 			case dmASCII:
 				switch {
 				case i+1 < n && ch >= '0' && ch <= '9' && data[i+1] >= '0' && data[i+1] <= '9':
-					relax(i+2, s, c+1, dmStep{prev: s, pos: i, n: 2, pair: true})
-					relax(i+1, s, c+1, dmStep{prev: s, pos: i, n: 1})
+					relax(i+2, s, c+1, dmStep{dmPrev(s), dmStepPair})
+					relax(i+1, s, c+1, dmStep{dmPrev(s), dmStepOne})
 				case ch > 127:
-					relax(i+1, s, c+2, dmStep{prev: s, pos: i, n: 1})
+					relax(i+1, s, c+2, dmStep{dmPrev(s), dmStepOne})
 				default:
-					relax(i+1, s, c+1, dmStep{prev: s, pos: i, n: 1})
+					relax(i+1, s, c+1, dmStep{dmPrev(s), dmStepOne})
 				}
 			case dmC40, dmText:
-				k := len(dmValues(ch, st.mode == dmText))
+				k := dmValues(ch, st.mode == dmText).n
 				t := st.pending + k
-				relax(i+1, dmStateIndex(dmState{st.mode, t % 3}), c+2*(t/3), dmStep{prev: s, pos: i, n: 1})
+				relax(i+1, dmStateIndex(dmState{st.mode, t % 3}), c+2*(t/3), dmStep{dmPrev(s), dmStepOne})
 			case dmX12:
 				if ch >= 0 && dmX12Value(ch) >= 0 {
 					t := st.pending + 1
-					relax(i+1, dmStateIndex(dmState{st.mode, t % 3}), c+2*(t/3), dmStep{prev: s, pos: i, n: 1})
+					relax(i+1, dmStateIndex(dmState{st.mode, t % 3}), c+2*(t/3), dmStep{dmPrev(s), dmStepOne})
 				}
 			case dmEDIFACT:
 				if ch >= 32 && ch <= 94 {
 					t := st.pending + 1
-					relax(i+1, dmStateIndex(dmState{st.mode, t % 4}), c+3*(t/4), dmStep{prev: s, pos: i, n: 1})
+					relax(i+1, dmStateIndex(dmState{st.mode, t % 4}), c+3*(t/4), dmStep{dmPrev(s), dmStepOne})
 				}
 			case dmBase256:
 				if ch >= 0 {
-					relax(i+1, s, c+1, dmStep{prev: s, pos: i, n: 1})
+					relax(i+1, s, c+1, dmStep{dmPrev(s), dmStepOne})
 				}
 			}
 		}
@@ -256,14 +266,15 @@ type dmEnding struct {
 func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
 	ns := len(dmStates)
 	type event struct {
-		step  dmStep
-		state int
+		step       dmStep
+		state, pos int
 	}
 	var events []event
 	for i, s := len(data), end; i > 0 || s != 0; {
 		st := from[i*ns+s]
-		events = append(events, event{st, s})
-		i, s = st.pos, st.prev
+		i -= int(st.kind)
+		events = append(events, event{st, s, i})
+		s = int(st.prev)
 	}
 	var out []int
 	var vals []int
@@ -273,7 +284,7 @@ func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
 	for k := len(events) - 1; k >= 0; k-- {
 		st, to := events[k].step, dmStates[events[k].state]
 		from := dmStates[st.prev]
-		if st.latch {
+		if st.kind == dmStepLatch {
 			switch {
 			case from.mode == dmASCII:
 				out = append(out, [6]int{0, 230, 239, 238, 240, 231}[to.mode])
@@ -299,12 +310,13 @@ func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
 			}
 			continue
 		}
-		ch := data[st.pos]
+		pos := events[k].pos
+		ch := data[pos]
 		switch from.mode {
 		case dmASCII:
 			switch {
-			case st.pair:
-				out = append(out, 130+(ch-'0')*10+data[st.pos+1]-'0')
+			case st.kind == dmStepPair:
+				out = append(out, 130+(ch-'0')*10+data[pos+1]-'0')
 			case ch == FNC1:
 				out = append(out, 232)
 			case ch > 127:
@@ -316,7 +328,8 @@ func dmEmit(data []int, offset int, from []dmStep, end int, pad bool) []int {
 			if from.mode == dmX12 {
 				vals = append(vals, dmX12Value(ch))
 			} else {
-				vals = append(vals, dmValues(ch, from.mode == dmText)...)
+				r := dmValues(ch, from.mode == dmText)
+				vals = append(vals, r.v[:r.n]...)
 			}
 			for len(vals) >= 3 {
 				v := 1600*vals[0] + 40*vals[1] + vals[2] + 1

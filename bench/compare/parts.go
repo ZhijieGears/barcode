@@ -26,6 +26,11 @@ var Parts = []Part{
 	{"EAN 与 UPC", linearInputs("ean-13", "upc-a", "ean-8", "upc-e"), linearCandidates},
 	{"Code 39", linearInputs("code39", "code39-full-ascii"), linearCandidates},
 	{"ITF", linearInputs("itf", "itf-14"), linearCandidates},
+	{"QR", matrixInputs("qr", "gs1-qr"), qrCandidates},
+	{"Data Matrix", matrixInputs("datamatrix", "gs1-datamatrix"), dataMatrixCandidates},
+	{"PDF417", matrixInputs("pdf417"), pdf417Candidates},
+	{"Aztec", matrixInputs("aztec", "gs1-aztec"), aztecCandidates},
+	{"汉信码", matrixInputs("hanxin"), hanXinCandidates},
 }
 
 func Find(names []string) ([]Part, error) {

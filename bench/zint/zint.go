@@ -21,6 +21,10 @@ static int encode(struct zint_symbol *s, int symbology, int input_mode, int opti
 	return ZBarcode_Encode(s, data, length);
 }
 
+extern const unsigned short zint_pdf_bitpattern[2787];
+
+static unsigned short pdf_pattern(int i) { return zint_pdf_bitpattern[i]; }
+
 static int module(struct zint_symbol *s, int row, int col) {
 	return (s->encoded_data[row][col >> 3] >> (col & 7)) & 1;
 }
@@ -48,6 +52,7 @@ const (
 	DataMatrix = C.BARCODE_DATAMATRIX
 	Aztec      = C.BARCODE_AZTEC
 	HanXin     = C.BARCODE_HANXIN
+	DMSquare   = C.DM_SQUARE
 
 	DataMode    = C.DATA_MODE
 	UnicodeMode = C.UNICODE_MODE
@@ -84,3 +89,6 @@ func (s *Symbol) Encode(o Options, data []byte) ([][]byte, error) {
 	}
 	return rows, nil
 }
+
+// PDF417Pattern is the first 16 modules of codeword i%929 of cluster 3*(i/929) from Zint's table.
+func PDF417Pattern(i int) uint16 { return uint16(C.pdf_pattern(C.int(i))) }

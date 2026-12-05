@@ -107,102 +107,143 @@ const (
 
 func azBinState(base, k int) int { return azBinary + base*32 + k - 1 }
 
-type azStep struct {
-	prev, pos, n int
-	bits         []azBits
-	binary       bool
+// Moves of the encodation: from a mode, a character after the latch to mode t (azChar+t), a two-character
+// punctuation pair after a latch or a shift, one punctuation or upper case character after a shift, FNC1 as FLG(0),
+// the first byte of a binary shift and each byte after it, and the end of a binary shift.
+const (
+	azExit       = 0
+	azChar       = 1
+	azPairLatch  = 6
+	azPairShift  = 7
+	azPunctShift = 8
+	azUpperShift = 9
+	azFNC1       = 10
+	azBinStart   = 11
+	azBinNext    = 12
+)
+
+func azConsumed(kind int) int {
+	switch kind {
+	case azExit:
+		return 0
+	case azPairLatch, azPairShift:
+		return 2
+	}
+	return 1
 }
 
+// azMove appends the bits of a move from state s at position i to dst and gives the state after it; ok is false
+// when the move cannot write the character there.
+func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int, ok bool) {
+	c := data[i]
+	m := s
+	shift := azBits{0, azWidth(m)}
+	switch kind {
+	case azPairLatch, azPairShift:
+		if i+1 >= len(data) || s >= azBinary {
+			return dst, 0, false
+		}
+		v := azPair(c, data[i+1])
+		if v < 0 || (kind == azPairShift && m == azPunct) {
+			return dst, 0, false
+		}
+		if kind == azPairShift {
+			return append(dst, shift, azBits{v, 5}), m, true
+		}
+		return append(append(dst, azLatch[m][azPunct]...), azBits{v, 5}), azPunct, true
+	case azPunctShift:
+		v := azValue(azPunct, c)
+		if v < 0 || m == azPunct || s >= azBinary {
+			return dst, 0, false
+		}
+		return append(dst, shift, azBits{v, 5}), m, true
+	case azUpperShift:
+		v := azValue(azUpper, c)
+		if v < 0 || (m != azLower && m != azDigit) {
+			return dst, 0, false
+		}
+		return append(dst, azBits{[5]int{azLower: 28, azDigit: 15}[m], azWidth(m)}, azBits{v, 5}), m, true
+	case azFNC1:
+		if c != FNC1 || s >= azBinary {
+			return dst, 0, false
+		}
+		if m != azPunct {
+			dst = append(dst, shift)
+		}
+		return append(dst, azBits{0, 5}, azBits{0, 3}), m, true
+	case azBinStart:
+		if c < 0 || s >= azBinary {
+			return dst, 0, false
+		}
+		base := m
+		if m == azPunct || m == azDigit {
+			base = azUpper
+			dst = append(dst, azLatch[m][azUpper]...)
+		}
+		return append(dst, azBits{31, 5}, azBits{1, 5}, azBits{c, 8}), azBinState(base, 1), true
+	case azBinNext:
+		if c < 0 || s < azBinary {
+			return dst, 0, false
+		}
+		k := (s-azBinary)%32 + 1
+		base := (s - azBinary) / 32
+		if k == 31 {
+			dst = append(dst, azBits{0, 11})
+		}
+		return append(dst, azBits{c, 8}), azBinState(base, min(k+1, 32)), true
+	}
+	t := kind - azChar
+	v := azValue(t, c)
+	if v < 0 || s >= azBinary {
+		return dst, 0, false
+	}
+	return append(append(dst, azLatch[m][t]...), azBits{v, azWidth(t)}), t, true
+}
+
+type azStep struct{ prev, kind uint8 }
+
 // azEncode chooses the modes, shifts and binary shifts of the fewest bits by dynamic programming over the
-// position and the state.
+// position and the state. The bits a move adds to a binary shift (its length, 11 more bits past 31 bytes) are
+// counted where they occur and written when the shift ends.
 func azEncode(data []int) []azBits {
-	const inf = 1 << 40
+	const inf = 1 << 30
 	n := len(data)
-	cost := make([]int, (n+1)*azStates)
+	cost := make([]int32, (n+1)*azStates)
 	from := make([]azStep, (n+1)*azStates)
 	for i := range cost {
 		cost[i] = inf
 	}
 	cost[0] = 0
-	relax := func(i, s, c int, st azStep) {
-		if c < cost[i*azStates+s] {
-			cost[i*azStates+s] = c
-			from[i*azStates+s] = st
-		}
-	}
-	width := func(bs []azBits) int {
-		w := 0
-		for _, b := range bs {
-			w += b.n
-		}
-		return w
-	}
+	var buf []azBits
 	for i := 0; i <= n; i++ {
-		at := func(s int) int { return cost[i*azStates+s] }
-		for base := range 3 {
-			for k := 1; k <= 32; k++ {
-				if c := at(azBinState(base, k)); c < inf {
-					relax(i, base, c, azStep{prev: azBinState(base, k), pos: i})
-				}
+		row := cost[i*azStates : (i+1)*azStates]
+		for s := azBinary; s < azStates; s++ {
+			if base := (s - azBinary) / 32; row[s] < row[base] {
+				row[base] = row[s]
+				from[i*azStates+base] = azStep{uint8(s), azExit} //nolint:gosec // fewer than 256 states
 			}
 		}
 		if i == n {
 			break
 		}
-		c := data[i]
-		for m := range 5 {
-			cm := at(m)
-			if cm >= inf {
+		for s := range azStates {
+			if row[s] >= inf {
 				continue
 			}
-			add := func(to, k int, bs []azBits) {
-				relax(i+k, to, cm+width(bs), azStep{prev: m, pos: i, n: k, bits: bs})
-			}
-			shift := []azBits{{0, azWidth(m)}}
-			if m == azPunct {
-				shift = nil
-			}
-			if c == FNC1 {
-				add(m, 1, append(append([]azBits{}, shift...), azBits{0, 5}, azBits{0, 3}))
-				continue
-			}
-			for t := range 5 {
-				if v := azValue(t, c); v >= 0 {
-					add(t, 1, append(append([]azBits{}, azLatch[m][t]...), azBits{v, azWidth(t)}))
+			for kind := azChar; kind <= azBinNext; kind++ {
+				var to int
+				var ok bool
+				if buf, to, ok = azMove(buf[:0], kind, s, data, i); !ok {
+					continue
 				}
-			}
-			if i+1 < n {
-				if v := azPair(c, data[i+1]); v >= 0 {
-					add(azPunct, 2, append(append([]azBits{}, azLatch[m][azPunct]...), azBits{v, 5}))
-					if shift != nil {
-						add(m, 2, append(append([]azBits{}, shift...), azBits{v, 5}))
-					}
+				w := int32(0)
+				for _, b := range buf {
+					w += int32(b.n) //nolint:gosec // at most 24 bits
 				}
-			}
-			if v := azValue(azPunct, c); v >= 0 && shift != nil {
-				add(m, 1, append(append([]azBits{}, shift...), azBits{v, 5}))
-			}
-			if v := azValue(azUpper, c); v >= 0 && (m == azLower || m == azDigit) {
-				add(m, 1, []azBits{{[5]int{azLower: 28, azDigit: 15}[m], azWidth(m)}, {v, 5}})
-			}
-			if c >= 0 {
-				base, pre := m, []azBits(nil)
-				if m == azPunct || m == azDigit {
-					base, pre = azUpper, azLatch[m][azUpper]
-				}
-				bs := append(append([]azBits{}, pre...), azBits{31, 5})
-				relax(i+1, azBinState(base, 1), cm+width(bs)+5+8, azStep{prev: m, pos: i, n: 1, bits: bs, binary: true})
-			}
-		}
-		for base := range 3 {
-			for k := 1; k <= 32; k++ {
-				s := azBinState(base, k)
-				if c >= 0 && at(s) < inf {
-					extra := 8
-					if k == 31 {
-						extra += 11
-					}
-					relax(i+1, azBinState(base, min(k+1, 32)), at(s)+extra, azStep{prev: s, pos: i, n: 1, binary: true})
+				j := (i+azConsumed(kind))*azStates + to
+				if row[s]+w < cost[j] {
+					cost[j] = row[s] + w
+					from[j] = azStep{uint8(s), uint8(kind)} //nolint:gosec // fewer than 256 states and moves
 				}
 			}
 		}
@@ -213,11 +254,13 @@ func azEncode(data []int) []azBits {
 			end = s
 		}
 	}
-	var steps []azStep
+	type move struct{ s, kind, pos int }
+	var moves []move
 	for i, s := n, end; i > 0 || s != 0; {
 		st := from[i*azStates+s]
-		steps = append(steps, st)
-		i, s = st.pos, st.prev
+		i -= azConsumed(int(st.kind))
+		moves = append(moves, move{int(st.prev), int(st.kind), i})
+		s = int(st.prev)
 	}
 	var out []azBits
 	var run []int
@@ -238,20 +281,22 @@ func azEncode(data []int) []azBits {
 			}
 		}
 	}
-	for k := len(steps) - 1; k >= 0; k-- {
-		st := steps[k]
-		if st.n == 0 {
+	for k := len(moves) - 1; k >= 0; k-- {
+		mv := moves[k]
+		switch mv.kind {
+		case azExit:
 			flush()
-			continue
-		}
-		if st.binary {
-			if st.bits != nil {
-				out = append(out, st.bits...)
+		case azBinStart:
+			if mv.s == azPunct || mv.s == azDigit {
+				out = append(out, azLatch[mv.s][azUpper]...)
 			}
-			run = append(run, data[st.pos])
-			continue
+			out = append(out, azBits{31, 5})
+			run = append(run, data[mv.pos])
+		case azBinNext:
+			run = append(run, data[mv.pos])
+		default:
+			out, _, _ = azMove(out, mv.kind, mv.s, data, mv.pos)
 		}
-		out = append(out, st.bits...)
 	}
 	flush()
 	return out

@@ -72,23 +72,37 @@ var pdfLatches = [4][4][]int{
 	pdfPunct: {pdfAlpha: {29}, pdfLower: {29, 27}, pdfMixed: {29, 28}},
 }
 
-// pdfTextMoves gives the ways to write a character from a sub-mode: the values and the sub-mode after them.
-func pdfTextMoves(sub, c int) (moves [][]int, subs []int) {
+// pdfTextMove writes a character from a sub-mode: its values and the sub-mode after them.
+type pdfTextMove struct {
+	vals    [3]int
+	n, next int
+}
+
+// pdfTextMoves gives the ways to write a character from a sub-mode, staying in it first, then shifts, then latches.
+func pdfTextMoves(sub, c int) (moves [6]pdfTextMove, count int) {
+	add := func(next, v int, pre ...int) {
+		mv := pdfTextMove{n: len(pre) + 1, next: next}
+		copy(mv.vals[:], pre)
+		mv.vals[len(pre)] = v
+		moves[count] = mv
+		count++
+	}
 	if v := pdfValue(sub, c); v >= 0 {
-		return [][]int{{v}}, []int{sub}
+		add(sub, v)
+		return moves, count
 	}
 	if v := pdfValue(pdfAlpha, c); v >= 0 && sub == pdfLower {
-		moves, subs = append(moves, []int{27, v}), append(subs, sub)
+		add(sub, v, 27)
 	}
 	if v := pdfValue(pdfPunct, c); v >= 0 && sub != pdfPunct {
-		moves, subs = append(moves, []int{29, v}), append(subs, sub)
+		add(sub, v, 29)
 	}
 	for t := range 4 {
 		if v := pdfValue(t, c); v >= 0 && t != sub {
-			moves, subs = append(moves, append(append([]int{}, pdfLatches[sub][t]...), v)), append(subs, t)
+			add(t, v, pdfLatches[sub][t]...)
 		}
 	}
-	return moves, subs
+	return moves, count
 }
 
 func pdfNumericWords(digits int) int {
@@ -101,13 +115,18 @@ const (
 	pdfStates       = 15
 )
 
-type pdfStep struct {
-	prev, pos    int
-	values       []int
-	latch, shift bool
-	text         bool
-	to           int
-}
+// Steps of the encodation: latches to byte and text compaction at a position, a run of digits in numeric
+// compaction, a byte after shift 913 in text, a byte in byte compaction, and the text moves (pdfStepText+k).
+const (
+	pdfStepLatchByte = iota
+	pdfStepLatchText
+	pdfStepNumeric
+	pdfStepShift
+	pdfStepByte
+	pdfStepText
+)
+
+type pdfStep struct{ prev, kind uint8 }
 
 // pdfPad is the half codeword that completes the last text codeword.
 func pdfPad(s int) int {
@@ -121,34 +140,35 @@ func pdfPad(s int) int {
 // half codewords over the position and the state: a text sub-mode with an even or odd number of values written,
 // byte compaction with the bytes written modulo 6, or numeric compaction after a run of digits.
 func pdfCodewords(data []int) []int {
-	const inf = 1 << 40
+	const inf = 1 << 30
 	n := len(data)
-	cost := make([]int, (n+1)*pdfStates)
+	cost := make([]int32, (n+1)*pdfStates)
 	from := make([]pdfStep, (n+1)*pdfStates)
+	numFrom := make([]int32, n+1)
 	for i := range cost {
 		cost[i] = inf
 	}
 	cost[0] = 0
-	relax := func(i, s, c int, st pdfStep) {
+	relax := func(i, s int, c int32, prev, kind int) {
 		if c < cost[i*pdfStates+s] {
 			cost[i*pdfStates+s] = c
-			from[i*pdfStates+s] = st
+			from[i*pdfStates+s] = pdfStep{uint8(prev), uint8(kind)} //nolint:gosec // fewer than 256 states and steps
 		}
 	}
 	runEnd := 0
 	for i := 0; i <= n; i++ {
-		at := func(s int) int { return cost[i*pdfStates+s] }
+		row := cost[i*pdfStates : (i+1)*pdfStates]
 		for s := range 8 {
-			if at(s) < inf {
-				relax(i, pdfStateByte, at(s)+s%2+2, pdfStep{prev: s, pos: i, latch: true})
+			if row[s] < inf {
+				relax(i, pdfStateByte, row[s]+int32(s%2)+2, s, pdfStepLatchByte)
 			}
 		}
-		if at(pdfStateNumeric) < inf {
-			relax(i, pdfStateByte, at(pdfStateNumeric)+2, pdfStep{prev: pdfStateNumeric, pos: i, latch: true})
+		if row[pdfStateNumeric] < inf {
+			relax(i, pdfStateByte, row[pdfStateNumeric]+2, pdfStateNumeric, pdfStepLatchByte)
 		}
 		for s := pdfStateByte; s <= pdfStateNumeric; s++ {
-			if at(s) < inf {
-				relax(i, 0, at(s)+2, pdfStep{prev: s, pos: i, latch: true, text: true})
+			if row[s] < inf {
+				relax(i, 0, row[s]+2, s, pdfStepLatchText)
 			}
 		}
 		if i == n {
@@ -161,46 +181,56 @@ func pdfCodewords(data []int) []int {
 		}
 		if runEnd > i {
 			for s := range pdfStateNumeric {
-				if at(s) < inf {
-					relax(runEnd, pdfStateNumeric, at(s)+pdfPad(s)+2+2*pdfNumericWords(runEnd-i), pdfStep{prev: s, pos: i, to: runEnd})
+				nc := row[s] + int32(pdfPad(s)+2+2*pdfNumericWords(runEnd-i)) //nolint:gosec // at most 8000 digits
+				if row[s] < inf && nc < cost[runEnd*pdfStates+pdfStateNumeric] {
+					relax(runEnd, pdfStateNumeric, nc, s, pdfStepNumeric)
+					numFrom[runEnd] = int32(i) //nolint:gosec // at most 8000 characters
 				}
 			}
 		}
 		for s := range 8 {
-			if at(s) >= inf {
+			if row[s] >= inf {
 				continue
 			}
 			sub, par := s/2, s%2
-			moves, subs := pdfTextMoves(sub, c)
-			for k, mv := range moves {
-				relax(i+1, subs[k]*2+(par+len(mv))%2, at(s)+len(mv), pdfStep{prev: s, pos: i, values: mv})
+			moves, count := pdfTextMoves(sub, c)
+			for k, mv := range moves[:count] {
+				relax(i+1, mv.next*2+(par+mv.n)%2, row[s]+int32(mv.n), s, pdfStepText+k) //nolint:gosec // at most 3
 			}
 			if c >= 0 && (par == 0 || sub != pdfPunct) {
-				relax(i+1, sub*2, at(s)+par+4, pdfStep{prev: s, pos: i, shift: true})
+				relax(i+1, sub*2, row[s]+int32(par)+4, s, pdfStepShift) //nolint:gosec // 0 or 1
 			}
 		}
 		for k := range 6 {
 			s := pdfStateByte + k
-			if at(s) < inf && c >= 0 {
-				step := 2
+			if row[s] < inf && c >= 0 {
+				step := int32(2)
 				if k == 5 {
 					step = 0
 				}
-				relax(i+1, pdfStateByte+(k+1)%6, at(s)+step, pdfStep{prev: s, pos: i})
+				relax(i+1, pdfStateByte+(k+1)%6, row[s]+step, s, pdfStepByte)
 			}
 		}
 	}
 	end := 0
 	for s := 1; s < pdfStates; s++ {
-		if cost[n*pdfStates+s]+pdfPad(s) < cost[n*pdfStates+end]+pdfPad(end) {
+		if cost[n*pdfStates+s]+int32(pdfPad(s)) < cost[n*pdfStates+end]+int32(pdfPad(end)) { //nolint:gosec // 0 or 1
 			end = s
 		}
 	}
-	var steps []pdfStep
+	type step struct{ prev, kind, from, to int }
+	var steps []step
 	for i, s := n, end; i > 0 || s != 0; {
 		st := from[i*pdfStates+s]
-		steps = append(steps, st)
-		i, s = st.pos, st.prev
+		j := i
+		switch kind := int(st.kind); {
+		case kind == pdfStepNumeric:
+			j = int(numFrom[i])
+		case kind >= pdfStepShift:
+			j = i - 1
+		}
+		steps = append(steps, step{int(st.prev), int(st.kind), j, i})
+		i, s = j, int(st.prev)
 	}
 	var out, text, bytes []int
 	flushText := func() {
@@ -226,25 +256,26 @@ func pdfCodewords(data []int) []int {
 	}
 	for k := len(steps) - 1; k >= 0; k-- {
 		st := steps[k]
-		switch {
-		case st.to > 0:
+		switch st.kind {
+		case pdfStepNumeric:
 			flushText()
 			flushBytes()
 			out = append(out, pdfLatchNumeric)
-			out = append(out, pdfNumeric(data[st.pos:st.to])...)
-		case st.latch:
+			out = append(out, pdfNumeric(data[st.from:st.to])...)
+		case pdfStepLatchByte:
 			flushText()
+		case pdfStepLatchText:
 			flushBytes()
-			if st.text {
-				out = append(out, pdfLatchText)
-			}
-		case st.shift:
+			out = append(out, pdfLatchText)
+		case pdfStepShift:
 			flushText()
-			out = append(out, pdfShiftByte, data[st.pos])
-		case st.values == nil:
-			bytes = append(bytes, data[st.pos])
+			out = append(out, pdfShiftByte, data[st.from])
+		case pdfStepByte:
+			bytes = append(bytes, data[st.from])
 		default:
-			text = append(text, st.values...)
+			moves, _ := pdfTextMoves(st.prev/2, data[st.from])
+			mv := moves[st.kind-pdfStepText]
+			text = append(text, mv.vals[:mv.n]...)
 		}
 	}
 	flushText()
