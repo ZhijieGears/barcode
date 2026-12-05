@@ -1,0 +1,13 @@
+name: barcode
+category: A5
+language: go
+license: Apache-2.0
+contract: contract/openapi.yaml
+operations: {}
+config: {type: object, additionalProperties: false}
+health: /healthz
+models: []
+data: []
+provided: []
+services: []
+needs: []

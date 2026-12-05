@@ -1,0 +1,5 @@
+lang: go
+functions:
+  "一维码生成：Code128、EAN-13、UPC、Code39、ITF": []
+  "二维码生成：QR、DataMatrix、PDF417、Aztec、汉信码，带 Logo 与配色": []
+  "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光": []
