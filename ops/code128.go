@@ -65,30 +65,29 @@ func c128Value(c int, set int) int {
 }
 
 type c128Step struct {
-	set   int
-	shift bool
-	n     int
+	set, n uint8
+	shift  bool
 }
 
 func code128Codewords(data []int) []int {
 	const inf = 1 << 30
 	n := len(data)
-	cost := make([][3]int, n+1)
+	cost := make([][3]int32, n+1)
 	from := make([][3]struct {
-		prev int
+		prev int8
 		step c128Step
 	}, n+1)
 	for i := range cost {
-		cost[i] = [3]int{inf, inf, inf}
+		cost[i] = [3]int32{inf, inf, inf}
 	}
 	for s := range 3 {
 		cost[0][s] = 1
 		from[0][s].prev = -1
 	}
-	relax := func(i, s, c int, prev int, st c128Step) {
+	relax := func(i, s int, c int32, prev int, st c128Step) {
 		if c < cost[i][s] {
 			cost[i][s] = c
-			from[i][s].prev = prev
+			from[i][s].prev = int8(prev) //nolint:gosec // a code set
 			from[i][s].step = st
 		}
 	}
@@ -97,7 +96,7 @@ func code128Codewords(data []int) []int {
 			for s := range 3 {
 				for t := range 3 {
 					if t != s && cost[i][t]+1 < cost[i][s] {
-						relax(i, s, cost[i][t]+1, t, c128Step{set: s})
+						relax(i, s, cost[i][t]+1, t, c128Step{set: uint8(s)})
 					}
 				}
 			}
@@ -114,24 +113,24 @@ func code128Codewords(data []int) []int {
 			if s == setC {
 				switch {
 				case c == FNC1:
-					relax(i+1, s, base+1, s, c128Step{set: s, n: 1})
+					relax(i+1, s, base+1, s, c128Step{set: uint8(s), n: 1})
 				case i+1 < n && c >= '0' && c <= '9' && data[i+1] >= '0' && data[i+1] <= '9':
-					relax(i+2, s, base+1, s, c128Step{set: s, n: 2})
+					relax(i+2, s, base+1, s, c128Step{set: uint8(s), n: 2})
 				}
 				continue
 			}
 			if c == FNC1 {
-				relax(i+1, s, base+1, s, c128Step{set: s, n: 1})
+				relax(i+1, s, base+1, s, c128Step{set: uint8(s), n: 1})
 				continue
 			}
-			extra := 0
+			extra := int32(0)
 			if c >= 128 {
 				extra = 1
 			}
 			if c128Value(c&127, s) >= 0 {
-				relax(i+1, s, base+1+extra, s, c128Step{set: s, n: 1})
+				relax(i+1, s, base+1+extra, s, c128Step{set: uint8(s), n: 1})
 			} else if c < 128 {
-				relax(i+1, s, base+2, s, c128Step{set: s, shift: true, n: 1})
+				relax(i+1, s, base+2, s, c128Step{set: uint8(s), shift: true, n: 1})
 			}
 		}
 	}
@@ -147,12 +146,12 @@ func code128Codewords(data []int) []int {
 		f := from[i][s]
 		if f.step.n == 0 {
 			steps = append(steps, f.step)
-			s = f.prev
+			s = int(f.prev)
 			continue
 		}
 		steps = append(steps, f.step)
-		i -= f.step.n
-		s = f.prev
+		i -= int(f.step.n)
+		s = int(f.prev)
 	}
 	cws := []int{c128StartA + s}
 	cur := s
@@ -160,8 +159,8 @@ func code128Codewords(data []int) []int {
 	for k := len(steps) - 1; k >= 0; k-- {
 		st := steps[k]
 		if st.n == 0 {
-			cws = append(cws, c128CodeTo(cur, st.set))
-			cur = st.set
+			cws = append(cws, c128CodeTo(cur, int(st.set)))
+			cur = int(st.set)
 			continue
 		}
 		c := data[pos]
@@ -178,7 +177,7 @@ func code128Codewords(data []int) []int {
 			}
 			cws = append(cws, c128Value(c&127, cur))
 		}
-		pos += st.n
+		pos += int(st.n)
 	}
 	sum := cws[0]
 	for k := 1; k < len(cws); k++ {

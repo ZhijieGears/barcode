@@ -29,7 +29,7 @@ const (
 	pdfPunctChars = ";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'"
 )
 
-func pdfValue(sub, c int) int {
+func pdfValueOf(sub, c int) int {
 	switch sub {
 	case pdfAlpha:
 		if c >= 'A' && c <= 'Z' {
@@ -62,6 +62,22 @@ func pdfValue(sub, c int) int {
 		}
 	}
 	return -1
+}
+
+var pdfValues = func() (t [4][256]int8) {
+	for sub := range t {
+		for c := range t[sub] {
+			t[sub][c] = int8(pdfValueOf(sub, c))
+		}
+	}
+	return t
+}()
+
+func pdfValue(sub, c int) int {
+	if c < 0 || c > 255 {
+		return -1
+	}
+	return int(pdfValues[sub][c])
 }
 
 // Sub-mode latches, ISO/IEC 15438:2015 figure 6: ll 27, ml 28, pl 25, al 28 in mixed and 29 in punctuation.

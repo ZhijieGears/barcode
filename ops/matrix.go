@@ -35,11 +35,8 @@ type Matrix struct {
 
 func newMatrix(rows, cols int) *Matrix {
 	m := &Matrix{
-		Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols),
-		Coverable: make([]bool, rows*cols), Owner: make([]int32, rows*cols), Mask: -1, ECI: -1, RowHeight: 1,
-	}
-	for i := range m.Owner {
-		m.Owner[i] = -1
+		Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols), Mask: -1, ECI: -1,
+		RowHeight: 1,
 	}
 	return m
 }

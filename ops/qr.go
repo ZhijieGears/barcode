@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/ZhijieGears/barcode/gen"
@@ -397,14 +398,17 @@ func encodeQR(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	mask := o.Mask
 	if mask < 0 {
 		best := -1
+		base := slices.Clone(m.Dark)
+		t := make([]bool, len(base))
 		for k := range 8 {
+			copy(m.Dark, base)
 			qrApplyMask(m, k)
 			qrFormat(m, level, k)
-			if pen := penalty(m); best < 0 || pen < best {
+			if pen := penalty(m, t); best < 0 || pen < best {
 				best, mask = pen, k
 			}
-			qrApplyMask(m, k)
 		}
+		copy(m.Dark, base)
 	}
 	qrApplyMask(m, mask)
 	qrFormat(m, level, mask)
@@ -474,6 +478,10 @@ func qrInterleave(data []int, version, level int) ([]int, []int, []int) {
 func qrMatrix(version int) *Matrix {
 	n := 17 + 4*version
 	m := newMatrix(n, n)
+	m.Coverable, m.Owner = make([]bool, n*n), make([]int32, n*n)
+	for i := range m.Owner {
+		m.Owner[i] = -1
+	}
 	finder := func(r0, c0 int) {
 		for r := -1; r <= 7; r++ {
 			for c := -1; c <= 7; c++ {
@@ -634,58 +642,63 @@ func qrFormat(m *Matrix, level, mask int) {
 
 // penalty scores a masked symbol by the rules of ISO/IEC 18004:2015 section 7.8.3.1 (N1 = 3, N2 = 3, N3 = 40,
 // N4 = 10).
-func penalty(m *Matrix) int {
+func penalty(m *Matrix, t []bool) int {
 	n := m.Rows
-	at := func(r, c int) bool { return m.Dark[r*n+c] }
+	d := m.Dark
+	for r := range n {
+		for c := range n {
+			t[c*n+r] = d[r*n+c]
+		}
+	}
 	score := 0
-	for pass := range 2 {
-		get := at
-		if pass == 1 {
-			get = func(r, c int) bool { return at(c, r) }
-		}
-		for r := range n {
-			run := 1
-			for c := 1; c <= n; c++ {
-				if c < n && get(r, c) == get(r, c-1) {
-					run++
-					continue
-				}
-				if run >= 5 {
-					score += 3 + run - 5
-				}
-				run = 1
-			}
-			for c := 0; c+7 <= n; c++ {
-				if get(r, c) && !get(r, c+1) && get(r, c+2) && get(r, c+3) && get(r, c+4) && !get(r, c+5) && get(r, c+6) {
-					light := func(from, to int) bool {
-						for k := from; k < to; k++ {
-							if k >= 0 && k < n && get(r, k) {
-								return false
-							}
-						}
-						return true
-					}
-					if light(c-4, c) || light(c+7, c+11) {
-						score += 40
-					}
-				}
-			}
-		}
+	for r := range n {
+		score += penaltyLine(d[r*n : (r+1)*n])
+		score += penaltyLine(t[r*n : (r+1)*n])
 	}
 	dark := 0
 	for r := range n {
-		for c := range n {
-			if at(r, c) {
+		row := d[r*n : (r+1)*n]
+		for c, v := range row {
+			if v {
 				dark++
 			}
-			if r+1 < n && c+1 < n {
-				v := at(r, c)
-				if at(r, c+1) == v && at(r+1, c) == v && at(r+1, c+1) == v {
-					score += 3
-				}
+			if r+1 < n && c+1 < n && row[c+1] == v && d[(r+1)*n+c] == v && d[(r+1)*n+c+1] == v {
+				score += 3
 			}
 		}
 	}
 	score += abs(dark*20-n*n*10) / (n * n) * 10
+	return score
+}
+
+// penaltyLine scores features 1 and 3 of ISO/IEC 18004:2015 section 7.8.3.1 in a row or a column.
+func penaltyLine(line []bool) int {
+	n := len(line)
+	score := 0
+	run := 1
+	for c := 1; c <= n; c++ {
+		if c < n && line[c] == line[c-1] {
+			run++
+			continue
+		}
+		if run >= 5 {
+			score += 3 + run - 5
+		}
+		run = 1
+	}
+	light := func(from, to int) bool {
+		for k := max(from, 0); k < min(to, n); k++ {
+			if line[k] {
+				return false
+			}
+		}
+		return true
+	}
+	for c := 0; c+7 <= n; c++ {
+		if line[c] && !line[c+1] && line[c+2] && line[c+3] && line[c+4] && !line[c+5] && line[c+6] &&
+			(light(c-4, c) || light(c+7, c+11)) {
+			score += 40
+		}
+	}
 	return score
 }

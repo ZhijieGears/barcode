@@ -3,16 +3,24 @@ package ops
 import "sync"
 
 type galois struct {
-	exp, log []int
-	size     int
+	poly, size int
+	once       sync.Once
+	exp, log   []uint16
 }
 
-func newGalois(poly, size int) *galois {
-	g := &galois{exp: make([]int, 2*size), log: make([]int, size), size: size}
+func newGalois(poly, size int) *galois { return &galois{poly: poly, size: size} }
+
+func (g *galois) tables() {
+	g.once.Do(g.build)
+}
+
+func (g *galois) build() {
+	size, poly := g.size, g.poly
+	g.exp, g.log = make([]uint16, 2*size), make([]uint16, size)
 	x := 1
 	for i := range size - 1 {
-		g.exp[i] = x
-		g.log[x] = i
+		g.exp[i] = uint16(x)
+		g.log[x] = uint16(i)
 		x <<= 1
 		if x >= size {
 			x ^= poly
@@ -21,14 +29,13 @@ func newGalois(poly, size int) *galois {
 	for i := size - 1; i < 2*size; i++ {
 		g.exp[i] = g.exp[i-(size-1)]
 	}
-	return g
 }
 
 func (g *galois) mul(a, b int) int {
 	if a == 0 || b == 0 {
 		return 0
 	}
-	return g.exp[g.log[a]+g.log[b]]
+	return int(g.exp[int(g.log[a])+int(g.log[b])])
 }
 
 type rsKey struct {
@@ -43,9 +50,10 @@ func (g *galois) generator(n, first int) []int {
 		p, _ := v.([]int)
 		return p
 	}
+	g.tables()
 	p := []int{1}
 	for i := range n {
-		root := g.exp[(first+i)%(g.size-1)]
+		root := int(g.exp[(first+i)%(g.size-1)])
 		q := make([]int, len(p)+1)
 		for j, c := range p {
 			q[j] ^= c
@@ -53,22 +61,29 @@ func (g *galois) generator(n, first int) []int {
 		}
 		p = q
 	}
-	generators.Store(rsKey{g, n, first}, p[1:])
-	return p[1:]
+	logs := make([]int, n)
+	for j, c := range p[1:] {
+		logs[j] = -1
+		if c != 0 {
+			logs[j] = int(g.log[c])
+		}
+	}
+	generators.Store(rsKey{g, n, first}, logs)
+	return logs
 }
 
 func (g *galois) rsEncode(data []int, n, first int) []int {
-	gen := g.generator(n, first)
+	logGen := g.generator(n, first)
 	r := make([]int, n)
 	for _, d := range data {
 		f := d ^ r[0]
 		copy(r, r[1:])
 		r[n-1] = 0
 		if f != 0 {
-			lf := g.log[f]
-			for j, c := range gen {
-				if c != 0 {
-					r[j] ^= g.exp[lf+g.log[c]]
+			lf := int(g.log[f])
+			for j, lc := range logGen {
+				if lc >= 0 {
+					r[j] ^= int(g.exp[lf+lc])
 				}
 			}
 		}

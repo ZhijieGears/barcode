@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/ZhijieGears/barcode/gen"
@@ -340,7 +341,7 @@ func encodeHanXin(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	for len(data) < hxDataCodewords[level-1][version-1] {
 		data = append(data, 0)
 	}
-	full, blockOf, budget := hxBlockStream(data, version, level)
+	full := hxBlockStream(data, version, level)
 	size := 21 + 2*version
 	m := hxGrid(size, version)
 	// The block stream is read in 13 passes, pass s taking codewords s, s+13, s+26 and so on, ISO/IEC 20830:2021
@@ -359,47 +360,44 @@ func encodeHanXin(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		}
 		src := fence[j/8]
 		m.Dark[i] = full[src]>>(7-j%8)&1 == 1
-		m.Owner[i] = int32(src) //nolint:gosec // at most 3886 codewords
 		j++
 	}
 	mask := o.Mask
 	if mask < 0 {
 		best := -1
+		base := slices.Clone(m.Dark)
+		t := make([]bool, len(base))
 		for k := range 4 {
+			copy(m.Dark, base)
 			hxMask(m, k)
 			hxFunctionInfo(m, version, level, k)
-			if pen := hxPenalty(m); best < 0 || pen < best {
+			if pen := hxPenalty(m, t); best < 0 || pen < best {
 				best, mask = pen, k
 			}
-			hxMask(m, k)
 		}
+		copy(m.Dark, base)
 	}
 	hxMask(m, mask)
 	hxFunctionInfo(m, version, level, mask)
 	m.Quiet = 3
 	m.Size, m.ECC, m.Mask, m.ECI = strconv.Itoa(version), "L"+strconv.Itoa(level), mask, p.eci
-	m.BlockOf, m.Budget = blockOf, budget
 	return m, ""
 }
 
-func hxBlockStream(data []int, version, level int) (full, blockOf, budget []int) {
+func hxBlockStream(data []int, version, level int) []int {
 	t := hxBlocks[version-1][level-1]
+	full := make([]int, 0, hxTotalCodewords[version-1])
 	pos := 0
 	for g := range 3 {
 		count, k, ec := t[3*g], t[3*g+1], t[3*g+2]
 		for range count {
 			d := data[pos : pos+k]
 			pos += k
-			b := len(budget)
 			full = append(full, d...)
 			full = append(full, gfHanXin.rsEncode(d, ec, 1)...)
-			for range k + ec {
-				blockOf = append(blockOf, b)
-			}
-			budget = append(budget, ec/2)
 		}
 	}
-	return full, blockOf, budget
+	return full
 }
 
 // hxGrid places the finder patterns with their separators, reserves the function information and adds the
@@ -568,52 +566,59 @@ func hxFunctionInfo(m *Matrix, version, level, mask int) {
 // hxPenalty scores a masked symbol, ISO/IEC 20830:2021 section 5.8.4.3: 50 for each 1:1:1:1:3 or 3:1:1:1:1 pattern
 // with three light modules (or the edge) before or after it, and 4 per module of each run of three or more modules
 // of one colour, in rows and columns.
-func hxPenalty(m *Matrix) int {
+func hxPenalty(m *Matrix, t []bool) int {
 	n := m.Rows
+	for r := range n {
+		for c := range n {
+			t[c*n+r] = m.Dark[r*n+c]
+		}
+	}
 	score := 0
-	for pass := range 2 {
-		at := func(a, b int) bool { return m.Dark[a*n+b] }
-		if pass == 1 {
-			at = func(a, b int) bool { return m.Dark[b*n+a] }
-		}
-		for a := range n {
-			for b := 0; b <= n-7; b++ {
-				if !at(a, b) || at(a, b+1) == at(a, b+5) || !at(a, b+2) || at(a, b+3) || !at(a, b+4) || !at(a, b+6) {
-					continue
-				}
-				clear := func(from, step int) bool {
-					for k := range 3 {
-						p := from + step*k
-						if p < 0 || p >= n {
-							return true
-						}
-						if at(a, p) {
-							return false
-						}
-					}
-					return true
-				}
-				if clear(b-1, -1) || clear(b+7, 1) {
-					score += 50
-				}
-				b++
+	for a := range n {
+		score += hxPenaltyLine(m.Dark[a*n : (a+1)*n])
+		score += hxPenaltyLine(t[a*n : (a+1)*n])
+	}
+	return score
+}
+
+func hxPenaltyLine(line []bool) int {
+	n := len(line)
+	score := 0
+	clear := func(from, step int) bool {
+		for k := range 3 {
+			p := from + step*k
+			if p < 0 || p >= n {
+				return true
 			}
-			run := 0
-			state := false
-			for b := range n {
-				if at(a, b) == state {
-					run++
-					continue
-				}
-				if run >= 3 {
-					score += 4 * run
-				}
-				run, state = 1, at(a, b)
-			}
-			if run >= 3 {
-				score += 4 * run
+			if line[p] {
+				return false
 			}
 		}
+		return true
+	}
+	for b := 0; b <= n-7; b++ {
+		if !line[b] || line[b+1] == line[b+5] || !line[b+2] || line[b+3] || !line[b+4] || !line[b+6] {
+			continue
+		}
+		if clear(b-1, -1) || clear(b+7, 1) {
+			score += 50
+		}
+		b++
+	}
+	run := 0
+	state := false
+	for _, v := range line {
+		if v == state {
+			run++
+			continue
+		}
+		if run >= 3 {
+			score += 4 * run
+		}
+		run, state = 1, v
+	}
+	if run >= 3 {
+		score += 4 * run
 	}
 	return score
 }

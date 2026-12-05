@@ -33,7 +33,7 @@ var azMixedChars = []int{' ', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28,
 // ISO/IEC 24778:2008 table 2.
 const azPunctChars = "!\"#$%&'()*+,-./:;<=>?[]{}"
 
-func azValue(mode, c int) int {
+func azValueOf(mode, c int) int {
 	switch mode {
 	case azUpper:
 		if c >= 'A' && c <= 'Z' {
@@ -77,6 +77,22 @@ func azValue(mode, c int) int {
 		}
 	}
 	return -1
+}
+
+var azValues = func() (t [5][256]int8) {
+	for m := range t {
+		for c := range t[m] {
+			t[m][c] = int8(azValueOf(m, c))
+		}
+	}
+	return t
+}()
+
+func azValue(mode, c int) int {
+	if c < 0 || c > 255 {
+		return -1
+	}
+	return int(azValues[mode][c])
 }
 
 func azPair(a, b int) int {
@@ -195,54 +211,151 @@ func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int,
 	return append(append(dst, azLatch[m][t]...), azBits{v, azWidth(t)}), t, true
 }
 
+var azLatchWidth = func() (w [5][5]int) {
+	for m := range w {
+		for t := range w[m] {
+			for _, b := range azLatch[m][t] {
+				w[m][t] += b.n
+			}
+		}
+	}
+	return w
+}()
+
+func azMoveWidth(kind, s int, data []int, i int) (w, to int, ok bool) {
+	c := data[i]
+	m := s
+	if kind == azBinNext {
+		if c < 0 {
+			return 0, 0, false
+		}
+		k := (s-azBinary)%32 + 1
+		w = 8
+		if k == 31 {
+			w += 11
+		}
+		return w, azBinState((s-azBinary)/32, min(k+1, 32)), true
+	}
+	switch kind {
+	case azPairLatch, azPairShift:
+		if i+1 >= len(data) || azPair(c, data[i+1]) < 0 {
+			return 0, 0, false
+		}
+		if kind == azPairShift {
+			if m == azPunct {
+				return 0, 0, false
+			}
+			return azWidth(m) + 5, m, true
+		}
+		return azLatchWidth[m][azPunct] + 5, azPunct, true
+	case azPunctShift:
+		if azValue(azPunct, c) < 0 || m == azPunct {
+			return 0, 0, false
+		}
+		return azWidth(m) + 5, m, true
+	case azUpperShift:
+		if azValue(azUpper, c) < 0 || (m != azLower && m != azDigit) {
+			return 0, 0, false
+		}
+		return azWidth(m) + 5, m, true
+	case azFNC1:
+		if c != FNC1 {
+			return 0, 0, false
+		}
+		if m != azPunct {
+			w = azWidth(m)
+		}
+		return w + 8, m, true
+	case azBinStart:
+		if c < 0 {
+			return 0, 0, false
+		}
+		base := m
+		if m == azPunct || m == azDigit {
+			base = azUpper
+			w = azLatchWidth[m][azUpper]
+		}
+		return w + 18, azBinState(base, 1), true
+	}
+	t := kind - azChar
+	if azValue(t, c) < 0 {
+		return 0, 0, false
+	}
+	return azLatchWidth[m][t] + azWidth(t), t, true
+}
+
 type azStep struct{ prev, kind uint8 }
 
 func azEncode(data []int) []azBits {
 	const inf = 1 << 30
 	n := len(data)
-	cost := make([]int32, (n+1)*azStates)
-	from := make([]azStep, (n+1)*azStates)
+	var cost [3 * azStates]int32
+	var binary [3][3]bool
 	for i := range cost {
 		cost[i] = inf
 	}
 	cost[0] = 0
-	var buf []azBits
+	from := make([]azStep, (n+1)*azStates)
+	relax := func(s int, c int32, i, kind, next, to int) {
+		if j := next%3*azStates + to; c < cost[j] {
+			cost[j] = c
+			from[next*azStates+to] = azStep{uint8(s), uint8(kind)} //nolint:gosec // fewer than 256 states
+			if to >= azBinary {
+				binary[next%3][(to-azBinary)/32] = true
+			}
+		}
+	}
 	for i := 0; i <= n; i++ {
-		row := cost[i*azStates : (i+1)*azStates]
-		for s := azBinary; s < azStates; s++ {
-			if base := (s - azBinary) / 32; row[s] < row[base] {
-				row[base] = row[s]
-				from[i*azStates+base] = azStep{uint8(s), azExit}
+		row := cost[i%3*azStates : (i%3+1)*azStates]
+		active := binary[i%3]
+		for base := range 3 {
+			if !active[base] {
+				continue
+			}
+			for s := azBinState(base, 1); s <= azBinState(base, 32); s++ {
+				if row[s] < row[base] {
+					row[base] = row[s]
+					from[i*azStates+base] = azStep{uint8(s), azExit} //nolint:gosec // fewer than 256 states
+				}
 			}
 		}
 		if i == n {
 			break
 		}
-		for s := range azStates {
+		clear := cost[(i+2)%3*azStates : ((i+2)%3+1)*azStates]
+		for s := range clear {
+			clear[s] = inf
+		}
+		binary[(i+2)%3] = [3]bool{}
+		for s := range azBinary {
 			if row[s] >= inf {
 				continue
 			}
-			for kind := azChar; kind <= azBinNext; kind++ {
-				var to int
-				var ok bool
-				if buf, to, ok = azMove(buf[:0], kind, s, data, i); !ok {
+			for kind := azChar; kind <= azBinStart; kind++ {
+				if bits, to, ok := azMoveWidth(kind, s, data, i); ok {
+					relax(s, row[s]+int32(bits), i, kind, i+azConsumed(kind), to) //nolint:gosec // at most 24 bits
+				}
+			}
+		}
+		for base := range 3 {
+			if !active[base] {
+				continue
+			}
+			for s := azBinState(base, 1); s <= azBinState(base, 32); s++ {
+				// A binary shift that costs more than returning to its mode and starting a new one (B/S and a
+				// 5-bit length, ISO/IEC 24778:2008 table 2) is on no shortest path.
+				if row[s] >= inf || row[s] > row[base]+10 {
 					continue
 				}
-				w := int32(0)
-				for _, b := range buf {
-					w += int32(b.n) //nolint:gosec // at most 24 bits
-				}
-				j := (i+azConsumed(kind))*azStates + to
-				if row[s]+w < cost[j] {
-					cost[j] = row[s] + w
-					from[j] = azStep{uint8(s), uint8(kind)}
+				if bits, to, ok := azMoveWidth(azBinNext, s, data, i); ok {
+					relax(s, row[s]+int32(bits), i, azBinNext, i+1, to) //nolint:gosec // at most 19 bits
 				}
 			}
 		}
 	}
 	end := 0
 	for s := 1; s < azStates; s++ {
-		if cost[n*azStates+s] < cost[n*azStates+end] {
+		if cost[n%3*azStates+s] < cost[n%3*azStates+end] {
 			end = s
 		}
 	}
@@ -322,7 +435,7 @@ func azField(ws int) *galois {
 // last bit and the bit it displaces starts the next word, ISO/IEC 24778:2008 section 7.3.1.2. The last word is
 // padded with ones.
 func azStuff(bits []byte, ws int) []int {
-	var out []int
+	out := make([]int, 0, len(bits)/(ws-1)+1)
 	mask := 1<<ws - 2
 	for i := 0; i < len(bits); {
 		w := 0
@@ -408,9 +521,13 @@ func encodeAztec(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		l, _ := parseSize(kindAztec, o.Size)
 		candidates = []azSymbol{{compact: l < 0, layers: abs(l)}}
 	}
+	var stuffed [13][]int
 	for _, z := range candidates {
 		ws := azWordSize(z.layers)
-		words := azStuff(w.bits, ws)
+		if stuffed[ws] == nil {
+			stuffed[ws] = azStuff(w.bits, ws)
+		}
+		words := stuffed[ws]
 		total := z.totalBits() / ws
 		limit := 2048
 		if z.compact {
@@ -461,9 +578,6 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 		idx := row*size + col
 		m.Func[idx] = false
 		m.Dark[idx] = bits[bit] == 1
-		if bit >= pad {
-			m.Owner[idx] = int32((bit - pad) / ws) //nolint:gosec // at most 1664 words
-		}
 	}
 	offset := 0
 	for i := range z.layers {
@@ -571,7 +685,5 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 	}
 	m.ECC = strconv.Itoa(100 * (total - len(words)) / total)
 	m.ECI = eci
-	m.BlockOf = make([]int, total)
-	m.Budget = []int{(total - len(words)) / 2}
 	return m
 }
