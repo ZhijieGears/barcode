@@ -153,6 +153,7 @@ functions:
       status: 已发布
       note: 合成图：tests/cases 里各读码器表示一致的 68 个值（去掉 GS1、附加码、Code 39 Full ASCII、汉信码与短于 6 位的 ITF），各自画成一个码放在灰色背景的白纸上，模块至少 2 像素、码的长边约 360 像素，加轻微的传感器噪声。读出的文字与值一致才算对；UPC-E 按展开的 UPC-A 比
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      strong: 用例全过（68/68），没有硬性缺陷；测过的候选里读对的最多（rxing 67、gozxing 54），没测的候选都写了明显落后的理由
       search:
         standard: none
         complete: [zxing-cpp]
@@ -188,6 +189,8 @@ functions:
       status: 已发布
       note: 同一批值，画好后做高斯模糊，σ 依次为 0.3、0.45、0.6 个模块
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      rate: true
+      strong: 按识别率比：读对 56/68，测过的候选里最多（rxing 55、gozxing 41），没有硬性缺陷；anyd 读对的更少，没测的候选都写了明显落后的理由
       search:
         standard: none
         complete: [zxing-cpp]
@@ -223,6 +226,7 @@ functions:
       status: 已发布
       note: 同一批值，转 10° 至 160°，并按透视把远端缩到近端的 0.85、0.75、0.65
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      rate: true
       search:
         standard: none
         complete: [zxing-cpp]
@@ -258,6 +262,8 @@ functions:
       status: 已发布
       note: 同一批值，在码上加一块高斯形的亮斑，中心亮度向白色推 70%、80%、90%
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      rate: true
+      strong: 按识别率比：读对 68/68，测过的候选里最多（rxing 53、gozxing 40），没有硬性缺陷；anyd 读对的更少（56），没测的候选都写了明显落后的理由
       search:
         standard: none
         complete: [zxing-cpp]
@@ -293,6 +299,8 @@ functions:
       status: 已发布
       note: 合成图：1280×960 里四个不同的码（按顺序取自同一批值），各转一个小角度；一张图的全部码都读出、没有多读才算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      rate: true
+      strong: 按识别率比：读对 13/17，测过的候选里最多（rxing 6、gozxing 2），没有硬性缺陷；anyd 只读出 1，没测的候选都写了明显落后的理由
       search:
         standard: none
         complete: [zxing-cpp]
@@ -328,6 +336,7 @@ functions:
       status: 已发布
       note: ZXing 的 blackbox 测试里的实拍照片：qrcode-3、datamatrix-2、pdf417-2、aztec-2、ean13-2、itf-2 共 148 张，各带期望的文字；照片里另有别的码时，期望的码读出即算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      rate: true
       search:
         standard: none
         complete: [zxing-cpp]
