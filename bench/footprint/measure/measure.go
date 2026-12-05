@@ -47,11 +47,15 @@ func Run(file string, encode func(Value)) {
 			}()
 		}
 	}
+	report()
+	runtime.KeepAlive(vs)
+	runtime.KeepAlive(encode)
+}
+
+func report() {
 	runtime.GC()
 	runtime.GC()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	fmt.Printf("heap_bytes %d\n", m.HeapAlloc+cHeap())
-	runtime.KeepAlive(vs)
-	runtime.KeepAlive(encode)
 }

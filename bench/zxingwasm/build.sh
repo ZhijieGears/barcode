@@ -8,7 +8,7 @@ src="$here/../zxingcpp"
 sdk="${WASI_SDK:?set WASI_SDK to the wasi-sdk 34 directory}"
 obj="$(mktemp -d "${TMPDIR:-/tmp}/zxingwasm.XXXXXX")"
 trap 'rm -rf "$obj"' EXIT
-flags=(--target=wasm32-wasip1 --sysroot="$sdk/share/wasi-sysroot" -O2 -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false
+flags=(--target=wasm32-wasip1 --sysroot="$sdk/share/wasi-sysroot" -O2 -msimd128 -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false
 	-DZXING_INTERNAL -DZXING_READERS -I"$src" -w)
 n=0
 for f in $(cd "$src" && find . -name '*.cpp' ! -name ZXingC.cpp) "$here/src/glue.cpp"; do

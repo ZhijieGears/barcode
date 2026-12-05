@@ -27,12 +27,12 @@ type Result struct {
 }
 
 type reader struct {
-	mu                  sync.Mutex
-	mod                 api.Module
-	alloc, free, read   api.Function
-	in, out             uint32
-	inCap, outCap       uint32
-	stack               []uint64
+	mu                sync.Mutex
+	mod               api.Module
+	alloc, free, read api.Function
+	in, out           uint32
+	inCap, outCap     uint32
+	stack             []uint64
 }
 
 var load = sync.OnceValues(func() (*reader, error) {
@@ -54,7 +54,6 @@ var load = sync.OnceValues(func() (*reader, error) {
 	return r, nil
 })
 
-// Load compiles and instantiates the module; Read calls it on first use.
 func Load() error {
 	_, err := load()
 	return err
@@ -81,7 +80,6 @@ func (r *reader) buffer(ptr, capacity *uint32, size uint32) error {
 	return nil
 }
 
-// Read finds the symbols in a grey image of one byte per pixel, as zxingcpp.Read does.
 func Read(gray []byte, width, height int) ([]Result, error) {
 	r, err := load()
 	if err != nil {
@@ -89,7 +87,7 @@ func Read(gray []byte, width, height int) ([]Result, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := r.buffer(&r.in, &r.inCap, uint32(len(gray))); err != nil { //nolint:gosec // an image fits in 4 GiB
+	if err := r.buffer(&r.in, &r.inCap, uint32(len(gray))); err != nil {
 		return nil, err
 	}
 	if err := r.buffer(&r.out, &r.outCap, 1<<16); err != nil {
@@ -101,11 +99,11 @@ func Read(gray []byte, width, height int) ([]Result, error) {
 	}
 	for {
 		s := r.stack
-		s[0], s[1], s[2], s[3], s[4] = uint64(r.in), uint64(width), uint64(height), uint64(r.out), uint64(r.outCap) //nolint:gosec // sizes
+		s[0], s[1], s[2], s[3], s[4] = uint64(r.in), uint64(width), uint64(height), uint64(r.out), uint64(r.outCap)
 		if err := r.read.CallWithStack(context.Background(), s); err != nil {
 			return nil, err
 		}
-		n := int32(uint32(s[0])) //nolint:gosec // the function's i32 result
+		n := int32(uint32(s[0]))
 		if n < 0 {
 			if err := r.buffer(&r.out, &r.outCap, uint32(-n)); err != nil {
 				return nil, err
@@ -136,7 +134,7 @@ func parse(b []byte) []Result {
 	for i := range out {
 		out[i].Format, out[i].Text = str(), str()
 		for k := range 4 {
-			out[i].Position[k] = Point{int(int32(u32())), int(int32(u32()))} //nolint:gosec // i32 coordinates
+			out[i].Position[k] = Point{int(int32(u32())), int(int32(u32()))}
 		}
 	}
 	return out

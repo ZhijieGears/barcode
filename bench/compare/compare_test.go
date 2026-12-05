@@ -42,7 +42,6 @@ func TestCorrectness(t *testing.T) {
 func decode(in Input, modules string) string {
 	switch {
 	case in.Image != nil && in.Partial:
-		// A photograph may show symbols its expected text leaves out: what it names must be among what was read.
 		got := strings.Split(modules, "\x00")
 		for _, w := range strings.Split(in.Want, "\x00") {
 			i := slices.Index(got, w)

@@ -3,6 +3,7 @@
 package zxingcpp
 
 /*
+// zxing-cpp 3.2.1 C API, https://github.com/zxing-cpp/zxing-cpp/blob/v3.2.1/core/src/ZXingC.h
 #cgo CXXFLAGS: -std=c++20 -O2 -w -DZXING_INTERNAL -DZXING_C_API -I${SRCDIR}
 #cgo CFLAGS: -DZXING_C_API -I${SRCDIR}
 #cgo LDFLAGS: -lstdc++ -lm
@@ -32,8 +33,6 @@ type Result struct {
 	Position [4]Point
 }
 
-// Read finds the symbols in a grey image of one byte per pixel with the library's default options (try harder,
-// rotate, invert and downscale) but the plain text: the data as it is, not the human readable form.
 func Read(gray []byte, width, height int) []Result {
 	if len(gray) == 0 {
 		return nil

@@ -1,18 +1,13 @@
 package compare
 
 import (
-	"github.com/makiuchi-d/gozxing"
-	"github.com/makiuchi-d/gozxing/aztec"
-	"github.com/makiuchi-d/gozxing/datamatrix"
-	mqrcode "github.com/makiuchi-d/gozxing/multi/qrcode"
-	"github.com/makiuchi-d/gozxing/oned"
-	"github.com/makiuchi-d/gozxing/qrcode"
+	"strings"
 
+	"github.com/ZhijieGears/barcode/bench/gozxingread"
 	"github.com/ZhijieGears/barcode/bench/zxingcpp"
 	"github.com/ZhijieGears/barcode/bench/zxingwasm"
 )
 
-// readText is a symbol a reader found: its format as the reader names it and its text.
 type readText struct{ format, text string }
 
 func readModules(out any) string {
@@ -23,7 +18,7 @@ func readModules(out any) string {
 	texts := make([]string, len(found))
 	for i, f := range found {
 		texts[i] = f.text
-		if (f.format == "UPC-E" || f.format == "UPC_E") && len(f.text) == 8 {
+		if strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(f.format)) == "upce" && len(f.text) == 8 {
 			texts[i] = upcEToGTIN13(f.text)
 		}
 	}
@@ -48,38 +43,12 @@ func upcEToGTIN13(e string) string {
 	return "0" + e[0:1] + mfr + item + e[7:8]
 }
 
-// gozxingRead runs every gozxing reader with TRY_HARDER and keeps the distinct texts: the multi-QR reader, and
-// the Data Matrix, Aztec and linear readers, each of which finds at most one symbol (gozxing has no PDF417 reader
-// and no reader of several symbols of other kinds).
 func gozxingRead(in Input) func() any {
 	return func() any {
-		bmp, err := gozxing.NewBinaryBitmap(gozxing.NewHybridBinarizer(gozxing.NewLuminanceSourceFromImage(in.Image)))
-		if err != nil {
-			return nil
-		}
-		hints := map[gozxing.DecodeHintType]any{gozxing.DecodeHintType_TRY_HARDER: true}
-		var found []readText
-		add := func(r *gozxing.Result) {
-			t := readText{r.GetBarcodeFormat().String(), r.GetText()}
-			for _, f := range found {
-				if f == t {
-					return
-				}
-			}
-			found = append(found, t)
-		}
-		if rs, err := mqrcode.NewQRCodeMultiReader().DecodeMultiple(bmp, hints); err == nil {
-			for _, r := range rs {
-				add(r)
-			}
-		}
-		for _, r := range []gozxing.Reader{
-			qrcode.NewQRCodeReader(), datamatrix.NewDataMatrixReader(), aztec.NewAztecReader(),
-			oned.NewMultiFormatUPCEANReader(hints), oned.NewCode128Reader(), oned.NewCode39Reader(), oned.NewITFReader(),
-		} {
-			if res, err := r.Decode(bmp, hints); err == nil {
-				add(res)
-			}
+		rs := gozxingread.Read(in.Image)
+		found := make([]readText, len(rs))
+		for i, r := range rs {
+			found[i] = readText{r.Format, r.Text}
 		}
 		return found
 	}
@@ -97,6 +66,9 @@ func zxingCgoRead(in Input) func() any {
 }
 
 func zxingWasmRead(in Input) func() any {
+	if err := zxingwasm.Load(); err != nil {
+		panic(err)
+	}
 	return func() any {
 		rs, err := zxingwasm.Read(in.Image.Pix, in.Image.Rect.Dx(), in.Image.Rect.Dy())
 		if err != nil {

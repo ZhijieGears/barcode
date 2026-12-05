@@ -59,6 +59,8 @@
 
 用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。足迹（常驻内存）连 C 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 的读数包括它自己分配的内存。
 
+读码（“从图片与扫描件里找出并识读多个码”）先比现成的读码器，Gear 还没有读码的操作。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci），经 cgo 调用；同一份源码编成的 WebAssembly 由 wazero 在进程内运行：先装 [wasi-sdk 34](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34)，再 `WASI_SDK=<目录> bench/zxingwasm/build.sh` 生成 `bench/zxingwasm/zxing.wasm`（不进仓库，没有它 `bench/compare` 编译不过）。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。
+
 ## 版本
 
 Go 1.27.4。

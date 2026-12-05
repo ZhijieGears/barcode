@@ -16,7 +16,6 @@ import (
 	"github.com/ZhijieGears/barcode/ops"
 )
 
-// symbolValue is a value the reading parts draw: the symbology, the value and the text a reader gives back.
 type symbolValue struct {
 	symbology, value, want, ecc string
 	addCheck                    bool
@@ -29,9 +28,6 @@ func (v symbolValue) gtin() string {
 	return v.want
 }
 
-// readValues are the encodable cases of tests/cases that every reader reports alike: no GS1 (readers give the
-// element string in different forms), no add-ons, no Code 39 full ASCII and no Han Xin (no candidate reads them),
-// and ITF of at least 6 digits (readers refuse shorter ITF to avoid false reads).
 func readValues() []symbolValue {
 	var out []symbolValue
 	for _, in := range linearInputs("code128", "ean-13", "upc-a", "ean-8", "upc-e", "code39", "itf", "itf-14")() {
@@ -46,8 +42,6 @@ func readValues() []symbolValue {
 	return out
 }
 
-// symbolBitmap draws a value's modules, dark 1, with each symbology's quiet zone; linear symbols get bars a quarter
-// of their width high (at least 30 modules).
 func symbolBitmap(v symbolValue) [][]bool {
 	if l, p := ops.EncodeLinear(gen.EncodeLinearRequestSymbology(v.symbology), v.value, ops.LinearOptions{AddCheck: v.addCheck}); v.ecc == "" {
 		if p != "" {
@@ -87,28 +81,22 @@ func symbolBitmap(v symbolValue) [][]bool {
 	return rows
 }
 
-// scene is a grey image with the symbols drawn into it; place maps a point of the image to a point of the
-// symbol plane (inverse mapping), in symbol pixels.
 type scene struct {
 	img *image.Gray
 	rng *rand.Rand
 }
 
 func newScene(w, h int, seed uint64) *scene {
-	s := &scene{img: image.NewGray(image.Rect(0, 0, w, h)), rng: rand.New(rand.NewPCG(seed, 1))} //nolint:gosec // reproducible test images
+	s := &scene{img: image.NewGray(image.Rect(0, 0, w, h)), rng: rand.New(rand.NewPCG(seed, 1))}
 	for i := range s.img.Pix {
 		s.img.Pix[i] = 200
 	}
 	return s
 }
 
-// draw puts a symbol of px pixels per module with its centre at (cx, cy), turned by angle radians, with the far
-// side shrunk to 1-tilt of the near one (a view at an angle); each pixel averages four samples.
 func (s *scene) draw(bm [][]bool, px, cx, cy, angle, tilt float64) {
 	sh, sw := float64(len(bm))*px, float64(len(bm[0]))*px
 	cos, sin := math.Cos(angle), math.Sin(angle)
-	// The symbol plane leans back about its horizontal axis: a symbol point (u, v) shows at (u, v)/(1 + c*v), so
-	// the far (top) edge is 1-tilt as wide as the near one and straight lines stay straight.
 	c := tilt / (2 - tilt) / (sh / 2)
 	at := func(x, y float64) float64 {
 		dx, dy := x-cx, y-cy
@@ -186,7 +174,6 @@ func (s *scene) blur(sigma float64) {
 	}
 }
 
-// glare brightens towards white around (cx, cy): strength at the centre, falling off with a Gaussian of radius r.
 func (s *scene) glare(cx, cy, r, strength float64) {
 	w, h := s.img.Rect.Dx(), s.img.Rect.Dy()
 	for y := range h {
@@ -199,19 +186,16 @@ func (s *scene) glare(cx, cy, r, strength float64) {
 	}
 }
 
-// noise adds Gaussian sensor noise of the given standard deviation.
 func (s *scene) noise(sd float64) {
 	for i, p := range s.img.Pix {
 		s.img.Pix[i] = uint8(min(max(math.Round(float64(p)+s.rng.NormFloat64()*sd), 0), 255))
 	}
 }
 
-// pxFor is the module size that makes a symbol about size pixels across its larger side.
 func pxFor(bm [][]bool, size float64) float64 {
 	return max(2, size/float64(max(len(bm), len(bm[0]))))
 }
 
-// sceneSize fits a symbol of px pixels per module turned any way, with a margin: at least 640 by 480.
 func sceneSize(bm [][]bool, px float64) (w, h int) {
 	d := math.Hypot(float64(len(bm)), float64(len(bm[0]))) * px
 	return max(640, int(d)+80), max(480, int(d)+80)
@@ -232,7 +216,7 @@ func singleInputs(seed uint64, cond condition) func() []Input {
 			}
 			px := pxFor(bm, cond.size)
 			w, h := sceneSize(bm, px)
-			s := newScene(w, h, seed+uint64(i)) //nolint:gosec // an index
+			s := newScene(w, h, seed+uint64(i))
 			cond.draw(s, bm, px, i)
 			s.noise(3)
 			out = append(out, Input{Symbology: v.symbology, Value: v.value, Image: s.img, Want: readWant([]string{v.gtin()})})
@@ -264,12 +248,11 @@ var (
 func (s *scene) cx() float64 { return float64(s.img.Rect.Dx()) / 2 }
 func (s *scene) cy() float64 { return float64(s.img.Rect.Dy()) / 2 }
 
-// multiImages draw four symbols of different values in the quarters of one image, each slightly turned.
 func multiImages() []Input {
 	vs := readValues()
 	var out []Input
 	for k := 0; k+4 <= len(vs); k += 4 {
-		s := newScene(1280, 960, 500+uint64(k)) //nolint:gosec // an index
+		s := newScene(1280, 960, 500+uint64(k))
 		var wants []string
 		for j, v := range vs[k : k+4] {
 			bm := symbolBitmap(v)
@@ -286,7 +269,6 @@ func multiImages() []Input {
 	return out
 }
 
-// photoImages are the ZXing blackbox photographs in bench/images/zxing with their expected texts.
 func photoImages() []Input {
 	dir := filepath.Join("..", "images", "zxing")
 	sets, err := os.ReadDir(dir)
@@ -322,7 +304,7 @@ func loadGray(path string) *image.Gray {
 	if err != nil {
 		panic(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	img, _, err := image.Decode(f)
 	if err != nil {
 		panic(err)
@@ -332,8 +314,6 @@ func loadGray(path string) *image.Gray {
 	return g
 }
 
-// readWant is the order-free form of the texts an image holds, as compared with what a reader found; a UPC-A
-// text counts as the EAN-13 text with a leading 0, which readers report either way.
 func readWant(texts []string) string {
 	norm := make([]string, len(texts))
 	for i, t := range texts {
