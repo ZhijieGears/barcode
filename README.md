@@ -5,7 +5,7 @@
 - 契约：[`contract/openapi.yaml`](contract/openapi.yaml)；清单：[`gear.yaml`](gear.yaml)。
 - 各语言的实现都要通过的用例：[`tests/cases/`](tests/cases/)。
 - Go：`github.com/ZhijieGears/barcode`；`barcode.New(config)` 实现生成的 `gen.Handler`，launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
-- 加载单位：`qr`、`datamatrix`、`pdf417`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形、字符表）与人读文字的字体 `font`，一维码不用表。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，现在经环境变量 `BARCODE_CONFIG` 以 JSON 给出，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节）。测试在两种方式下各跑一遍。
+- 加载单位：`qr`、`datamatrix`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形）与人读文字的字体 `font`；字符值表是编进二进制的静态数组（`ops/lookup_tables.go`，`ops/tables_test.go` 按标准的定义核对），不用加载，一维码与 PDF417 也没有要加载的。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，gearkit 的 `Config`，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节），进程内经 `barcode.New(config)` 传入；单独运行时 gearkit v0.3.0 只把 `--config` 交给读数据包的 Gear，这个 Gear 不读数据包，所以照默认全部在启动时加载。测试在两种方式下各跑一遍。
 - 单独运行：`gear-barcode serve --socket PATH` 或 `--port N`；`/healthz`、`/manifest` 与 `Gear-Timeout` 头来自 [gearkit](https://github.com/ZhijieGears/gearkit)。
 
 功能目录分给这个 Gear 的功能：

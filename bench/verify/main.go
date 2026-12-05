@@ -24,7 +24,11 @@ type entry struct {
 
 func main() {
 	dir := os.Args[1]
-	h, err := barcode.Handler(barcode.New(barcode.Config{}))
+	g, err := barcode.New(gearkit.Config{})
+	if err != nil {
+		panic(err)
+	}
+	h, err := barcode.Handler(g)
 	if err != nil {
 		panic(err)
 	}
