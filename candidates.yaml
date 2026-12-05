@@ -43,12 +43,12 @@ functions:
       note: QR Code 2005（1 至 40 版，纠错 L、M、Q、H，8 个掩模按罚分规则选）与 GS1 QR（FNC1 第一位置模式）；数字、字母数字、字节与汉字（Shift JIS 时）模式按六分之一位的动态规划分段，取位数最少的；可带 ECI 与 Logo。比较时各候选写同一批值（同一纠错等级），用 gozxing 的读码器读出，比读出的文字
       refs: [{title: ISO/IEC 18004:2015 QR Code bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 QR Code）}, {title: AIM ITS/04-023:2022 Extended Channel Interpretations}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       candidates:
-        - {own: true, lang: go, cases: 9/9, ns: [335591, 317127], cpu: [345891, 327203], alloc: [33298, 33298], mem: [219168, 220112]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 8/9, ns: [1246209, 1163585], cpu: [1357512, 1269411], alloc: [60948, 60955], mem: [139472, 132768], note: 没有 GS1（FNC1）模式}
-        - {name: skip2/go-qrcode, project: https://github.com/skip2/go-qrcode, version: v0.0.0-20200617195104-da1b6568686e, lang: go, license: MIT, cases: 8/9, ns: [324302, 299054], cpu: [361736, 336566], alloc: [117257, 117257], mem: [47392, 47936], note: 没有发布标签，用 2020-06-17 的提交；没有 GS1 模式与 ECI}
-        - {name: yeqown/go-qrcode, project: https://github.com/yeqown/go-qrcode, version: v2.3.0, lang: go, license: MIT, cases: 8/9, ns: [238461, 208071], cpu: [684944, 632000], alloc: [58308, 58300], mem: [248640, 175896], note: 没有 GS1 模式与 ECI}
-        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 9/9, ns: [328782, 297344], cpu: [366691, 329660], alloc: [78923, 78920], mem: [230152, 218952]}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 9/9, ns: [180817, 156235], cpu: [182170, 158533], alloc: [1767, 1767], mem: [35656, 35608], note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
+        - {own: true, lang: go, cases: 9/9, ns: [45188, 44869], cpu: [55560, 55215], alloc: [39250, 39250], mem: [138688, 120752]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 8/9, ns: [1220854, 1234143], cpu: [1323657, 1339126], alloc: [60941, 60946], mem: [165392, 167456], note: 没有 GS1（FNC1）模式}
+        - {name: skip2/go-qrcode, project: https://github.com/skip2/go-qrcode, version: v0.0.0-20200617195104-da1b6568686e, lang: go, license: MIT, cases: 8/9, ns: [311273, 310516], cpu: [344712, 344153], alloc: [117257, 117257], mem: [79568, 80112], note: 没有发布标签，用 2020-06-17 的提交；没有 GS1 模式与 ECI}
+        - {name: yeqown/go-qrcode, project: https://github.com/yeqown/go-qrcode, version: v2.3.0, lang: go, license: MIT, cases: 8/9, ns: [221917, 224049], cpu: [647261, 648905], alloc: [58276, 58275], mem: [270544, 292568], note: 没有 GS1 模式与 ECI}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 9/9, ns: [314111, 310660], cpu: [346894, 341818], alloc: [78917, 78916], mem: [265608, 256464]}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 9/9, ns: [160086, 160576], cpu: [162425, 163174], alloc: [1767, 1767], mem: [99400, 99944], note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
     - part: Data Matrix
       status: 进行中
       note: ECC 200 的 24 种正方形与 6 种长方形尺寸（默认只选正方形）与 GS1 DataMatrix；ASCII、C40、Text、X12、EDIFACT、Base256 按位置与状态动态规划，取码字最少的，数据正好填满符号时省去最后的退出码。比较同上，gozxing 的 Data Matrix 读码器不认 ECI，读出时把 ECI 26 后的字节按 UTF-8 还原
@@ -71,16 +71,16 @@ functions:
       note: 紧凑型 1 至 4 层与全尺寸 1 至 32 层，纠错默认 23% 加 3 个码字；大写、小写、混合、标点、数字模式与二进制转移按位置与状态动态规划取位数最少的；GS1 Aztec 用 FLG(0)。比较同上，用 gozxing 的读码器
       refs: [{title: ISO/IEC 24778:2008 Aztec Code bar code symbology specification}, {title: GS1 General Specifications 24.0}]
       candidates:
-        - {own: true, lang: go, cases: 11/11, ns: [340890, 293087], cpu: [384222, 332149], alloc: [87802, 87802], mem: [219168, 220112]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [130037, 120388], cpu: [264556, 248923], alloc: [228958, 228958], mem: [139472, 132768], note: 没有 ECI 与 FLG(0)}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [32157, 36519], cpu: [33015, 37561], alloc: [1596, 1596], mem: [35656, 35608], note: 经 cgo 调它的 C 库}
+        - {own: true, lang: go, cases: 11/11, ns: [42754, 42945], cpu: [57444, 58058], alloc: [36022, 36022], mem: [138688, 120752]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [126420, 125499], cpu: [249296, 244504], alloc: [228957, 228957], mem: [165392, 167456], note: 没有 ECI 与 FLG(0)}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [31298, 31710], cpu: [32103, 32554], alloc: [1596, 1596], mem: [99400, 99944], note: 经 cgo 调它的 C 库}
     - part: 汉信码
       status: 进行中
       note: 1 至 84 版，纠错 L1 至 L4（默认 L2），4 个掩模按罚分规则选；数字、文本、二进制、一区与二区汉字、双字节、四字节模式按位置与状态动态规划取位数最少的。没有开源的汉信码读码器：比较的是与 Zint 在同一纠错等级下的模块是否相同，另外标准里印的图逐个模块核对（ops/worked_test.go）
       refs: [{title: ISO/IEC 20830:2021 Han Xin Code bar code symbology specification}, {title: GB/T 21049 汉信码}]
       candidates:
-        - {own: true, lang: go, cases: 12/12, ns: [140749, 164783], cpu: [151309, 177304], alloc: [24023, 24023], mem: [219168, 220112]}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, ns: [86283, 100675], cpu: [87839, 102353], alloc: [1763, 1763], mem: [35656, 35608], note: 经 cgo 调它的 C 库；Go 没有汉信码的库}
+        - {own: true, lang: go, cases: 12/12, ns: [41062, 40638], cpu: [50624, 49853], alloc: [24857, 24857], mem: [138688, 120752]}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, ns: [86497, 84950], cpu: [87922, 86525], alloc: [1763, 1763], mem: [99400, 99944], note: 经 cgo 调它的 C 库；Go 没有汉信码的库}
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光":
     - part: 清晰图像
       status: 进行中

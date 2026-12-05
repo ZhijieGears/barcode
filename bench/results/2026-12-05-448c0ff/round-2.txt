@@ -1,0 +1,73 @@
+# power profile: performance (was performance)
+# go version go1.27.4 linux/amd64; 12th Gen Intel(R) Core(TM) i5-12450H; 7.0.0-42-generic
+# commit 448c0ff; 2026-12-05T09:39:52Z
+# parts: QR, 汉信码, Aztec; round 2 of 2
+goos: linux
+goarch: amd64
+pkg: github.com/ZhijieGears/barcode/bench/compare
+cpu: 12th Gen Intel(R) Core(TM) i5-12450H
+BenchmarkEncode/QR/c0-12         	    2799	     39251 B/value	        50.12 allocs/value	     54809 cpu-ns/value	     44795 ns/value
+BenchmarkEncode/QR/c0-12         	    2726	     39250 B/value	        50.11 allocs/value	     55143 cpu-ns/value	     44869 ns/value
+BenchmarkEncode/QR/c0-12         	    2695	     39250 B/value	        50.11 allocs/value	     55335 cpu-ns/value	     45087 ns/value
+BenchmarkEncode/QR/c0-12         	    2948	     39250 B/value	        50.11 allocs/value	     55432 cpu-ns/value	     44976 ns/value
+BenchmarkEncode/QR/c0-12         	    2971	     39250 B/value	        50.11 allocs/value	     55215 cpu-ns/value	     44522 ns/value
+BenchmarkEncode/QR/c1-12         	      99	     60988 B/value	       405.1 allocs/value	   1343749 cpu-ns/value	   1239470 ns/value
+BenchmarkEncode/QR/c1-12         	      98	     60962 B/value	       405.0 allocs/value	   1320480 cpu-ns/value	   1219171 ns/value
+BenchmarkEncode/QR/c1-12         	      99	     60946 B/value	       405.0 allocs/value	   1321244 cpu-ns/value	   1217648 ns/value
+BenchmarkEncode/QR/c1-12         	     100	     60942 B/value	       404.9 allocs/value	   1353169 cpu-ns/value	   1247239 ns/value
+BenchmarkEncode/QR/c1-12         	      92	     60941 B/value	       404.9 allocs/value	   1339126 cpu-ns/value	   1234143 ns/value
+BenchmarkEncode/QR/c2-12         	     424	    117257 B/value	      3014 allocs/value	    345776 cpu-ns/value	    311348 ns/value
+BenchmarkEncode/QR/c2-12         	     439	    117257 B/value	      3014 allocs/value	    343190 cpu-ns/value	    309023 ns/value
+BenchmarkEncode/QR/c2-12         	     434	    117257 B/value	      3014 allocs/value	    347475 cpu-ns/value	    313479 ns/value
+BenchmarkEncode/QR/c2-12         	     418	    117257 B/value	      3014 allocs/value	    344153 cpu-ns/value	    310516 ns/value
+BenchmarkEncode/QR/c2-12         	     426	    117257 B/value	      3014 allocs/value	    343188 cpu-ns/value	    309084 ns/value
+BenchmarkEncode/QR/c3-12         	     612	     58284 B/value	      1208 allocs/value	    648905 cpu-ns/value	    224049 ns/value
+BenchmarkEncode/QR/c3-12         	     594	     58282 B/value	      1208 allocs/value	    658931 cpu-ns/value	    227131 ns/value
+BenchmarkEncode/QR/c3-12         	     614	     58275 B/value	      1208 allocs/value	    645709 cpu-ns/value	    219729 ns/value
+BenchmarkEncode/QR/c3-12         	     619	     58255 B/value	      1208 allocs/value	    643601 cpu-ns/value	    217350 ns/value
+BenchmarkEncode/QR/c3-12         	     601	     58255 B/value	      1208 allocs/value	    660051 cpu-ns/value	    225889 ns/value
+BenchmarkEncode/QR/c4-12         	     430	     78916 B/value	       638.6 allocs/value	    340782 cpu-ns/value	    309417 ns/value
+BenchmarkEncode/QR/c4-12         	     435	     78916 B/value	       638.6 allocs/value	    337411 cpu-ns/value	    305934 ns/value
+BenchmarkEncode/QR/c4-12         	     433	     78917 B/value	       638.6 allocs/value	    341818 cpu-ns/value	    310660 ns/value
+BenchmarkEncode/QR/c4-12         	     441	     78917 B/value	       638.6 allocs/value	    343610 cpu-ns/value	    311531 ns/value
+BenchmarkEncode/QR/c4-12         	     406	     78916 B/value	       638.6 allocs/value	    354577 cpu-ns/value	    323924 ns/value
+BenchmarkEncode/QR/c5-12         	     811	      1767 B/value	        29.67 allocs/value	    163742 cpu-ns/value	    161349 ns/value
+BenchmarkEncode/QR/c5-12         	     830	      1767 B/value	        29.67 allocs/value	    162586 cpu-ns/value	    160225 ns/value
+BenchmarkEncode/QR/c5-12         	     814	      1767 B/value	        29.67 allocs/value	    163174 cpu-ns/value	    160576 ns/value
+BenchmarkEncode/QR/c5-12         	     826	      1767 B/value	        29.67 allocs/value	    163528 cpu-ns/value	    161095 ns/value
+BenchmarkEncode/QR/c5-12         	     804	      1767 B/value	        29.67 allocs/value	    162065 cpu-ns/value	    159588 ns/value
+BenchmarkEncode/汉信码/c0-12        	    2325	     24858 B/value	        66.01 allocs/value	     49555 cpu-ns/value	     40498 ns/value
+BenchmarkEncode/汉信码/c0-12        	    2606	     24857 B/value	        66.00 allocs/value	     49319 cpu-ns/value	     40188 ns/value
+BenchmarkEncode/汉信码/c0-12        	    2422	     24857 B/value	        66.00 allocs/value	     49853 cpu-ns/value	     40638 ns/value
+BenchmarkEncode/汉信码/c0-12        	    2398	     24857 B/value	        66.00 allocs/value	     53098 cpu-ns/value	     42964 ns/value
+BenchmarkEncode/汉信码/c0-12        	    2479	     24857 B/value	        66.00 allocs/value	     50622 cpu-ns/value	     40808 ns/value
+BenchmarkEncode/汉信码/c1-12        	    1122	      1763 B/value	        30.33 allocs/value	     86647 cpu-ns/value	     85173 ns/value
+BenchmarkEncode/汉信码/c1-12        	    1172	      1763 B/value	        30.33 allocs/value	     86810 cpu-ns/value	     85285 ns/value
+BenchmarkEncode/汉信码/c1-12        	    1173	      1763 B/value	        30.33 allocs/value	     86525 cpu-ns/value	     84950 ns/value
+BenchmarkEncode/汉信码/c1-12        	    1170	      1763 B/value	        30.33 allocs/value	     86263 cpu-ns/value	     84659 ns/value
+BenchmarkEncode/汉信码/c1-12        	    1159	      1763 B/value	        30.33 allocs/value	     86371 cpu-ns/value	     84946 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2415	     36025 B/value	        37.83 allocs/value	     58044 cpu-ns/value	     42945 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2397	     36022 B/value	        37.82 allocs/value	     57764 cpu-ns/value	     42814 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2644	     36022 B/value	        37.82 allocs/value	     58569 cpu-ns/value	     43164 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2424	     36022 B/value	        37.82 allocs/value	     58263 cpu-ns/value	     42924 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2596	     36022 B/value	        37.82 allocs/value	     58058 cpu-ns/value	     43160 ns/value
+BenchmarkEncode/Aztec/c1-12      	     841	    228957 B/value	      1108 allocs/value	    244156 cpu-ns/value	    124820 ns/value
+BenchmarkEncode/Aztec/c1-12      	     889	    228957 B/value	      1108 allocs/value	    244033 cpu-ns/value	    124340 ns/value
+BenchmarkEncode/Aztec/c1-12      	     877	    228958 B/value	      1108 allocs/value	    248187 cpu-ns/value	    127461 ns/value
+BenchmarkEncode/Aztec/c1-12      	     856	    228957 B/value	      1108 allocs/value	    253031 cpu-ns/value	    128367 ns/value
+BenchmarkEncode/Aztec/c1-12      	     867	    228957 B/value	      1108 allocs/value	    244504 cpu-ns/value	    125499 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3495	      1596 B/value	        26.82 allocs/value	     32281 cpu-ns/value	     31518 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3602	      1596 B/value	        26.82 allocs/value	     32379 cpu-ns/value	     31564 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3220	      1596 B/value	        26.82 allocs/value	     32554 cpu-ns/value	     31710 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3040	      1596 B/value	        26.82 allocs/value	     33235 cpu-ns/value	     32390 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3313	      1596 B/value	        26.82 allocs/value	     33120 cpu-ns/value	     32354 ns/value
+PASS
+ok  	github.com/ZhijieGears/barcode/bench/compare	64.878s
+footprint baseline heap_bytes 524360
+footprint own-matrix heap_bytes 645112
+footprint boombuler-matrix heap_bytes 691816
+footprint skip2 heap_bytes 604472
+footprint yeqown heap_bytes 816928
+footprint gozxing-matrix heap_bytes 780824
+footprint zint-matrix heap_bytes 624304
+# other programs used 1.68 cores during the round (limit 12.00)

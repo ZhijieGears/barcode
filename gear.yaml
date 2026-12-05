@@ -14,8 +14,8 @@ config:
       type: array
       items: {type: string}
       description: >-
-        Units loaded on first use instead of at start-up, as path.Match patterns: qr, datamatrix, pdf417, aztec,
-        hanxin and font (the human readable text). Given as JSON in BARCODE_CONFIG.
+        Units loaded on first use instead of at start-up, as path.Match patterns: qr, datamatrix, aztec, hanxin
+        and font (the human readable text).
 health: /healthz
 models: []
 data: []

@@ -28,12 +28,16 @@ func testServer(t *testing.T) *httptest.Server {
 
 var loadModes = []struct {
 	name string
-	c    Config
-}{{"lazy", Config{Lazy: []string{"*"}}}, {"eager", Config{}}}
+	c    gearkit.Config
+}{{"lazy", gearkit.LoadModes()["lazy"]}, {"eager", gearkit.LoadModes()["eager"]}}
 
-func serverWith(t *testing.T, c Config) *httptest.Server {
+func serverWith(t *testing.T, c gearkit.Config) *httptest.Server {
 	t.Helper()
-	h, err := Handler(New(c))
+	g, err := New(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := Handler(g)
 	if err != nil {
 		t.Fatal(err)
 	}
