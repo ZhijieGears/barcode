@@ -2,6 +2,163 @@ openapi: 3.0.3
 info:
   title: barcode
   version: 0.1.0
+  description: |
+    Generates barcode symbols. Every operation takes a batch of values with one set of options and returns one result
+    per value, in the same order. A value that cannot be encoded is a normal result (valid: false with the problem
+    found), not an error; errors are only for requests that cannot be processed at all, such as colours with too
+    little contrast. Every symbol is given as its modules (dark is "1"); SVG and PNG images are given when asked for.
   license:
     name: Apache-2.0
-paths: {}
+paths:
+  /linear/encode:
+    post:
+      operationId: encodeLinear
+      summary: Linear (1D) barcodes with their quiet zones and human readable text
+      description: |
+        Symbologies and the values they take:
+        code128 (ISO/IEC 15417): characters U+0000 to U+00FF; U+0080 to U+00FF with FNC4; the shortest
+        sequence of code sets A, B and C with shifts is chosen.
+        gs1-128 (GS1 General Specifications 5.4): GS1 AI data in brackets, "(01)09520123456788(10)ABC" with "\(" for
+        a "(" in a value; FNC1 starts the data and follows each AI value whose length the AI does not fix, except the
+        last. The AIs and their values are not checked beyond the lengths that decide the separators (the tagdata
+        Gear checks GS1 data).
+        ean-13, ean-8, upc-a, upc-e (ISO/IEC 15420): the digits without or with the check digit (12 or 13, 7 or 8, 11
+        or 12; upc-e 6, 7 or 8, the number system 0 or 1 first when 7 or 8 are given), optionally "+" and a 2 or 5
+        digit add-on.
+        code39 (ISO/IEC 16388): 0-9, A-Z, space and "-.$/+%"; code39-full-ascii: any ASCII character, written with
+        the pairs of the full ASCII table.
+        itf (ISO/IEC 16390): an even number of digits (with add_check, an odd number); itf-14 (GS1 General
+        Specifications 5.3): 13 or 14 digits, in a bearer bar frame.
+        Wide elements of code39 and itf are 3 modules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EncodeLinearRequest'}
+      responses:
+        '200':
+          description: One result per value
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: {$ref: '#/components/schemas/LinearResult'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  responses:
+    Problem:
+      description: The request could not be processed (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [type, status, code, retryable]
+      properties:
+        type: {type: string}
+        status: {type: integer}
+        code:
+          type: string
+          description: Reason code, for example gear.invalid_request
+        retryable:
+          type: boolean
+          description: True when the same request may succeed later (unavailable, timed out); false when it never will
+        detail: {type: string}
+    EncodeLinearRequest:
+      type: object
+      required: [symbology, values]
+      properties:
+        symbology:
+          type: string
+          enum: [code128, gs1-128, ean-13, ean-8, upc-a, upc-e, code39, code39-full-ascii, itf, itf-14]
+        values:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, maxLength: 256}
+        add_check:
+          type: boolean
+          default: false
+          description: code39 and code39-full-ascii add the modulo 43 check character, itf the modulo 10 check digit
+        height:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: |
+            Bar height in modules. Default: ean-13, upc-a and upc-e 69, ean-8 55 (22.85 mm and 18.23 mm at the
+            nominal 0.33 mm module); the others the larger of 50 and 15% of the symbol's width
+        human_readable:
+          type: boolean
+          default: true
+          description: Print the human readable text below the bars
+        render: {$ref: '#/components/schemas/Render'}
+    Render:
+      type: object
+      description: The images to draw; without formats only the modules are given
+      properties:
+        formats:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [svg, png]
+        module_px:
+          type: integer
+          minimum: 1
+          maximum: 40
+          default: 4
+          description: Pixels per module; the SVG gives width and height in these pixels
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          default: '#000000'
+          description: Colour of the dark modules and the text
+        background:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          default: '#FFFFFF'
+          description: |
+            Colour of the light modules and quiet zones. It must be lighter than color, with a symbol contrast of at
+            least 40% (ISO/IEC 15416 grade C) by relative luminance, or the request is rejected
+    LinearResult:
+      type: object
+      required: [value, valid, problems]
+      properties:
+        value: {type: string}
+        valid: {type: boolean}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/ValueProblem'}
+        data:
+          type: string
+          description: |
+            The data the symbol carries, with the check digits or check character the value lacked and the add-on after
+            "+"; gs1-128 the element string with GS (U+001D) for each FNC1 separator, without the leading FNC1
+        text:
+          type: string
+          description: The human readable text as printed (control characters as spaces)
+        modules:
+          type: string
+          description: The bars from the first to the last bar, "1" a dark module and "0" a light one, without quiet zones
+        quiet_zone:
+          type: array
+          items: {type: integer}
+          description: Light modules before and after the bars
+        svg: {type: string}
+        png: {type: string, description: The PNG file in base64}
+    ValueProblem:
+      type: string
+      description: |
+        A problem found in a value. The set grows as symbologies are added: clients treat a value they do not know as
+        "the value cannot be encoded for another reason".
+        empty: nothing to encode. charset: a character the symbology cannot encode, or a upc-e number system
+        other than 0 or 1. length: too few or too many characters for the symbology, an odd number of itf digits,
+        or an AI value whose length the AI fixes given with another length. checksum: a check digit given with the
+        value is wrong. syntax: GS1 AI data not written as "(AI)value" with an AI of 2 to 4 digits.
+      x-extensible-enum: [empty, charset, length, checksum, syntax]

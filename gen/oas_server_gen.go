@@ -2,8 +2,33 @@
 
 package gen
 
+import (
+	"context"
+)
+
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// EncodeLinear implements encodeLinear operation.
+	//
+	// Symbologies and the values they take: code128 (ISO/IEC 15417): characters U+0000 to U+00FF; U+0080
+	// to U+00FF with FNC4; the shortest sequence of code sets A, B and C with shifts is chosen. gs1-128
+	// (GS1 General Specifications 5.4): GS1 AI data in brackets, "(01)09520123456788(10)ABC" with "\(" for
+	// a "(" in a value; FNC1 starts the data and follows each AI value whose length the AI does not fix,
+	// except the last. The AIs and their values are not checked beyond the lengths that decide the
+	// separators (the tagdata Gear checks GS1 data). ean-13, ean-8, upc-a, upc-e (ISO/IEC 15420): the
+	// digits without or with the check digit (12 or 13, 7 or 8, 11 or 12; upc-e 6, 7 or 8, the number
+	// system 0 or 1 first when 7 or 8 are given), optionally "+" and a 2 or 5 digit add-on. code39
+	// (ISO/IEC 16388): 0-9, A-Z, space and "-.$/+%"; code39-full-ascii: any ASCII character, written with
+	// the pairs of the full ASCII table. itf (ISO/IEC 16390): an even number of digits (with add_check, an
+	// odd number); itf-14 (GS1 General Specifications 5.3): 13 or 14 digits, in a bearer bar frame. Wide
+	// elements of code39 and itf are 3 modules.
+	//
+	// POST /linear/encode
+	EncodeLinear(ctx context.Context, req *EncodeLinearRequest) (*EncodeLinearOK, error)
+	// NewError creates *ProblemStatusCode from error returned by handler.
+	//
+	// Used for common default response.
+	NewError(ctx context.Context, err error) *ProblemStatusCode
 }
 
 // Server implements http server based on OpenAPI v3 specification and

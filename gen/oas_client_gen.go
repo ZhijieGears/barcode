@@ -4,8 +4,20 @@ package gen
 
 import (
 	"context"
+	"io"
 	"net/url"
 	"strings"
+	"time"
+
+	"github.com/go-faster/errors"
+	ht "github.com/ogen-go/ogen/http"
+	"github.com/ogen-go/ogen/otelogen"
+	"github.com/ogen-go/ogen/uri"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
+	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func trimTrailingSlashes(u *url.URL) {
@@ -15,6 +27,23 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
+	// EncodeLinear invokes encodeLinear operation.
+	//
+	// Symbologies and the values they take: code128 (ISO/IEC 15417): characters U+0000 to U+00FF; U+0080
+	// to U+00FF with FNC4; the shortest sequence of code sets A, B and C with shifts is chosen. gs1-128
+	// (GS1 General Specifications 5.4): GS1 AI data in brackets, "(01)09520123456788(10)ABC" with "\(" for
+	// a "(" in a value; FNC1 starts the data and follows each AI value whose length the AI does not fix,
+	// except the last. The AIs and their values are not checked beyond the lengths that decide the
+	// separators (the tagdata Gear checks GS1 data). ean-13, ean-8, upc-a, upc-e (ISO/IEC 15420): the
+	// digits without or with the check digit (12 or 13, 7 or 8, 11 or 12; upc-e 6, 7 or 8, the number
+	// system 0 or 1 first when 7 or 8 are given), optionally "+" and a 2 or 5 digit add-on. code39
+	// (ISO/IEC 16388): 0-9, A-Z, space and "-.$/+%"; code39-full-ascii: any ASCII character, written with
+	// the pairs of the full ASCII table. itf (ISO/IEC 16390): an even number of digits (with add_check, an
+	// odd number); itf-14 (GS1 General Specifications 5.3): 13 or 14 digits, in a bearer bar frame. Wide
+	// elements of code39 and itf are 3 modules.
+	//
+	// POST /linear/encode
+	EncodeLinear(ctx context.Context, request *EncodeLinearRequest) (*EncodeLinearOK, error)
 }
 
 // Client implements OAS client.
@@ -54,4 +83,98 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 		return c.serverURL
 	}
 	return u
+}
+
+// EncodeLinear invokes encodeLinear operation.
+//
+// Symbologies and the values they take: code128 (ISO/IEC 15417): characters U+0000 to U+00FF; U+0080
+// to U+00FF with FNC4; the shortest sequence of code sets A, B and C with shifts is chosen. gs1-128
+// (GS1 General Specifications 5.4): GS1 AI data in brackets, "(01)09520123456788(10)ABC" with "\(" for
+// a "(" in a value; FNC1 starts the data and follows each AI value whose length the AI does not fix,
+// except the last. The AIs and their values are not checked beyond the lengths that decide the
+// separators (the tagdata Gear checks GS1 data). ean-13, ean-8, upc-a, upc-e (ISO/IEC 15420): the
+// digits without or with the check digit (12 or 13, 7 or 8, 11 or 12; upc-e 6, 7 or 8, the number
+// system 0 or 1 first when 7 or 8 are given), optionally "+" and a 2 or 5 digit add-on. code39
+// (ISO/IEC 16388): 0-9, A-Z, space and "-.$/+%"; code39-full-ascii: any ASCII character, written with
+// the pairs of the full ASCII table. itf (ISO/IEC 16390): an even number of digits (with add_check, an
+// odd number); itf-14 (GS1 General Specifications 5.3): 13 or 14 digits, in a bearer bar frame. Wide
+// elements of code39 and itf are 3 modules.
+//
+// POST /linear/encode
+func (c *Client) EncodeLinear(ctx context.Context, request *EncodeLinearRequest) (*EncodeLinearOK, error) {
+	res, err := c.sendEncodeLinear(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendEncodeLinear(ctx context.Context, request *EncodeLinearRequest) (res *EncodeLinearOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("encodeLinear"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/linear/encode"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EncodeLinearOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/linear/encode"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeEncodeLinearRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeEncodeLinearResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
 }
