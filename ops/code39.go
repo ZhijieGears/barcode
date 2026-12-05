@@ -18,39 +18,42 @@ var code39Wide = [44]uint16{
 	0x0A2, 0x08A, 0x02A, 0x094,
 }
 
-// Full ASCII Code 39 pairs for ASCII 0 to 127, ISO/IEC 16388 annex F table F.1.
-var code39FullASCII = func() [128]string {
-	var t [128]string
-	for c := range 128 {
-		switch {
-		case c == 0:
-			t[c] = "%U"
-		case c <= 26:
-			t[c] = "$" + string(rune('A'+c-1))
-		case c <= 31:
-			t[c] = "%" + string(rune('A'+c-27))
-		case c == ' ' || c == '-' || c == '.' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'):
-			t[c] = string(rune(c))
-		case c >= '!' && c <= '/':
-			t[c] = "/" + string(rune('A'+c-'!'))
-		case c == ':':
-			t[c] = "/Z"
-		case c >= ';' && c <= '?':
-			t[c] = "%" + string(rune('F'+c-';'))
-		case c == '@':
-			t[c] = "%V"
-		case c >= '[' && c <= '_':
-			t[c] = "%" + string(rune('K'+c-'['))
-		case c == '`':
-			t[c] = "%W"
-		case c >= 'a' && c <= 'z':
-			t[c] = "+" + string(rune('A'+c-'a'))
-		case c >= '{' && c <= 127:
-			t[c] = "%" + string(rune('P'+c-'{'))
-		}
+// code39FullASCII writes the full ASCII Code 39 pair of an ASCII character, ISO/IEC 16388 annex F table F.1.
+func code39FullASCII(sb *strings.Builder, c byte) {
+	switch {
+	case c == 0:
+		sb.WriteString("%U")
+	case c <= 26:
+		sb.WriteByte('$')
+		sb.WriteByte('A' + c - 1)
+	case c <= 31:
+		sb.WriteByte('%')
+		sb.WriteByte('A' + c - 27)
+	case c == ' ' || c == '-' || c == '.' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'):
+		sb.WriteByte(c)
+	case c >= '!' && c <= '/':
+		sb.WriteByte('/')
+		sb.WriteByte('A' + c - '!')
+	case c == ':':
+		sb.WriteString("/Z")
+	case c >= ';' && c <= '?':
+		sb.WriteByte('%')
+		sb.WriteByte('F' + c - ';')
+	case c == '@':
+		sb.WriteString("%V")
+	case c >= '[' && c <= '_':
+		sb.WriteByte('%')
+		sb.WriteByte('K' + c - '[')
+	case c == '`':
+		sb.WriteString("%W")
+	case c >= 'a' && c <= 'z':
+		sb.WriteByte('+')
+		sb.WriteByte('A' + c - 'a')
+	case c >= '{' && c <= 127:
+		sb.WriteByte('%')
+		sb.WriteByte('P' + c - '{')
 	}
-	return t
-}()
+}
 
 // code39Wide3 is the width of a wide element of Code 39 and ITF in modules (ISO/IEC 16388 and 16390 allow 2 to 3
 // times the narrow element).
@@ -85,7 +88,7 @@ func encodeCode39(v string, full, check bool) (*Linear, gen.ValueProblem) {
 			if v[i] >= 128 {
 				return nil, ProblemCharset
 			}
-			sb.WriteString(code39FullASCII[v[i]])
+			code39FullASCII(&sb, v[i])
 		}
 		data = sb.String()
 	} else if strings.IndexFunc(v, func(r rune) bool { return !strings.ContainsRune(code39Chars, r) }) >= 0 {

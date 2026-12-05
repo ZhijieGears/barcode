@@ -3,20 +3,11 @@ package ops
 import "sync"
 
 type galois struct {
-	poly, size int
-	once       sync.Once
-	exp, log   []uint16
+	exp, log []uint16
 }
 
-func newGalois(poly, size int) *galois { return &galois{poly: poly, size: size} }
-
-func (g *galois) tables() {
-	g.once.Do(g.build)
-}
-
-func (g *galois) build() {
-	size, poly := g.size, g.poly
-	g.exp, g.log = make([]uint16, 2*size), make([]uint16, size)
+func newGalois(poly, size int) *galois {
+	g := &galois{exp: make([]uint16, 2*size), log: make([]uint16, size)}
 	x := 1
 	for i := range size - 1 {
 		g.exp[i] = uint16(x)
@@ -29,6 +20,7 @@ func (g *galois) build() {
 	for i := size - 1; i < 2*size; i++ {
 		g.exp[i] = g.exp[i-(size-1)]
 	}
+	return g
 }
 
 func (g *galois) mul(a, b int) int {
@@ -50,10 +42,9 @@ func (g *galois) generator(n, first int) []int {
 		p, _ := v.([]int)
 		return p
 	}
-	g.tables()
 	p := []int{1}
 	for i := range n {
-		root := int(g.exp[(first+i)%(g.size-1)])
+		root := int(g.exp[(first+i)%(len(g.log)-1)])
 		q := make([]int, len(p)+1)
 		for j, c := range p {
 			q[j] ^= c
@@ -92,11 +83,11 @@ func (g *galois) rsEncode(data []int, n, first int) []int {
 }
 
 var (
-	gfQR     = newGalois(0x11d, 256)
-	gfDM     = newGalois(0x12d, 256)
-	gfHanXin = newGalois(0x163, 256)
-	gf16     = newGalois(0x13, 16)
-	gf64     = newGalois(0x43, 64)
-	gf1024   = newGalois(0x409, 1024)
-	gf4096   = newGalois(0x1069, 4096)
+	gfQR     = sync.OnceValue(func() *galois { return newGalois(0x11d, 256) })
+	gfDM     = sync.OnceValue(func() *galois { return newGalois(0x12d, 256) })
+	gfHanXin = sync.OnceValue(func() *galois { return newGalois(0x163, 256) })
+	gf16     = sync.OnceValue(func() *galois { return newGalois(0x13, 16) })
+	gf64     = sync.OnceValue(func() *galois { return newGalois(0x43, 64) })
+	gf1024   = sync.OnceValue(func() *galois { return newGalois(0x409, 1024) })
+	gf4096   = sync.OnceValue(func() *galois { return newGalois(0x1069, 4096) })
 )

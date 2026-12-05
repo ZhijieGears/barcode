@@ -1,8 +1,8 @@
 package ops
 
 import (
-	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -364,18 +364,22 @@ func encodeHanXin(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	}
 	mask := o.Mask
 	if mask < 0 {
+		n := m.Rows
+		base, data, b := maskBoards(m)
 		best := -1
-		base := slices.Clone(m.Dark)
-		t := make([]bool, len(base))
 		for k := range 4 {
-			copy(m.Dark, base)
-			hxMask(m, k)
-			hxFunctionInfo(m, version, level, k)
-			if pen := hxPenalty(m, t); best < 0 || pen < best {
+			flip := maskPattern{}
+			if k < 3 {
+				flip = hxMasks()[k]
+			} else {
+				flip = maskPatternOf(n, n, func(y, x int) bool { return hxMaskBit(3, y, x) })
+			}
+			b.masked(base, flip, data)
+			hxFunctionInfoCells(n, version, level, k, b.set)
+			if pen := hxPenalty(b); best < 0 || pen < best {
 				best, mask = pen, k
 			}
 		}
-		copy(m.Dark, base)
 	}
 	hxMask(m, mask)
 	hxFunctionInfo(m, version, level, mask)
@@ -394,7 +398,7 @@ func hxBlockStream(data []int, version, level int) []int {
 			d := data[pos : pos+k]
 			pos += k
 			full = append(full, d...)
-			full = append(full, gfHanXin.rsEncode(d, ec, 1)...)
+			full = append(full, gfHanXin().rsEncode(d, ec, 1)...)
 		}
 	}
 	return full
@@ -507,118 +511,86 @@ func hxGrid(size, version int) *Matrix {
 	return m
 }
 
-// hxMask flips the data modules of mask 1 to 3 (mask 0 is none), ISO/IEC 20830:2021 table 8, with i and j the
-// row and column counted from 1.
 func hxMask(m *Matrix, mask int) {
-	if mask == 0 {
-		return
-	}
 	for y := range m.Rows {
 		for x := range m.Cols {
-			k := y*m.Cols + x
-			if m.Func[k] {
-				continue
-			}
-			i, j := y+1, x+1
-			var flip bool
-			switch mask {
-			case 1:
-				flip = (i+j)%2 == 0
-			case 2:
-				flip = ((i+j)%3+j%3)%2 == 0
-			default:
-				flip = (i%j+j%i+i%3+j%3)%2 == 0
-			}
-			if flip {
+			if k := y*m.Cols + x; !m.Func[k] && hxMaskBit(mask, y, x) {
 				m.Dark[k] = !m.Dark[k]
 			}
 		}
 	}
 }
 
+var hxMasks = sync.OnceValue(func() *[3]maskPattern {
+	var t [3]maskPattern
+	for k := range t {
+		t[k] = maskPatternOf(189, 6, func(y, x int) bool { return hxMaskBit(k, y, x) })
+	}
+	return &t
+})
+
+// hxMaskBit tells whether a mask turns over the module in row y and column x, ISO/IEC 20830:2021 table 8 (rows
+// and columns counted from 1).
+func hxMaskBit(mask, y, x int) bool {
+	i, j := y+1, x+1
+	switch mask {
+	case 0:
+		return false
+	case 1:
+		return (i+j)%2 == 0
+	case 2:
+		return ((i+j)%3+j%3)%2 == 0
+	}
+	return (i%j+j%i+i%3+j%3)%2 == 0
+}
+
 // hxFunctionInfo writes the version, level and mask with their check words over GF(16) into the four function
 // information regions, ISO/IEC 20830:2021 section 5.7.
 func hxFunctionInfo(m *Matrix, version, level, mask int) {
+	hxFunctionInfoCells(m.Rows, version, level, mask, func(y, x int, v bool) { m.Dark[y*m.Rows+x] = v })
+}
+
+func hxFunctionInfoCells(n, version, level, mask int, put func(y, x int, dark bool)) {
 	w := &bitWriter{}
 	w.put(version+20, 8)
 	w.put(level-1, 2)
 	w.put(mask, 2)
 	words := w.bits4()
-	for _, e := range gf16.rsEncode(words, 4, 1) {
+	for _, e := range gf16().rsEncode(words, 4, 1) {
 		w.put(e, 4)
 	}
 	w.put(0, 6)
 	b := w.bits
-	n := m.Rows
-	put := func(y, x int, bit byte) { m.Dark[y*n+x] = bit == 1 }
 	for i := range 9 {
-		put(8, i, b[i])
-		put(n-9, n-i-1, b[i])
-		put(8-i, 8, b[i+8])
-		put(n-9+i, n-9, b[i+8])
-		put(i, n-9, b[i+17])
-		put(n-1-i, 8, b[i+17])
-		put(8, n-9+i, b[i+25])
-		put(n-9, 8-i, b[i+25])
+		put(8, i, b[i] == 1)
+		put(n-9, n-i-1, b[i] == 1)
+		put(8-i, 8, b[i+8] == 1)
+		put(n-9+i, n-9, b[i+8] == 1)
+		put(i, n-9, b[i+17] == 1)
+		put(n-1-i, 8, b[i+17] == 1)
+		put(8, n-9+i, b[i+25] == 1)
+		put(n-9, 8-i, b[i+25] == 1)
 	}
 }
 
 // hxPenalty scores a masked symbol, ISO/IEC 20830:2021 section 5.8.4.3: 50 for each 1:1:1:1:3 or 3:1:1:1:1 pattern
 // with three light modules (or the edge) before or after it, and 4 per module of each run of three or more modules
 // of one colour, in rows and columns.
-func hxPenalty(m *Matrix, t []bool) int {
-	n := m.Rows
-	for r := range n {
-		for c := range n {
-			t[c*n+r] = m.Dark[r*n+c]
-		}
-	}
+func hxPenalty(b *board) int {
 	score := 0
-	for a := range n {
-		score += hxPenaltyLine(m.Dark[a*n : (a+1)*n])
-		score += hxPenaltyLine(t[a*n : (a+1)*n])
+	for i := range b.n {
+		score += hxPenaltyLine(b.rows[i], b.n) + hxPenaltyLine(b.cols[i], b.n)
 	}
 	return score
 }
 
-func hxPenaltyLine(line []bool) int {
-	n := len(line)
-	score := 0
-	clear := func(from, step int) bool {
-		for k := range 3 {
-			p := from + step*k
-			if p < 0 || p >= n {
-				return true
-			}
-			if line[p] {
-				return false
-			}
-		}
-		return true
-	}
-	for b := 0; b <= n-7; b++ {
-		if !line[b] || line[b+1] == line[b+5] || !line[b+2] || line[b+3] || !line[b+4] || !line[b+6] {
-			continue
-		}
-		if clear(b-1, -1) || clear(b+7, 1) {
-			score += 50
-		}
-		b++
-	}
-	run := 0
-	state := false
-	for _, v := range line {
-		if v == state {
-			run++
-			continue
-		}
-		if run >= 3 {
-			score += 4 * run
-		}
-		run, state = 1, v
-	}
-	if run >= 3 {
-		score += 4 * run
-	}
-	return score
+func hxPenaltyLine(x bitLine, n int) int {
+	eq := x.same()
+	s3 := eq.and(eq.shr(1)).and(span(0, n-2))
+	score := 4*s3.count() + 8*s3.andNot(s3.shl(1)).count()
+	nx := x.not()
+	core := x.and(x.shr(2)).and(nx.shr(3)).and(x.shr(4)).and(x.shr(6)).
+		and(nx.shr(1).and(x.shr(5)).or(x.shr(1).and(nx.shr(5))))
+	light := nx.and(nx.shr(1)).and(nx.shr(2))
+	return score + 50*core.and(light.shl(3).or(light.shr(7))).count()
 }

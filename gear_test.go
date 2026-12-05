@@ -23,7 +23,17 @@ import (
 
 func testServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	h, err := Handler(New())
+	return serverWith(t, loadModes[0].c)
+}
+
+var loadModes = []struct {
+	name string
+	c    Config
+}{{"lazy", Config{Lazy: []string{"*"}}}, {"eager", Config{}}}
+
+func serverWith(t *testing.T, c Config) *httptest.Server {
+	t.Helper()
+	h, err := Handler(New(c))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +105,12 @@ func TestManifestListsEveryOperation(t *testing.T) {
 }
 
 func TestCasesOverHTTP(t *testing.T) {
-	s := testServer(t)
+	for _, m := range loadModes {
+		t.Run(m.name, func(t *testing.T) { casesOverHTTP(t, serverWith(t, m.c)) })
+	}
+}
+
+func casesOverHTTP(t *testing.T, s *httptest.Server) {
 	paths := paths(t)
 	files, _ := filepath.Glob(filepath.Join("tests", "cases", "*.json"))
 	if len(files) != len(paths) {

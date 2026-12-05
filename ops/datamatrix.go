@@ -133,19 +133,23 @@ func dmStateIndex(s dmState) int {
 	return 14
 }
 
-var dmStates = func() []dmState {
-	var out []dmState
-	out = append(out, dmState{dmASCII, 0})
-	for m := dmC40; m <= dmX12; m++ {
-		for p := range 3 {
-			out = append(out, dmState{m, p})
-		}
-	}
-	for p := range 4 {
-		out = append(out, dmState{dmEDIFACT, p})
-	}
-	return append(out, dmState{dmBase256, 0})
-}()
+var dmStates = [...]dmState{
+	{dmASCII, 0},
+	{dmC40, 0},
+	{dmC40, 1},
+	{dmC40, 2},
+	{dmText, 0},
+	{dmText, 1},
+	{dmText, 2},
+	{dmX12, 0},
+	{dmX12, 1},
+	{dmX12, 2},
+	{dmEDIFACT, 0},
+	{dmEDIFACT, 1},
+	{dmEDIFACT, 2},
+	{dmEDIFACT, 3},
+	{dmBase256, 0},
+}
 
 type dmStep struct{ prev, kind uint8 }
 
@@ -449,7 +453,7 @@ func encodeDataMatrix(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		for i := b; i < z.data; i += blocks {
 			d = append(d, words[i])
 		}
-		for k, v := range gfDM.rsEncode(d, z.blockEC, 1) {
+		for k, v := range gfDM().rsEncode(d, z.blockEC, 1) {
 			all[z.data+b+k*blocks] = v
 		}
 	}
