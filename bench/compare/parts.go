@@ -3,10 +3,13 @@ package compare
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 type Candidate struct {
 	Name      string
+	Prepare   func(in Input) func() any
+	Modules   func(out any) string
 	Footprint string
 }
 
@@ -14,11 +17,16 @@ const Own = "自己写"
 
 type Part struct {
 	Name       string
-	File       string
+	Inputs     func() []Input
 	Candidates []Candidate
 }
 
-var Parts []Part
+var Parts = []Part{
+	{"Code 128 与 GS1-128", linearInputs("code128", "gs1-128"), linearCandidates},
+	{"EAN 与 UPC", linearInputs("ean-13", "upc-a", "ean-8", "upc-e"), linearCandidates},
+	{"Code 39", linearInputs("code39", "code39-full-ascii"), linearCandidates},
+	{"ITF", linearInputs("itf", "itf-14"), linearCandidates},
+}
 
 func Find(names []string) ([]Part, error) {
 	if len(names) == 0 {
@@ -34,3 +42,5 @@ func Find(names []string) ([]Part, error) {
 	}
 	return out, nil
 }
+
+func BenchPart(name string) string { return strings.ReplaceAll(name, " ", "_") }

@@ -2,7 +2,6 @@ package ops
 
 import "github.com/ZhijieGears/barcode/gen"
 
-// FNC1 stands for the FNC1 character in the data handed to an encoder.
 const FNC1 = -1
 
 type element struct{ ai, value string }
@@ -53,9 +52,6 @@ var predefinedLength = map[string]int{
 	"17": 8, "18": 8, "19": 8, "20": 4, "31": 10, "32": 10, "33": 10, "34": 10, "35": 10, "36": 10, "41": 16,
 }
 
-// gs1Data turns bracketed AI data into the symbols an encoder takes: FNC1 first, then each element, with FNC1
-// after each value of an AI without a predefined length except the last. It also gives the element string with
-// GS for the separators.
 func gs1Data(v string) ([]int, string, gen.ValueProblem) {
 	elems, p := parseBracketed(v)
 	if p != "" {
@@ -96,7 +92,6 @@ func allDigits(s string) bool {
 	return len(s) > 0
 }
 
-// gtinCheck is the GS1 modulo 10 check digit of the digits before it (weights 3 and 1 from the right).
 func gtinCheck(digits string) byte {
 	sum := 0
 	for i := len(digits) - 1; i >= 0; i-- {

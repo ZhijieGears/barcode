@@ -26,7 +26,6 @@ type Style struct {
 	Background color.RGBA
 }
 
-// StyleOf reads the render options and rejects colours that a scanner may not tell apart.
 func StyleOf(r gen.OptRender) (Style, []gen.RenderFormatsItem, error) {
 	s := Style{ModulePx: r.Value.ModulePx.Or(4)}
 	var err error
@@ -68,7 +67,6 @@ type pathOp struct {
 	pts [3][2]float64
 }
 
-// canvas is a drawing in modules: dark rectangles and filled outlines.
 type canvas struct {
 	w, h  float64
 	rects [][4]float64
@@ -85,7 +83,6 @@ var mono = sync.OnceValue(func() *sfnt.Font {
 	return f
 })
 
-// text draws s with its horizontal centre at x and its baseline at y, em modules high.
 func (c *canvas) text(s string, x, y, em float64) {
 	f := mono()
 	var buf sfnt.Buffer
@@ -191,7 +188,6 @@ func (c *canvas) SVG(s Style) string {
 	return b.String()
 }
 
-// pngLevels is the number of colours between background and color in the PNG palette, for antialiased text.
 const pngLevels = 16
 
 func (c *canvas) PNG(s Style) []byte {
@@ -254,7 +250,6 @@ func (c *canvas) PNG(s Style) []byte {
 	return buf.Bytes()
 }
 
-// LinearCanvas lays out a linear symbol: bar height h modules, text below when hrt.
 func LinearCanvas(l *Linear, h int, hrt bool) *canvas {
 	c := &canvas{}
 	B := float64(l.Bearer)

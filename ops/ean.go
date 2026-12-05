@@ -56,7 +56,6 @@ func upceToUPCA(d string) string {
 	return ns + x[0:5] + "0000" + x[5:6]
 }
 
-// withCheck completes digits that lack their GS1 check digit (n digits without it) and checks one given.
 func withCheck(d string, n int, payload func(string) string) (string, gen.ValueProblem) {
 	switch len(d) {
 	case n:
@@ -214,7 +213,6 @@ func ean13Modules(d string) []byte {
 	return appendWidths(b, "111", true)
 }
 
-// longAt marks the modules in the half-open ranges [from, to) given as pairs.
 func longAt(n int, ranges ...int) []bool {
 	out := make([]bool, n)
 	for i := 0; i+1 < len(ranges); i += 2 {

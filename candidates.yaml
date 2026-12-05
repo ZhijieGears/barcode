@@ -1,5 +1,41 @@
 lang: go
 functions:
-  "一维码生成：Code128、EAN-13、UPC、Code39、ITF": []
+  "一维码生成：Code128、EAN-13、UPC、Code39、ITF":
+    - part: Code 128 与 GS1-128
+      status: 进行中
+      note: Code 128 收 U+0000 至 U+00FF（U+0080 以上用 FNC4），按位置与码集动态规划选出码字最少的 A、B、C 码集与切换；GS1-128 收带括号的 AI 数据，开头与非定长 AI 的值之后放 FNC1，只查决定分隔符的定长，最多 48 个数据字符。比较时各候选写同一批值，用 gozxing 的读码器（与它的写码器不共用代码）读出，比读出的数据
+      refs: [{title: ISO/IEC 15417 Code 128 bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1-128 与定长 AI 表）}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      candidates:
+        - {own: true, lang: go, cases: 12/12}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 11/12, note: GS1-128 用它的 FNC1 字符 U+00F1}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 11/12, note: 最新的标签 v0.1.1 是 2021 年的，用 2025-07-20 的提交；GS1-128 用它的 FNC1 字符 U+00F1}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
+    - part: EAN 与 UPC
+      status: 进行中
+      note: EAN-13、EAN-8、UPC-A、UPC-E，收不带或带校验位的数字（带时核对），可加“+”与 2 位或 5 位附加码；UPC-E 收 6、7、8 位（7、8 位时首位是数制 0 或 1），校验位按展开的 UPC-A 算。左右空白区、守护条下伸与人读字符的位置照 ISO/IEC 15420。比较时同上用 gozxing 的读码器读出，附加码一起比
+      refs: [{title: ISO/IEC 15420 EAN/UPC bar code symbology specification}, {title: GS1 General Specifications 24.0}]
+      candidates:
+        - {own: true, lang: go, cases: 13/13}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 6/13, note: 只有 EAN-13 与 EAN-8，UPC-A 写成首位为 0 的 EAN-13；没有 UPC-E 与附加码}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 7/13, note: 没有附加码；UPC-E 只收带数制的 7、8 位}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 13/13, note: 经 cgo 调它的 C 库}
+    - part: Code 39
+      status: 进行中
+      note: Code 39 的 43 个字符与 Full ASCII（ASCII 0 至 127 用字符对），可加模 43 校验字符；宽窄比 3:1，字符间隔 1 个模块
+      refs: [{title: ISO/IEC 16388 Code 39 bar code symbology specification}]
+      candidates:
+        - {own: true, lang: go, cases: 5/5}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 5/5}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 4/5, note: 不能加校验字符}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 5/5, note: 经 cgo 调它的 C 库}
+    - part: ITF
+      status: 进行中
+      note: 交叉二五码（偶数位，可加模 10 校验位）与 ITF-14（13 或 14 位，带 5 个模块宽的保护框）；宽窄比 3:1
+      refs: [{title: ISO/IEC 16390 Interleaved 2 of 5 bar code symbology specification}, {title: GS1 General Specifications 24.0（ITF-14）}]
+      candidates:
+        - {own: true, lang: go, cases: 6/6}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 4/6, note: 它的 AddCheckSum 算出的校验位与 GS1 的模 10 不同（12345 给 3，应为 7）}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 4/6, note: 不能加校验位}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 6/6, note: 经 cgo 调它的 C 库}
   "二维码生成：QR、DataMatrix、PDF417、Aztec、汉信码，带 Logo 与配色": []
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光": []

@@ -52,7 +52,6 @@ func c128FNC4(set int) int {
 	return 100
 }
 
-// c128Value is the value of an ASCII character in code set A or B, or -1.
 func c128Value(c int, set int) int {
 	switch {
 	case set == setA && c < 32:
@@ -71,8 +70,6 @@ type c128Step struct {
 	n     int
 }
 
-// code128Codewords chooses the fewest symbol characters for data (bytes 0 to 255 and FNC1) by dynamic programming
-// over the position and the code set, and returns them from the start character to the check character.
 func code128Codewords(data []int) []int {
 	const inf = 1 << 30
 	n := len(data)
@@ -191,14 +188,13 @@ func code128Codewords(data []int) []int {
 }
 
 func code128Modules(cws []int) []byte {
-	var b []byte
+	b := make([]byte, 0, 11*len(cws)+13)
 	for _, cw := range append(cws, c128Stop) {
 		b = appendWidths(b, code128Patterns[cw], true)
 	}
 	return b
 }
 
-// appendWidths appends elements of the given widths, alternating dark and light from dark when bar is true.
 func appendWidths(b []byte, widths string, bar bool) []byte {
 	for _, w := range widths {
 		v := byte(0)

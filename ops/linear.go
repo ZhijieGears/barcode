@@ -4,21 +4,15 @@ import (
 	"github.com/ZhijieGears/barcode/gen"
 )
 
-// Linear is a laid out linear symbol. Positions are in modules from the first bar.
 type Linear struct {
-	Bars  []byte
-	Quiet [2]int
-	Data  string
-	Text  string
-	// Long marks the bars that reach below the others into the text (EAN and UPC guard patterns).
-	Long []bool
-	// AddOn is the module where an EAN or UPC add-on starts; its bars start below its text.
-	AddOn int
-	// Digits places the text of EAN and UPC digit by digit; empty means Text centred below the bars.
-	Digits []placed
-	// Bearer is the width of the bearer bar frame around the symbol and its quiet zones (ITF-14).
-	Bearer int
-	// DefaultHeight is the bar height when the request gives none.
+	Bars          []byte
+	Quiet         [2]int
+	Data          string
+	Text          string
+	Long          []bool
+	AddOn         int
+	Digits        []placed
+	Bearer        int
 	DefaultHeight int
 }
 
