@@ -37,5 +37,48 @@ functions:
         - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 4/6, note: 它的 AddCheckSum 算出的校验位与 GS1 的模 10 不同（12345 给 3，应为 7）}
         - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 4/6, note: 不能加校验位}
         - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 6/6, note: 经 cgo 调它的 C 库}
-  "二维码生成：QR、DataMatrix、PDF417、Aztec、汉信码，带 Logo 与配色": []
+  "二维码生成：QR、DataMatrix、PDF417、Aztec、汉信码，带 Logo 与配色":
+    - part: QR
+      status: 进行中
+      note: QR Code 2005（1 至 40 版，纠错 L、M、Q、H，8 个掩模按罚分规则选）与 GS1 QR（FNC1 第一位置模式）；数字、字母数字、字节与汉字（Shift JIS 时）模式按六分之一位的动态规划分段，取位数最少的；可带 ECI 与 Logo。比较时各候选写同一批值（同一纠错等级），用 gozxing 的读码器读出，比读出的文字
+      refs: [{title: ISO/IEC 18004:2015 QR Code bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 QR Code）}, {title: AIM ITS/04-023:2022 Extended Channel Interpretations}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
+      candidates:
+        - {own: true, lang: go, cases: 9/9}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 8/9, note: 没有 GS1（FNC1）模式}
+        - {name: skip2/go-qrcode, project: https://github.com/skip2/go-qrcode, version: v0.0.0-20200617195104-da1b6568686e, lang: go, license: MIT, cases: 8/9, note: 没有发布标签，用 2020-06-17 的提交；没有 GS1 模式与 ECI}
+        - {name: yeqown/go-qrcode, project: https://github.com/yeqown/go-qrcode, version: v2.3.0, lang: go, license: MIT, cases: 8/9, note: 没有 GS1 模式与 ECI}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 9/9}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 9/9, note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
+    - part: Data Matrix
+      status: 进行中
+      note: ECC 200 的 24 种正方形与 6 种长方形尺寸（默认只选正方形）与 GS1 DataMatrix；ASCII、C40、Text、X12、EDIFACT、Base256 按位置与状态动态规划，取码字最少的，数据正好填满符号时省去最后的退出码。比较同上，gozxing 的 Data Matrix 读码器不认 ECI，读出时把 ECI 26 后的字节按 UTF-8 还原
+      refs: [{title: ISO/IEC 16022:2006 Data Matrix bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 DataMatrix）}]
+      candidates:
+        - {own: true, lang: go, cases: 13/13}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 11/13, note: 没有 GS1（FNC1）}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 12/13, note: 指定 UTF-8 写出的中文读不回}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 13/13, note: 经 cgo 调它的 C 库}
+    - part: PDF417
+      status: 进行中
+      note: 纠错 0 至 8 级（默认按数据码字数取附录 E 的推荐值），列数默认取符号宽最接近高两倍的，行高 3 个模块；文本（四个子模式）、字节与数字压缩按半码字的动态规划取码字最少的。比较时用 bench 里的读码程序读出：按 Zint 的码字图形表还原码字、核对纠错的伴随式全为 0、再解压缩（gozxing 没有 PDF417 读码器）
+      refs: [{title: ISO/IEC 15438:2015 PDF417 bar code symbology specification}]
+      candidates:
+        - {own: true, lang: go, cases: 11/11}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 10/11, note: 没有 ECI，UTF-8 的字节按 ISO/IEC 8859-1 读出}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, note: 经 cgo 调它的 C 库}
+    - part: Aztec
+      status: 进行中
+      note: 紧凑型 1 至 4 层与全尺寸 1 至 32 层，纠错默认 23% 加 3 个码字；大写、小写、混合、标点、数字模式与二进制转移按位置与状态动态规划取位数最少的；GS1 Aztec 用 FLG(0)。比较同上，用 gozxing 的读码器
+      refs: [{title: ISO/IEC 24778:2008 Aztec Code bar code symbology specification}, {title: GS1 General Specifications 24.0}]
+      candidates:
+        - {own: true, lang: go, cases: 11/11}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, note: 没有 ECI 与 FLG(0)}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, note: 经 cgo 调它的 C 库}
+    - part: 汉信码
+      status: 进行中
+      note: 1 至 84 版，纠错 L1 至 L4（默认 L2），4 个掩模按罚分规则选；数字、文本、二进制、一区与二区汉字、双字节、四字节模式按位置与状态动态规划取位数最少的。没有开源的汉信码读码器：比较的是与 Zint 在同一纠错等级下的模块是否相同，另外标准里印的图逐个模块核对（ops/worked_test.go）
+      refs: [{title: ISO/IEC 20830:2021 Han Xin Code bar code symbology specification}, {title: GB/T 21049 汉信码}]
+      candidates:
+        - {own: true, lang: go, cases: 12/12}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, note: 经 cgo 调它的 C 库；Go 没有汉信码的库}
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光": []

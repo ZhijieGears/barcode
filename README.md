@@ -1,6 +1,6 @@
 # barcode
 
-生成条码：一维码（Code 128、GS1-128、EAN 与 UPC、Code 39、ITF）。每个操作收一批值（最多 100 个）与一组选项，按顺序给出每个值的结果：`valid`、发现的问题 `problems`、码的模块（`modules`，`1` 是深色），请求要时再给 SVG 与 PNG。值编不成码是正常的结果，不是错误；错误只用于整个请求无法处理的情况（颜色对比不够、选项不合法）。`problems` 的取值随码制增多，调用方遇到不认识的值，按“因别的原因编不成”处理。
+生成条码：一维码（Code 128、GS1-128、EAN 与 UPC、Code 39、ITF）与二维码（QR、Data Matrix、PDF417、Aztec、汉信码，QR 可带 Logo）。每个操作收一批值（最多 100 个）与一组选项，按顺序给出每个值的结果：`valid`、发现的问题 `problems`、码的模块（`modules`，`1` 是深色），请求要时再给 SVG 与 PNG。值编不成码是正常的结果，不是错误；错误只用于整个请求无法处理的情况（颜色对比不够、选项不合法）。`problems` 的取值随码制增多，调用方遇到不认识的值，按“因别的原因编不成”处理。
 
 - 契约：[`contract/openapi.yaml`](contract/openapi.yaml)；清单：[`gear.yaml`](gear.yaml)。
 - 各语言的实现都要通过的用例：[`tests/cases/`](tests/cases/)。
@@ -34,15 +34,29 @@
 - GS1-128 收带括号的 AI 数据（GS1 数据的检查在 tagdata 这个 Gear），这里只查括号与 AI 的写法、预定长度的 AI（00、01、02、11 至 20、31 至 36、41 等）给的长度对不对——长度决定要不要 FNC1 分隔——字符是可见的 ASCII、数据不超过 48 个字符。人读字符是带括号的写法。
 - 值里带了校验位就核对，不对报 `checksum`，不替它改；Code 39 的模 43 与 ITF 的模 10 校验位只在 `add_check` 时加。ITF 的位数是奇数时报 `length`，不在前面补 0（补了就改了数据）。
 
+## 二维码
+
+`encodeMatrix` 的 `symbology` 选码制，选项与值的写法见契约。
+
+- 字符集：值能全部用 ISO/IEC 8859-1 写时不写 ECI（各码制的默认字符集）；否则 QR、Data Matrix、PDF417、Aztec 写 UTF-8 与 ECI 26，汉信码写 GB 18030 与 ECI 32（ISO/IEC 20830 与 AIM ITS/04-023 要求写 ECI；Zint 2.16.0 也这样做），并用它的汉字模式。给了 `eci` 就按那个字符集写；`input: hex` 时值是原样的字节。
+- 模式分段都按位置与状态做动态规划，取位数（码字）最少的；尺寸取装得下的最小的，`size` 可以指定；掩模按标准的罚分规则选，`mask` 可以指定。纠错默认：QR M、汉信码 L2、PDF417 按数据码字数取 ISO/IEC 15438 附录 E 的推荐级、Aztec 23% 加 3 个码字。尺寸有余时不自动提高纠错等级：要多少给多少。
+- 空白区（结果的 `quiet_zone`，四边相同）：QR 4、汉信码 3、PDF417 2、Data Matrix 1、Aztec 0（Aztec 不需要空白区），都是各自标准的最小值。
+- PDF417 行高 3 个模块（标准的最小值），`modules` 里每行重复 3 次；列数默认取符号宽最接近高两倍的。
+- Data Matrix 只做 ECC 200 的 24 种正方形与 6 种长方形尺寸（`shape: rectangle` 时只在长方形里选），不做 DMRE（ISO/IEC 21471）。EDIFACT 只在一组三个码字的末尾退出：zxing-cpp 按整组读 EDIFACT，组中间退出它读不出。数据正好填满符号时省去最后的退出码（标准允许）。
+- Logo 只给 QR：画在中央，四周留 1 个模块宽的底色；Logo 遮住的模块按丢失算，只有不遮住定位、时序、格式与版本信息（校正图形可以遮，读码器缺一个校正图形照样能读），并且每个纠错块丢失的码字不超过它能纠正的一半时才接受，否则报 `logo`，留一半给印刷与扫描的损伤。默认宽度 15%：H 级下常见长度的网址在 15% 时都能放下，20% 在小版本上常常超出。Aztec 的中央是定位图形、PDF417 没有中央，都不收 Logo；Data Matrix 与汉信码试过：小尺寸时即使 10% 也超出纠错的一半，大尺寸时中央是校正图形，实际上放不下，所以也不收。有 Logo 时 PNG 是 RGBA（Logo 按 Catmull-Rom 缩放），SVG 里是 PNG 的 data URI。
+
 ## 用例怎样核对
 
-`tests/cases/` 里每个能编的用例，都用 Gear 自己画的 PNG 交给独立的读码器读回：`bench/verify`（在 `bench/` 下 `go run ./verify DIR` 写出 PNG 与清单，再用装了 zxing-cpp 与 Pillow 的 Python 在 `bench/verify/` 下 `python -I verify.py DIR`）。读回的数据与用例的 `data` 一致；用例文件的 `note` 写明读码器怎样表示 UPC、附加码与 GS1。
+`tests/cases/` 里每个能编的用例，都用 Gear 自己画的 PNG 交给独立的读码器读回：`bench/verify`（在 `bench/` 下 `go run ./verify DIR` 写出 PNG 与清单，再用装了 zxing-cpp、Pillow 与 zint-bindings 的 Python 在 `bench/verify/` 下 `python -I verify.py DIR`）。读回的数据与用例的 `data`（二维码是值）一致；用例文件的 `note` 写明读码器怎样表示 UPC、附加码与 GS1。
+
+- 没有开源的汉信码读码器：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同，自动选的版本与掩模也与 Zint 相同。
+- 标准里印的码逐个模块核对（`ops/worked_test.go`，图由 Zint 的测试转录）：ISO/IEC 18004 图 1、图 29 与附录 I，ISO/IEC 16022 图 1、O.2、R.1，ISO/IEC 15438 图 1 与附录 Q，ISO/IEC 24778 图 1、G.2 与 I.1，ISO/IEC 20830 图 1 与附录 K 的 K.4、K.6、K.7、K.8，GS1 通用规范里的 GS1 QR 与 GS1 DataMatrix 各一个。
 
 ## 性能目标
 
 ## 候选与选择
 
-用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。
+用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。
 
 ## 版本
 
