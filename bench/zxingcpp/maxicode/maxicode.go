@@ -1,3 +1,5 @@
+//go:build native
+
 // Package maxicode compiles the maxicode sources of zxing-cpp 3.2.1 (https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1/core/src/maxicode)
 // through cgo; package zxingcpp links them.
 package maxicode

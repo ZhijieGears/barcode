@@ -1,3 +1,5 @@
+//go:build native
+
 // Package zxingcpp calls the readers of zxing-cpp 3.2.1 (Apache-2.0, https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1),
 // whose core/src files are in this directory and its subdirectories unchanged, through its C API (ZXingC.h).
 package zxingcpp

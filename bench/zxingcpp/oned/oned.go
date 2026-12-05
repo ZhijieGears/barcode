@@ -1,3 +1,5 @@
+//go:build native
+
 // Package oned compiles the oned sources of zxing-cpp 3.2.1 (https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1/core/src/oned)
 // through cgo; package zxingcpp links them.
 package oned
