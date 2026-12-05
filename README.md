@@ -66,8 +66,6 @@
 - 没有读得全的开源汉信码读码器（anyd 只读 1 至 3 版）：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同，自动选的版本与掩模也与 Zint 相同。
 - 标准里印的码逐个模块核对（`ops/worked_test.go`，图由 Zint 的测试转录）：ISO/IEC 18004 图 1、图 29 与附录 I，ISO/IEC 16022 图 1、O.2、R.1，ISO/IEC 15438 图 1 与附录 Q，ISO/IEC 24778 图 1、G.2 与 I.1，ISO/IEC 20830 图 1 与附录 K 的 K.4、K.6、K.7、K.8，GS1 通用规范里的 GS1 QR 与 GS1 DataMatrix 各一个。
 
-## 性能目标
-
 ## 候选与选择
 
 用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。足迹（常驻内存）连 C 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 的读数包括它自己分配的内存。
