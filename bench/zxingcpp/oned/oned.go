@@ -1,0 +1,6 @@
+// Package oned compiles the oned sources of zxing-cpp 3.2.1 (https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1/core/src/oned)
+// through cgo; package zxingcpp links them.
+package oned
+
+// #cgo CXXFLAGS: -std=c++20 -O2 -w -DZXING_INTERNAL -DZXING_C_API -I${SRCDIR}/..
+import "C"
