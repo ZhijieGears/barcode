@@ -52,6 +52,7 @@
 
 - 读码器是 zxing-cpp 3.2.1，编成 WebAssembly 的数据文件 `zxing.wasm`，由 wazero 在进程内运行（比较与选择见下文的候选）。它不进 Git，照数据包发布（launchpad 的 Gear 规范 3.3 节）：配方在 `data/build/main.go`，钉住 zxing-cpp 的发布包与各平台 wasi-sdk 34 的地址与 sha256，`data/zxing/build.sh` 编 `data/zxing/files.txt` 列出的源码（`data/zxing/Version.h` 是上游 `core/Version.h.in` 只开读码器时的配置结果）与 `data/zxing/glue.cpp`，结果要等于配方钉住的 sha256。本地 `go run ./data/build build zxing dist` 编出并放进 gearkit 的缓存，测试与 bench 从缓存取；`list` 把清单的 `data` 条目写好；发布打标签 `data/zxing/<zxing-cpp 的版本>`，CI 照同一个配方构建。
 - C++ 的异常只在 zxing-cpp 真正抛出与捕获的源码里保留清理代码（`build.sh` 的注释写明哪些），其余用 `-fignore-exceptions` 编：wazero v1.12 每进入一个 `try_table` 都复制整个 wasm 栈，全部保留时每张图约 25,000 次、分配 273 MB；这样编之后约 2.7 MB，437 个读码输入上的结果与 cgo 编的 zxing-cpp 逐个相同。
+- 加载单位 `zxing` 编译 `zxing.wasm`，约 0.24 s、堆多 6.6 MB（`bench/load`）；启动时间要紧时，可以用 wazero 的编译缓存（`wazero.NewCompilationCacheWithDir`）把这一步省掉。
 - 实例池：编译一次，实例按需要建，最多 `GOMAXPROCS` 个，每个实例一次读一张图；每个实例约 1.3 MB 线性内存，读大图时随图增长、读完不缩。一次调用出错（陷入）的实例丢弃，不再复用。
 - 图按亮度读（颜色按 zxing-cpp 的 `RGBToLum` 换算），透明的像素当作白色；JPEG 直接取亮度通道。一张图最多 33,554,432 像素、每边最多 65,535，超出报 `pixels`；不是 PNG 或 JPEG 报 `image`。
 - `symbologies` 只找列出的码制，也让查找更快。码制名与生成的一致；GS1 数据（FNC1 在第一位）给 `gs1-128`、`gs1-qr`、`gs1-datamatrix`、`gs1-aztec`；只能读、不能生成的码制（Micro QR、rMQR、MaxiCode、DataBar、Codabar、Code 93 等）也给出，契约列着全部名字，以后随读码器增多。
