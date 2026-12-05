@@ -151,6 +151,7 @@ functions:
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光":
     - part: 清晰图像
       status: 已发布
+      data: [zxing]
       note: 合成图：tests/cases 里各读码器表示一致的 68 个值（去掉 GS1、附加码、Code 39 Full ASCII、汉信码与短于 6 位的 ITF），各自画成一个码放在灰色背景的白纸上，模块至少 2 像素、码的长边约 360 像素，加轻微的传感器噪声。读出的文字与值一致才算对；UPC-E 按展开的 UPC-A 比
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       strong: 用例全过（68/68），没有硬性缺陷；测过的候选里读对的最多（rxing 67、gozxing 54），没测的候选都写了明显落后的理由
@@ -187,6 +188,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 214 ms，读对 66/68（zxing-cpp 68/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 214 ms），zxing-cpp 原生（经 cgo）4.2–5.0 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 模糊
       status: 已发布
+      data: [zxing]
       note: 同一批值，画好后做高斯模糊，σ 依次为 0.3、0.45、0.6 个模块
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       rate: true
@@ -224,6 +226,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 162 ms，读对 58/68（zxing-cpp 56/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 162 ms），zxing-cpp 原生（经 cgo）5.9–6.3 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 倾斜
       status: 已发布
+      data: [zxing]
       note: 同一批值，转 10° 至 160°，并按透视把远端缩到近端的 0.85、0.75、0.65
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       rate: true
@@ -260,6 +263,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 353 ms，读对 52/68（zxing-cpp 38/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 353 ms），zxing-cpp 原生（经 cgo）6.2 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 反光
       status: 已发布
+      data: [zxing]
       note: 同一批值，在码上加一块高斯形的亮斑，中心亮度向白色推 70%、80%、90%
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       rate: true
@@ -297,6 +301,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 158 ms，读对 56/68（zxing-cpp 68/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 158 ms），zxing-cpp 原生（经 cgo）5.4–5.7 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 一图多码
       status: 已发布
+      data: [zxing]
       note: 合成图：1280×960 里四个不同的码（按顺序取自同一批值），各转一个小角度；一张图的全部码都读出、没有多读才算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       rate: true
@@ -334,6 +339,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 629 ms，读对 1/17（zxing-cpp 13/17）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 629 ms），zxing-cpp 原生（经 cgo）20.6–21.5 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 实拍照片
       status: 已发布
+      data: [zxing]
       note: ZXing 的 blackbox 测试里的实拍照片：qrcode-3、datamatrix-2、pdf417-2、aztec-2、ean13-2、itf-2 共 148 张，各带期望的文字；照片里另有别的码时，期望的码读出即算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       rate: true
