@@ -209,14 +209,14 @@ func (s *Server) handleEncodeLinearRequest(args [0]string, argsEscaped bool, w h
 // (ISO/IEC 24778), hanxin (ISO/IEC 20830, GB/T 21049); gs1-qr, gs1-datamatrix and gs1-aztec take GS1
 // AI data in brackets as gs1-128 does and start with FNC1 in the first position. A text value is
 // encoded in ISO/IEC 8859-1 without ECI when every character has a code there, otherwise in UTF-8
-// under ECI 26; hanxin encodes text in GB 18030, its own default, with its Chinese character modes.
-// With eci, text is encoded in that ECI's character set and the ECI is written. With input hex, the
-// value is bytes in hexadecimal, encoded as they are, under eci when given. The mode segmentation is
-// chosen for the fewest bits; the size is the smallest that holds the data at the error correction
-// level unless size is given; the mask is chosen by the standard's penalty rules unless given. A logo
-// is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only when
-// it covers no function pattern and every error correction block keeps at least half of its correction
-// capacity for damage in print and scanning (problem logo otherwise).
+// under ECI 26, hanxin in GB 18030 under ECI 32 with its Chinese character modes. With eci, text is
+// encoded in that ECI's character set and the ECI is written. With input hex, the value is bytes in
+// hexadecimal, encoded as they are, under eci when given. The mode segmentation is chosen for the
+// fewest bits; the size is the smallest that holds the data at the error correction level unless size
+// is given; the mask is chosen by the standard's penalty rules unless given. A logo (qr and gs1-qr
+// only) is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only
+// when it covers no function pattern but alignment patterns and every error correction block keeps at
+// least half of its correction capacity for damage in print and scanning (problem logo otherwise).
 //
 // POST /matrix/encode
 func (s *Server) handleEncodeMatrixRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

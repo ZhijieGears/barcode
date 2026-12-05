@@ -216,9 +216,11 @@ type EncodeMatrixRequest struct {
 	Symbology EncodeMatrixRequestSymbology `json:"symbology"`
 	Values    []string                     `json:"values"`
 	Input     OptEncodeMatrixRequestInput  `json:"input"`
-	// The ECI to write. With text input it must be one whose character set is supported: 3 to 12 and 15 to
-	// 18 (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 26 (UTF-8), 29 (GB 18030); with hex input
-	// any. Not with GS1 symbologies.
+	// The ECI to write (AIM ITS/04-023). With text input it must be one whose character set is supported:
+	// 3 to 12 and 15 to 18 (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 21 to 24 (Windows-1250,
+	// 1251, 1252, 1256), 25 (UTF-16BE), 26 (UTF-8), 27 (US-ASCII), 28 (Big5), 29 (GB 2312), 30 (EUC-KR),
+	// 31 (GBK), 32 (GB 18030), 33 (UTF-16LE), 34 and 35 (UTF-32BE and LE); with hex input any. Not with
+	// GS1 symbologies.
 	Eci OptInt `json:"eci"`
 	// Error correction level: qr L, M (default), Q, H; hanxin L1 to L4 (default L2); pdf417 0 to 8
 	// (default by the number of data codewords, ISO/IEC 15438 annex E); aztec the percentage of the symbol
@@ -234,7 +236,7 @@ type EncodeMatrixRequest struct {
 	Columns OptInt `json:"columns"`
 	// Datamatrix sizes to choose from when size is not given.
 	Shape OptEncodeMatrixRequestShape `json:"shape"`
-	// For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix.
+	// For qr and gs1-qr.
 	Logo   OptEncodeMatrixRequestLogo `json:"logo"`
 	Render OptRender                  `json:"render"`
 }
@@ -390,7 +392,7 @@ func (s *EncodeMatrixRequestInput) UnmarshalText(data []byte) error {
 	}
 }
 
-// For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix.
+// For qr and gs1-qr.
 type EncodeMatrixRequestLogo struct {
 	// A PNG or JPEG image in base64.
 	Image string `json:"image"`

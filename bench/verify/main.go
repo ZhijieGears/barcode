@@ -19,9 +19,7 @@ import (
 type entry struct {
 	File      string         `json:"file"`
 	Operation string         `json:"operation"`
-	Params    map[string]any `json:"params"`
-	Value     string         `json:"value"`
-	Data      string         `json:"data"`
+	Case      map[string]any `json:"case"`
 }
 
 func main() {
@@ -33,32 +31,27 @@ func main() {
 	s := httptest.NewServer(gearkit.Mux(gearkit.Gear{Name: "barcode", Version: "verify", Manifest: barcode.Manifest, Handler: h},
 		false, slog.New(slog.NewJSONHandler(io.Discard, nil))))
 	defer s.Close()
-	paths := map[string]string{"encodeLinear": "/linear/encode"}
+	paths := map[string]string{"encodeLinear": "/linear/encode", "encodeMatrix": "/matrix/encode"}
 	files, _ := filepath.Glob(filepath.Join("..", "tests", "cases", "*.json"))
 	var list []entry
 	for _, path := range files {
 		raw, _ := os.ReadFile(path)
 		var f struct {
-			Operation string `json:"operation"`
-			Cases     []struct {
-				Params map[string]any `json:"params"`
-				Value  string         `json:"value"`
-				Valid  bool           `json:"valid"`
-				Data   string         `json:"data"`
-			} `json:"cases"`
+			Operation string           `json:"operation"`
+			Cases     []map[string]any `json:"cases"`
 		}
 		if err := json.Unmarshal(raw, &f); err != nil {
 			panic(err)
 		}
 		for _, c := range f.Cases {
-			if !c.Valid {
+			if c["valid"] != true {
 				continue
 			}
 			req := map[string]any{}
-			for k, v := range c.Params {
+			for k, v := range c["params"].(map[string]any) {
 				req[k] = v
 			}
-			req["values"] = []string{c.Value}
+			req["values"] = []any{c["value"]}
 			req["render"] = map[string]any{"formats": []string{"png"}, "module_px": 3}
 			b, _ := json.Marshal(req)
 			resp, err := http.Post(s.URL+paths[f.Operation], "application/json", bytes.NewReader(b))
@@ -78,7 +71,7 @@ func main() {
 			if err := os.WriteFile(filepath.Join(dir, name), out.Results[0].PNG, 0o600); err != nil {
 				panic(err)
 			}
-			list = append(list, entry{name, f.Operation, c.Params, c.Value, c.Data})
+			list = append(list, entry{name, f.Operation, c})
 		}
 	}
 	b, _ := json.MarshalIndent(list, "", " ")

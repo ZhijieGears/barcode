@@ -60,7 +60,7 @@ func (g *Gear) EncodeMatrix(_ context.Context, req *gen.EncodeMatrixRequest) (*g
 	}
 	var logo *ops.Logo
 	if req.Logo.Set {
-		if logo, err = ops.DecodeLogo(req.Logo.Value.Image, req.Logo.Value.Size.Or(20)); err != nil {
+		if logo, err = ops.DecodeLogo(req.Logo.Value.Image, req.Logo.Value.Size.Or(15)); err != nil {
 			return nil, err
 		}
 	}

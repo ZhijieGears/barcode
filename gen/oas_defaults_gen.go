@@ -29,7 +29,7 @@ func (s *EncodeMatrixRequest) setDefaults() {
 // setDefaults set default value of fields.
 func (s *EncodeMatrixRequestLogo) setDefaults() {
 	{
-		val := int(20)
+		val := int(15)
 		s.Size.SetTo(val)
 	}
 }

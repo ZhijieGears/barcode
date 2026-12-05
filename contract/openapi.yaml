@@ -57,15 +57,15 @@ paths:
         24778), hanxin (ISO/IEC 20830, GB/T 21049); gs1-qr, gs1-datamatrix and gs1-aztec take GS1 AI data in brackets
         as gs1-128 does and start with FNC1 in the first position.
         A text value is encoded in ISO/IEC 8859-1 without ECI when every character has a code there, otherwise in
-        UTF-8 under ECI 26; hanxin encodes text in GB 18030, its own default, with its Chinese character modes. With
-        eci, text is encoded in that ECI's character set and the ECI is written. With input hex, the value is bytes
-        in hexadecimal, encoded as they are, under eci when given.
+        UTF-8 under ECI 26, hanxin in GB 18030 under ECI 32 with its Chinese character modes. With eci, text is
+        encoded in that ECI's character set and the ECI is written. With input hex, the value is bytes in
+        hexadecimal, encoded as they are, under eci when given.
         The mode segmentation is chosen for the fewest bits; the size is the smallest that holds the data at the
         error correction level unless size is given; the mask is chosen by the standard's penalty rules unless
         given.
-        A logo is drawn over the centre on a light pad; the modules under it are lost, so it is accepted only when
-        it covers no function pattern and every error correction block keeps at least half of its correction
-        capacity for damage in print and scanning (problem logo otherwise).
+        A logo (qr and gs1-qr only) is drawn over the centre on a light pad; the modules under it are lost, so it is
+        accepted only when it covers no function pattern but alignment patterns and every error correction block
+        keeps at least half of its correction capacity for damage in print and scanning (problem logo otherwise).
       requestBody:
         required: true
         content:
@@ -183,9 +183,10 @@ components:
           minimum: 0
           maximum: 999999
           description: |
-            The ECI to write. With text input it must be one whose character set is supported: 3 to 12 and 15 to 18
-            (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 26 (UTF-8), 29 (GB 18030); with hex input any. Not with GS1
-            symbologies
+            The ECI to write (AIM ITS/04-023). With text input it must be one whose character set is supported:
+            3 to 12 and 15 to 18 (ISO/IEC 8859-1 to 10 and 13 to 16), 20 (Shift JIS), 21 to 24 (Windows-1250, 1251,
+            1252, 1256), 25 (UTF-16BE), 26 (UTF-8), 27 (US-ASCII), 28 (Big5), 29 (GB 2312), 30 (EUC-KR), 31 (GBK),
+            32 (GB 18030), 33 (UTF-16LE), 34 and 35 (UTF-32BE and LE); with hex input any. Not with GS1 symbologies
         ecc:
           type: string
           description: |
@@ -215,7 +216,7 @@ components:
         logo:
           type: object
           required: [image]
-          description: For qr, gs1-qr, hanxin, aztec, gs1-aztec, datamatrix and gs1-datamatrix
+          description: For qr and gs1-qr
           properties:
             image:
               type: string
@@ -225,7 +226,7 @@ components:
               type: integer
               minimum: 5
               maximum: 40
-              default: 20
+              default: 15
               description: Width of the logo as a percentage of the symbol's width (without quiet zones); the height
                 follows the image
         render: {$ref: '#/components/schemas/Render'}
@@ -286,6 +287,6 @@ components:
         number of itf digits, or an AI value whose length the AI fixes given with another length. checksum: a check
         digit given with the value is wrong. syntax: GS1 AI data not written as "(AI)value" with an AI of 2 to 4
         digits, or hex input that is not pairs of hexadecimal digits. capacity: more data than the largest symbol, or
-        the given size, holds at the error correction level. logo: the logo covers a function pattern or takes more
-        than half of an error correction block's correction capacity.
+        the given size, holds at the error correction level. logo: the logo covers a function pattern other than an
+        alignment pattern, or takes more than half of an error correction block's correction capacity.
       x-extensible-enum: [empty, charset, length, checksum, syntax, capacity, logo]

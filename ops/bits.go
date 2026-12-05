@@ -17,3 +17,11 @@ func (w *bitWriter) bytes() []int {
 	}
 	return out
 }
+
+func (w *bitWriter) bits4() []int {
+	out := make([]int, len(w.bits)/4)
+	for i, b := range w.bits {
+		out[i/4] |= int(b) << (3 - i%4)
+	}
+	return out
+}

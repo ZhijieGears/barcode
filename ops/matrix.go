@@ -10,7 +10,11 @@ import (
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/japanese"
+	"golang.org/x/text/encoding/korean"
 	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/encoding/traditionalchinese"
+	"golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/encoding/unicode/utf32"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -19,6 +23,7 @@ type Matrix struct {
 	Rows, Cols int
 	Dark       []bool
 	Func       []bool
+	Coverable  []bool
 	Owner      []int32
 	BlockOf    []int
 	Budget     []int
@@ -29,8 +34,10 @@ type Matrix struct {
 }
 
 func newMatrix(rows, cols int) *Matrix {
-	m := &Matrix{Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols),
-		Owner: make([]int32, rows*cols), Mask: -1, ECI: -1, RowHeight: 1}
+	m := &Matrix{
+		Rows: rows, Cols: cols, Dark: make([]bool, rows*cols), Func: make([]bool, rows*cols),
+		Coverable: make([]bool, rows*cols), Owner: make([]int32, rows*cols), Mask: -1, ECI: -1, RowHeight: 1,
+	}
 	for i := range m.Owner {
 		m.Owner[i] = -1
 	}
@@ -62,7 +69,9 @@ func (o MatrixOptions) gs1() bool {
 	return false
 }
 
-func badOption(format string, a ...any) error { return &RequestError{Detail: fmt.Sprintf(format, a...)} }
+func badOption(format string, a ...any) error {
+	return &RequestError{Detail: fmt.Sprintf(format, a...)}
+}
 
 // MatrixOptionsOf checks the options that depend on the symbology.
 func MatrixOptionsOf(req *gen.EncodeMatrixRequest) (MatrixOptions, error) {
@@ -114,8 +123,8 @@ func MatrixOptionsOf(req *gen.EncodeMatrixRequest) (MatrixOptions, error) {
 	if o.Rectangle && kind != kindDataMatrix {
 		return o, badOption("shape is for datamatrix")
 	}
-	if req.Logo.Set && kind == kindPDF417 {
-		return o, badOption("pdf417 takes no logo")
+	if req.Logo.Set && kind != kindQR {
+		return o, badOption("%s takes no logo", sym)
 	}
 	return o, nil
 }
@@ -185,11 +194,17 @@ func parseSize(k symbolKind, s string) (int, error) {
 	return 0, badOption("size is not an option of pdf417; give columns")
 }
 
+// Character sets of the ECI assignments, AIM ITS/04-023:2022 table 3; 27 is US-ASCII and 29 GB 2312 (the GBK
+// characters with both bytes from 0xA1 to 0xFE).
 var eciCharsets = map[int]encoding.Encoding{
 	3: charmap.ISO8859_1, 4: charmap.ISO8859_2, 5: charmap.ISO8859_3, 6: charmap.ISO8859_4, 7: charmap.ISO8859_5,
 	8: charmap.ISO8859_6, 9: charmap.ISO8859_7, 10: charmap.ISO8859_8, 11: charmap.ISO8859_9, 12: charmap.ISO8859_10,
-	15: charmap.ISO8859_13, 16: charmap.ISO8859_14, 17: charmap.ISO8859_15,
-	18: charmap.ISO8859_16, 20: japanese.ShiftJIS, 26: encoding.Nop, 29: simplifiedchinese.GB18030,
+	15: charmap.ISO8859_13, 16: charmap.ISO8859_14, 17: charmap.ISO8859_15, 18: charmap.ISO8859_16,
+	20: japanese.ShiftJIS, 21: charmap.Windows1250, 22: charmap.Windows1251, 23: charmap.Windows1252,
+	24: charmap.Windows1256, 25: unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM), 26: encoding.Nop,
+	27: encoding.Nop, 28: traditionalchinese.Big5, 29: simplifiedchinese.GBK, 30: korean.EUCKR,
+	31: simplifiedchinese.GBK, 32: simplifiedchinese.GB18030, 33: unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM),
+	34: utf32.UTF32(utf32.BigEndian, utf32.IgnoreBOM), 35: utf32.UTF32(utf32.LittleEndian, utf32.IgnoreBOM),
 }
 
 // payload is the data for an encoder: bytes 0 to 255 and FNC1, the ECI to write (-1 none) and the character set
@@ -202,12 +217,33 @@ type payload struct {
 	gb   bool
 }
 
-func encodeText(enc encoding.Encoding, v string) ([]byte, bool) {
-	if enc == encoding.Nop {
+func encodeText(eci int, v string) ([]byte, bool) {
+	switch eci {
+	case 26:
 		return []byte(v), utf8.ValidString(v)
+	case 27:
+		for i := 0; i < len(v); i++ {
+			if v[i] >= 0x80 {
+				return nil, false
+			}
+		}
+		return []byte(v), true
 	}
-	b, err := enc.NewEncoder().Bytes([]byte(v))
-	return b, err == nil
+	b, err := eciCharsets[eci].NewEncoder().Bytes([]byte(v))
+	if err != nil {
+		return nil, false
+	}
+	if eci == 29 {
+		for i := 0; i < len(b); i++ {
+			if b[i] >= 0x80 {
+				if i+1 >= len(b) || b[i] < 0xa1 || b[i] == 0xff || b[i+1] < 0xa1 || b[i+1] == 0xff {
+					return nil, false
+				}
+				i++
+			}
+		}
+	}
+	return b, true
 }
 
 func payloadOf(v string, o MatrixOptions) (payload, gen.ValueProblem) {
@@ -228,20 +264,20 @@ func payloadOf(v string, o MatrixOptions) (payload, gen.ValueProblem) {
 		}
 	case o.ECI >= 0:
 		var ok bool
-		if b, ok = encodeText(eciCharsets[o.ECI], v); !ok {
+		if b, ok = encodeText(o.ECI, v); !ok {
 			return p, ProblemCharset
 		}
-		p.sjis, p.gb = o.ECI == 20, o.ECI == 29
-	case symKind(o.Symbology) == kindHanXin:
-		var ok bool
-		if b, ok = encodeText(simplifiedchinese.GB18030, v); !ok {
-			return p, ProblemCharset
-		}
-		p.gb = true
+		p.sjis, p.gb = o.ECI == 20, o.ECI == 29 || o.ECI == 31 || o.ECI == 32
 	default:
-		if l, ok := encodeText(charmap.ISO8859_1, v); ok {
-			b = l
-		} else {
+		var ok bool
+		switch b, ok = encodeText(3, v); {
+		case ok:
+		case symKind(o.Symbology) == kindHanXin:
+			if b, ok = encodeText(32, v); !ok {
+				return p, ProblemCharset
+			}
+			p.eci, p.gb = 32, true
+		default:
 			b, p.eci = []byte(v), 26
 		}
 	}

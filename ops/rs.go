@@ -32,7 +32,7 @@ func (g *galois) mul(a, b int) int {
 }
 
 type rsKey struct {
-	g          *galois
+	g        *galois
 	n, first int
 }
 
