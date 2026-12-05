@@ -21,13 +21,18 @@ type Gear struct{}
 
 var _ gen.Handler = (*Gear)(nil)
 
-func New(c Config) *Gear {
+func New(c gearkit.Config) (*Gear, error) {
+	units := gearkit.NewUnits(c)
 	for _, u := range ops.Units() {
-		if !c.lazy(u.Name) {
+		gearkit.Unit(units, u.Name, func() (struct{}, error) {
 			u.Load()
-		}
+			return struct{}{}, nil
+		})
 	}
-	return &Gear{}
+	if err := units.Start(); err != nil {
+		return nil, err
+	}
+	return &Gear{}, nil
 }
 
 func (g *Gear) EncodeLinear(_ context.Context, req *gen.EncodeLinearRequest) (*gen.EncodeLinearOK, error) {

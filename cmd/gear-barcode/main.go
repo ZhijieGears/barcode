@@ -12,12 +12,12 @@ import (
 var version = "dev"
 
 func main() {
-	c, err := barcode.ConfigFromEnv()
+	g, err := barcode.New(gearkit.Config{})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	h, err := barcode.Handler(barcode.New(c))
+	h, err := barcode.Handler(g)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

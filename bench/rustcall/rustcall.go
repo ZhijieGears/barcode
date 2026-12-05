@@ -1,3 +1,5 @@
+//go:build native
+
 package rustcall
 
 /*
@@ -20,21 +22,6 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
-)
-
-const (
-	LibQRCode     = 0
-	LibFastQR     = 1
-	LibRxing      = 2
-	LibDataMatrix = 3
-
-	SymQR         = 0
-	SymDataMatrix = 1
-	SymPDF417     = 2
-	SymAztec      = 3
-
-	FlagGS1  = 1
-	FlagUTF8 = 2
 )
 
 const outCap = 1 << 18

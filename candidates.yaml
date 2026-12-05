@@ -43,12 +43,12 @@ functions:
       note: QR Code 2005（1 至 40 版，纠错 L、M、Q、H，8 个掩模按罚分规则选）与 GS1 QR（FNC1 第一位置模式）；数字、字母数字、字节与汉字（Shift JIS 时）模式按六分之一位的动态规划分段，取位数最少的；可带 ECI 与 Logo。比较时各候选写同一批值（同一纠错等级），用 gozxing 的读码器读出，比读出的文字
       refs: [{title: ISO/IEC 18004:2015 QR Code bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 QR Code）}, {title: AIM ITS/04-023:2022 Extended Channel Interpretations}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       candidates:
-        - {own: true, lang: go, cases: 9/9, ns: [184378, 184200], cpu: [193167, 192865], alloc: [35161, 35161], mem: [112792, 122416]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 8/9, ns: [1250876, 1286755], cpu: [1347867, 1392408], alloc: [60914, 60919], mem: [166848, 179352], note: 没有 GS1（FNC1）模式}
-        - {name: skip2/go-qrcode, project: https://github.com/skip2/go-qrcode, version: v0.0.0-20200617195104-da1b6568686e, lang: go, license: MIT, cases: 8/9, ns: [340958, 320008], cpu: [375134, 351883], alloc: [117257, 117257], mem: [79456, 88024], note: 没有发布标签，用 2020-06-17 的提交；没有 GS1 模式与 ECI}
-        - {name: yeqown/go-qrcode, project: https://github.com/yeqown/go-qrcode, version: v2.3.0, lang: go, license: MIT, cases: 8/9, ns: [224883, 228931], cpu: [646422, 666111], alloc: [58118, 58127], mem: [288488, 309592], note: 没有 GS1 模式与 ECI}
-        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 9/9, ns: [309122, 321353], cpu: [332527, 345858], alloc: [78885, 78885], mem: [265416, 274480]}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 9/9, ns: [165844, 165384], cpu: [167718, 167643], alloc: [1767, 1767], mem: [90640, 99592], note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
+        - {own: true, lang: go, cases: 9/9, ns: [45188, 44869], cpu: [55560, 55215], alloc: [39250, 39250], mem: [138688, 120752]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 8/9, ns: [1220854, 1234143], cpu: [1323657, 1339126], alloc: [60941, 60946], mem: [165392, 167456], note: 没有 GS1（FNC1）模式}
+        - {name: skip2/go-qrcode, project: https://github.com/skip2/go-qrcode, version: v0.0.0-20200617195104-da1b6568686e, lang: go, license: MIT, cases: 8/9, ns: [311273, 310516], cpu: [344712, 344153], alloc: [117257, 117257], mem: [79568, 80112], note: 没有发布标签，用 2020-06-17 的提交；没有 GS1 模式与 ECI}
+        - {name: yeqown/go-qrcode, project: https://github.com/yeqown/go-qrcode, version: v2.3.0, lang: go, license: MIT, cases: 8/9, ns: [221917, 224049], cpu: [647261, 648905], alloc: [58276, 58275], mem: [270544, 292568], note: 没有 GS1 模式与 ECI}
+        - {name: makiuchi-d/gozxing, project: https://github.com/makiuchi-d/gozxing, version: v0.1.2-0.20250720151325-95e256b768ac, lang: go, license: Apache-2.0, cases: 9/9, ns: [314111, 310660], cpu: [346894, 341818], alloc: [78917, 78916], mem: [265608, 256464]}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 9/9, ns: [160086, 160576], cpu: [162425, 163174], alloc: [1767, 1767], mem: [99400, 99944], note: 经 cgo 调它的 C 库（源码放在 bench/zint/）}
         - {name: "qrcode (Rust, cgo)", project: https://github.com/kennytm/qrcode-rust, version: 0.15.0, lang: rust, license: MIT OR Apache-2.0, cases: 8/9, ns: [276886, 291864], cpu: [283514, 299012], alloc: [1573, 1577], mem: [120416, 129032], note: 没有 GS1（FNC1）模式与 ECI；经 bench/lang/rust 的 C 接口调用（cgo 链静态库，WASM 由 wazero 跑）}
         - {name: "qrcode (Rust, WASM)", project: https://github.com/kennytm/qrcode-rust, version: 0.15.0, lang: rust, license: MIT OR Apache-2.0, cases: 8/9, ns: [644585, 651632], cpu: [647208, 653180], alloc: [1511, 1511], mem: [3386584, 3386232], note: 没有 GS1（FNC1）模式与 ECI；经 bench/lang/rust 的 C 接口调用（cgo 链静态库，WASM 由 wazero 跑）}
         - {name: "fast_qr (Rust, cgo)", project: https://github.com/erwanvivien/fast_qr, version: 0.14.0, lang: rust, license: MIT, cases: 8/9, ns: [52044, 52597], cpu: [53631, 54505], alloc: [1534, 1534], mem: [108120, 107944], note: 没有 GS1 模式与 ECI；调用方式同上}
@@ -83,9 +83,9 @@ functions:
       note: 紧凑型 1 至 4 层与全尺寸 1 至 32 层，纠错默认 23% 加 3 个码字；大写、小写、混合、标点、数字模式与二进制转移按位置与状态动态规划取位数最少的；GS1 Aztec 用 FLG(0)。比较同上，用 gozxing 的读码器
       refs: [{title: ISO/IEC 24778:2008 Aztec Code bar code symbology specification}, {title: GS1 General Specifications 24.0}]
       candidates:
-        - {own: true, lang: go, cases: 11/11, ns: [37169, 38909], cpu: [45997, 48772], alloc: [36022, 36022], mem: [112792, 122416]}
-        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [104985, 128283], cpu: [175204, 204780], alloc: [228957, 228957], mem: [166848, 179352], note: 没有 ECI 与 FLG(0)}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [31780, 35375], cpu: [32434, 36025], alloc: [1596, 1596], mem: [90640, 99592], note: 经 cgo 调它的 C 库}
+        - {own: true, lang: go, cases: 11/11, ns: [42754, 42945], cpu: [57444, 58058], alloc: [36022, 36022], mem: [138688, 120752]}
+        - {name: boombuler/barcode, project: https://github.com/boombuler/barcode, version: v1.1.1, lang: go, license: MIT, cases: 9/11, ns: [126420, 125499], cpu: [249296, 244504], alloc: [228957, 228957], mem: [165392, 167456], note: 没有 ECI 与 FLG(0)}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 11/11, ns: [31298, 31710], cpu: [32103, 32554], alloc: [1596, 1596], mem: [99400, 99944], note: 经 cgo 调它的 C 库}
         - {name: "rxing (Rust, cgo)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 11/11, ns: [90637, 93990], cpu: [92471, 96401], alloc: [1512, 1517], mem: [743192, 779384], note: 调用方式同上}
         - {name: "rxing (Rust, WASM)", project: https://github.com/rxing-core/rxing, version: 0.9.4, lang: rust, license: Apache-2.0, cases: 11/11, ns: [2406425, 2344100], cpu: [2414883, 2353273], alloc: [1473, 1473], mem: [3386392, 3377664], note: 调用方式同上}
     - part: 汉信码
@@ -93,8 +93,8 @@ functions:
       note: 1 至 84 版，纠错 L1 至 L4（默认 L2），4 个掩模按罚分规则选；数字、文本、二进制、一区与二区汉字、双字节、四字节模式按位置与状态动态规划取位数最少的。没有开源的汉信码读码器：比较的是与 Zint 在同一纠错等级下的模块是否相同，另外标准里印的图逐个模块核对（ops/worked_test.go）
       refs: [{title: ISO/IEC 20830:2021 Han Xin Code bar code symbology specification}, {title: GB/T 21049 汉信码}]
       candidates:
-        - {own: true, lang: go, cases: 12/12, ns: [73197, 80302], cpu: [78260, 86075], alloc: [18884, 18884], mem: [112792, 122416]}
-        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, ns: [86028, 93330], cpu: [87407, 94655], alloc: [1763, 1763], mem: [90640, 99592], note: 经 cgo 调它的 C 库；Go 没有汉信码的库}
+        - {own: true, lang: go, cases: 12/12, ns: [41062, 40638], cpu: [50624, 49853], alloc: [24857, 24857], mem: [138688, 120752]}
+        - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, cases: 12/12, ns: [86497, 84950], cpu: [87922, 86525], alloc: [1763, 1763], mem: [99400, 99944], note: 经 cgo 调它的 C 库；Go 没有汉信码的库}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, why: 唯一写汉信码的 Rust 库，只做 1 至 3 版与数字、文本、字节模式，用例过不了大半；2026-07 才开始、0.x 版本，不算成熟的实现，没有跑}
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光":
     - part: 清晰图像

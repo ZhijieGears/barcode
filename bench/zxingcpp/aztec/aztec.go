@@ -1,3 +1,5 @@
+//go:build native
+
 // Package aztec compiles the aztec sources of zxing-cpp 3.2.1 (https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1/core/src/aztec)
 // through cgo; package zxingcpp links them.
 package aztec
