@@ -74,6 +74,12 @@
 
 读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。计时用 devkit 的 `bench.Part`（有候选错了几个用例时，另外只在它对的用例上与自己的实现成对计时），足迹用 `bench.Footprint`（量之前释放用例；经 C 分配内存的候选另加 glibc `mallinfo2` 的读数）；`bench/load` 给 `gearbench -load` 量每个加载单位的加载。
 
+结论：编码的 9 个部分都用自己的实现。它们是唯一在全部用例上都对、又不要 cgo 的候选；在各自对的用例上比自己快的几个（gozxing 写 EAN 与 Data Matrix，boombuler 写 EAN 与 PDF417）都缺功能，Zint 写 Aztec 快约 25%，但要 cgo。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
+
+波动：两轮测量时别的程序分别占用约 3.6 与 4.2 个核，同一份代码两轮相差多在 5% 至 40%，第二轮在多数编码部分偏高（例如 Aztec 39 → 55 µs），按原样记下。比较只看同一轮里的比值：Zint 写 Aztec 两轮都快 22% 至 28%；gozxing 写 Data Matrix 快 15% 至 25%，差距不到约四分之一，不算证据。
+
+什么时候复测：换 Go 主版本、wazero 或 zxing-cpp 的版本；改了某个部分的编码路径；有新的候选（尤其是纯 Go 的读码器）；或项目考虑改用 cgo。
+
 ## 版本
 
 Go 1.27.4。
