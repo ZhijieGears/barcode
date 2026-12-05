@@ -11,7 +11,7 @@ func main() {
 		"code39": zint.Code39, "code39-full-ascii": zint.ExCode39, "itf": zint.C25Inter, "itf-14": zint.ITF14,
 	}
 	s := zint.New()
-	measure.Run("encode-linear.json", func(v measure.Value) {
+	measure.RunC("encode-linear.json", func(v measure.Value) {
 		if sym, ok := syms[v.Symbology]; ok && v.Value != "" {
 			_, _ = s.Encode(zint.Options{Symbology: sym, InputMode: zint.UnicodeMode}, []byte(v.Value))
 		}

@@ -8,5 +8,5 @@ import (
 )
 
 func main() {
-	measure.RunRead(func(gray []byte, width, height int) { zxingcpp.Read(gray, width, height) })
+	measure.RunReadC(func(gray []byte, width, height int) { zxingcpp.Read(gray, width, height) })
 }

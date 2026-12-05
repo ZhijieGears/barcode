@@ -1111,6 +1111,32 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// Ref: #/components/schemas/Point
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// GetX returns the value of X.
+func (s *Point) GetX() int {
+	return s.X
+}
+
+// GetY returns the value of Y.
+func (s *Point) GetY() int {
+	return s.Y
+}
+
+// SetX sets the value of X.
+func (s *Point) SetX(val int) {
+	s.X = val
+}
+
+// SetY sets the value of Y.
+func (s *Point) SetY(val int) {
+	s.Y = val
+}
+
 // Ref: #/components/schemas/Problem
 type Problem struct {
 	Type   string `json:"type"`
@@ -1196,6 +1222,385 @@ func (s *ProblemStatusCode) SetStatusCode(val int) {
 // SetResponse sets the value of Response.
 func (s *ProblemStatusCode) SetResponse(val Problem) {
 	s.Response = val
+}
+
+type ReadOK struct {
+	Results []ReadResult `json:"results"`
+}
+
+// GetResults returns the value of Results.
+func (s *ReadOK) GetResults() []ReadResult {
+	return s.Results
+}
+
+// SetResults sets the value of Results.
+func (s *ReadOK) SetResults(val []ReadResult) {
+	s.Results = val
+}
+
+// Ref: #/components/schemas/ReadRequest
+type ReadRequest struct {
+	Values []string `json:"values"`
+	// Only symbols of these symbologies, which also makes the search faster; default all.
+	Symbologies []ReadSymbology `json:"symbologies"`
+}
+
+// GetValues returns the value of Values.
+func (s *ReadRequest) GetValues() []string {
+	return s.Values
+}
+
+// GetSymbologies returns the value of Symbologies.
+func (s *ReadRequest) GetSymbologies() []ReadSymbology {
+	return s.Symbologies
+}
+
+// SetValues sets the value of Values.
+func (s *ReadRequest) SetValues(val []string) {
+	s.Values = val
+}
+
+// SetSymbologies sets the value of Symbologies.
+func (s *ReadRequest) SetSymbologies(val []ReadSymbology) {
+	s.Symbologies = val
+}
+
+// Ref: #/components/schemas/ReadResult
+type ReadResult struct {
+	// False when the value is not an image that can be read (see problems).
+	Valid    bool           `json:"valid"`
+	Problems []ValueProblem `json:"problems"`
+	// The symbols found, by the top of their corners, then the left.
+	Symbols []ReadSymbol `json:"symbols"`
+}
+
+// GetValid returns the value of Valid.
+func (s *ReadResult) GetValid() bool {
+	return s.Valid
+}
+
+// GetProblems returns the value of Problems.
+func (s *ReadResult) GetProblems() []ValueProblem {
+	return s.Problems
+}
+
+// GetSymbols returns the value of Symbols.
+func (s *ReadResult) GetSymbols() []ReadSymbol {
+	return s.Symbols
+}
+
+// SetValid sets the value of Valid.
+func (s *ReadResult) SetValid(val bool) {
+	s.Valid = val
+}
+
+// SetProblems sets the value of Problems.
+func (s *ReadResult) SetProblems(val []ValueProblem) {
+	s.Problems = val
+}
+
+// SetSymbols sets the value of Symbols.
+func (s *ReadResult) SetSymbols(val []ReadSymbol) {
+	s.Symbols = val
+}
+
+// Ref: #/components/schemas/ReadSymbol
+type ReadSymbol struct {
+	// One of the names of ReadSymbology; gs1-128, gs1-qr, gs1-datamatrix and gs1-aztec when the symbol
+	// starts with FNC1 in the first position. The set grows with the reader: clients treat a name they do
+	// not know as "another symbology".
+	Symbology string `json:"symbology"`
+	// The symbology identifier of ISO/IEC 15424 for the text as given, for example "]Q1" or "]C1": with
+	// the ECI already applied, without the ECI modifiers.
+	Identifier string `json:"identifier"`
+	// The data as text: bytes in the character set the symbol's ECI names, ISO/IEC 8859-1 without one; GS1
+	// data as the element string with GS (U+001D) for each FNC1 separator; ean-13, upc-a and upc-e the 13
+	// digits of the GTIN-13 with the check digit (ISO/IEC 15420 annex B), ean-8 its 8, an add-on appended
+	// without a separator.
+	Text string `json:"text"`
+	// The corners in pixels from the image's top left, starting at the symbol's top left as it is read and
+	// going clockwise; for a linear symbol they may span only the rows where it was read.
+	Position []Point `json:"position"`
+}
+
+// GetSymbology returns the value of Symbology.
+func (s *ReadSymbol) GetSymbology() string {
+	return s.Symbology
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *ReadSymbol) GetIdentifier() string {
+	return s.Identifier
+}
+
+// GetText returns the value of Text.
+func (s *ReadSymbol) GetText() string {
+	return s.Text
+}
+
+// GetPosition returns the value of Position.
+func (s *ReadSymbol) GetPosition() []Point {
+	return s.Position
+}
+
+// SetSymbology sets the value of Symbology.
+func (s *ReadSymbol) SetSymbology(val string) {
+	s.Symbology = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *ReadSymbol) SetIdentifier(val string) {
+	s.Identifier = val
+}
+
+// SetText sets the value of Text.
+func (s *ReadSymbol) SetText(val string) {
+	s.Text = val
+}
+
+// SetPosition sets the value of Position.
+func (s *ReadSymbol) SetPosition(val []Point) {
+	s.Position = val
+}
+
+// A UPC-A symbol is an EAN-13 symbol starting with 0 and is given as ean-13 unless only upc-a is asked
+// for, an ITF-14 symbol as itf with 14 digits.
+// Ref: #/components/schemas/ReadSymbology
+type ReadSymbology string
+
+const (
+	ReadSymbologyCode128         ReadSymbology = "code128"
+	ReadSymbologyGs1128          ReadSymbology = "gs1-128"
+	ReadSymbologyEan13           ReadSymbology = "ean-13"
+	ReadSymbologyEan8            ReadSymbology = "ean-8"
+	ReadSymbologyUpcA            ReadSymbology = "upc-a"
+	ReadSymbologyUpcE            ReadSymbology = "upc-e"
+	ReadSymbologyCode39          ReadSymbology = "code39"
+	ReadSymbologyCode39FullASCII ReadSymbology = "code39-full-ascii"
+	ReadSymbologyCode32          ReadSymbology = "code32"
+	ReadSymbologyPzn             ReadSymbology = "pzn"
+	ReadSymbologyCode93          ReadSymbology = "code93"
+	ReadSymbologyCodabar         ReadSymbology = "codabar"
+	ReadSymbologyItf             ReadSymbology = "itf"
+	ReadSymbologyDatabar         ReadSymbology = "databar"
+	ReadSymbologyDatabarLimited  ReadSymbology = "databar-limited"
+	ReadSymbologyDatabarExpanded ReadSymbology = "databar-expanded"
+	ReadSymbologyTelepen         ReadSymbology = "telepen"
+	ReadSymbologyDxFilmEdge      ReadSymbology = "dx-film-edge"
+	ReadSymbologyQr              ReadSymbology = "qr"
+	ReadSymbologyGs1Qr           ReadSymbology = "gs1-qr"
+	ReadSymbologyMicroQr         ReadSymbology = "micro-qr"
+	ReadSymbologyRmqr            ReadSymbology = "rmqr"
+	ReadSymbologyDatamatrix      ReadSymbology = "datamatrix"
+	ReadSymbologyGs1Datamatrix   ReadSymbology = "gs1-datamatrix"
+	ReadSymbologyPdf417          ReadSymbology = "pdf417"
+	ReadSymbologyMicropdf417     ReadSymbology = "micropdf417"
+	ReadSymbologyAztec           ReadSymbology = "aztec"
+	ReadSymbologyGs1Aztec        ReadSymbology = "gs1-aztec"
+	ReadSymbologyAztecRune       ReadSymbology = "aztec-rune"
+	ReadSymbologyMaxicode        ReadSymbology = "maxicode"
+)
+
+// AllValues returns all ReadSymbology values.
+func (ReadSymbology) AllValues() []ReadSymbology {
+	return []ReadSymbology{
+		ReadSymbologyCode128,
+		ReadSymbologyGs1128,
+		ReadSymbologyEan13,
+		ReadSymbologyEan8,
+		ReadSymbologyUpcA,
+		ReadSymbologyUpcE,
+		ReadSymbologyCode39,
+		ReadSymbologyCode39FullASCII,
+		ReadSymbologyCode32,
+		ReadSymbologyPzn,
+		ReadSymbologyCode93,
+		ReadSymbologyCodabar,
+		ReadSymbologyItf,
+		ReadSymbologyDatabar,
+		ReadSymbologyDatabarLimited,
+		ReadSymbologyDatabarExpanded,
+		ReadSymbologyTelepen,
+		ReadSymbologyDxFilmEdge,
+		ReadSymbologyQr,
+		ReadSymbologyGs1Qr,
+		ReadSymbologyMicroQr,
+		ReadSymbologyRmqr,
+		ReadSymbologyDatamatrix,
+		ReadSymbologyGs1Datamatrix,
+		ReadSymbologyPdf417,
+		ReadSymbologyMicropdf417,
+		ReadSymbologyAztec,
+		ReadSymbologyGs1Aztec,
+		ReadSymbologyAztecRune,
+		ReadSymbologyMaxicode,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReadSymbology) MarshalText() ([]byte, error) {
+	switch s {
+	case ReadSymbologyCode128:
+		return []byte(s), nil
+	case ReadSymbologyGs1128:
+		return []byte(s), nil
+	case ReadSymbologyEan13:
+		return []byte(s), nil
+	case ReadSymbologyEan8:
+		return []byte(s), nil
+	case ReadSymbologyUpcA:
+		return []byte(s), nil
+	case ReadSymbologyUpcE:
+		return []byte(s), nil
+	case ReadSymbologyCode39:
+		return []byte(s), nil
+	case ReadSymbologyCode39FullASCII:
+		return []byte(s), nil
+	case ReadSymbologyCode32:
+		return []byte(s), nil
+	case ReadSymbologyPzn:
+		return []byte(s), nil
+	case ReadSymbologyCode93:
+		return []byte(s), nil
+	case ReadSymbologyCodabar:
+		return []byte(s), nil
+	case ReadSymbologyItf:
+		return []byte(s), nil
+	case ReadSymbologyDatabar:
+		return []byte(s), nil
+	case ReadSymbologyDatabarLimited:
+		return []byte(s), nil
+	case ReadSymbologyDatabarExpanded:
+		return []byte(s), nil
+	case ReadSymbologyTelepen:
+		return []byte(s), nil
+	case ReadSymbologyDxFilmEdge:
+		return []byte(s), nil
+	case ReadSymbologyQr:
+		return []byte(s), nil
+	case ReadSymbologyGs1Qr:
+		return []byte(s), nil
+	case ReadSymbologyMicroQr:
+		return []byte(s), nil
+	case ReadSymbologyRmqr:
+		return []byte(s), nil
+	case ReadSymbologyDatamatrix:
+		return []byte(s), nil
+	case ReadSymbologyGs1Datamatrix:
+		return []byte(s), nil
+	case ReadSymbologyPdf417:
+		return []byte(s), nil
+	case ReadSymbologyMicropdf417:
+		return []byte(s), nil
+	case ReadSymbologyAztec:
+		return []byte(s), nil
+	case ReadSymbologyGs1Aztec:
+		return []byte(s), nil
+	case ReadSymbologyAztecRune:
+		return []byte(s), nil
+	case ReadSymbologyMaxicode:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReadSymbology) UnmarshalText(data []byte) error {
+	switch ReadSymbology(data) {
+	case ReadSymbologyCode128:
+		*s = ReadSymbologyCode128
+		return nil
+	case ReadSymbologyGs1128:
+		*s = ReadSymbologyGs1128
+		return nil
+	case ReadSymbologyEan13:
+		*s = ReadSymbologyEan13
+		return nil
+	case ReadSymbologyEan8:
+		*s = ReadSymbologyEan8
+		return nil
+	case ReadSymbologyUpcA:
+		*s = ReadSymbologyUpcA
+		return nil
+	case ReadSymbologyUpcE:
+		*s = ReadSymbologyUpcE
+		return nil
+	case ReadSymbologyCode39:
+		*s = ReadSymbologyCode39
+		return nil
+	case ReadSymbologyCode39FullASCII:
+		*s = ReadSymbologyCode39FullASCII
+		return nil
+	case ReadSymbologyCode32:
+		*s = ReadSymbologyCode32
+		return nil
+	case ReadSymbologyPzn:
+		*s = ReadSymbologyPzn
+		return nil
+	case ReadSymbologyCode93:
+		*s = ReadSymbologyCode93
+		return nil
+	case ReadSymbologyCodabar:
+		*s = ReadSymbologyCodabar
+		return nil
+	case ReadSymbologyItf:
+		*s = ReadSymbologyItf
+		return nil
+	case ReadSymbologyDatabar:
+		*s = ReadSymbologyDatabar
+		return nil
+	case ReadSymbologyDatabarLimited:
+		*s = ReadSymbologyDatabarLimited
+		return nil
+	case ReadSymbologyDatabarExpanded:
+		*s = ReadSymbologyDatabarExpanded
+		return nil
+	case ReadSymbologyTelepen:
+		*s = ReadSymbologyTelepen
+		return nil
+	case ReadSymbologyDxFilmEdge:
+		*s = ReadSymbologyDxFilmEdge
+		return nil
+	case ReadSymbologyQr:
+		*s = ReadSymbologyQr
+		return nil
+	case ReadSymbologyGs1Qr:
+		*s = ReadSymbologyGs1Qr
+		return nil
+	case ReadSymbologyMicroQr:
+		*s = ReadSymbologyMicroQr
+		return nil
+	case ReadSymbologyRmqr:
+		*s = ReadSymbologyRmqr
+		return nil
+	case ReadSymbologyDatamatrix:
+		*s = ReadSymbologyDatamatrix
+		return nil
+	case ReadSymbologyGs1Datamatrix:
+		*s = ReadSymbologyGs1Datamatrix
+		return nil
+	case ReadSymbologyPdf417:
+		*s = ReadSymbologyPdf417
+		return nil
+	case ReadSymbologyMicropdf417:
+		*s = ReadSymbologyMicropdf417
+		return nil
+	case ReadSymbologyAztec:
+		*s = ReadSymbologyAztec
+		return nil
+	case ReadSymbologyGs1Aztec:
+		*s = ReadSymbologyGs1Aztec
+		return nil
+	case ReadSymbologyAztecRune:
+		*s = ReadSymbologyAztecRune
+		return nil
+	case ReadSymbologyMaxicode:
+		*s = ReadSymbologyMaxicode
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The images to draw; without formats only the modules are given.

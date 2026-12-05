@@ -83,11 +83,11 @@ func (g *galois) rsEncode(data []int, n, first int) []int {
 }
 
 var (
-	gfQR     = sync.OnceValue(func() *galois { return newGalois(0x11d, 256) })
-	gfDM     = sync.OnceValue(func() *galois { return newGalois(0x12d, 256) })
-	gfHanXin = sync.OnceValue(func() *galois { return newGalois(0x163, 256) })
-	gf16     = sync.OnceValue(func() *galois { return newGalois(0x13, 16) })
-	gf64     = sync.OnceValue(func() *galois { return newGalois(0x43, 64) })
-	gf1024   = sync.OnceValue(func() *galois { return newGalois(0x409, 1024) })
-	gf4096   = sync.OnceValue(func() *galois { return newGalois(0x1069, 4096) })
+	gfQR     = lazy[*galois]{build: func() *galois { return newGalois(0x11d, 256) }}
+	gfDM     = lazy[*galois]{build: func() *galois { return newGalois(0x12d, 256) }}
+	gfHanXin = lazy[*galois]{build: func() *galois { return newGalois(0x163, 256) }}
+	gf16     = lazy[*galois]{build: func() *galois { return newGalois(0x13, 16) }}
+	gf64     = lazy[*galois]{build: func() *galois { return newGalois(0x43, 64) }}
+	gf1024   = lazy[*galois]{build: func() *galois { return newGalois(0x409, 1024) }}
+	gf4096   = lazy[*galois]{build: func() *galois { return newGalois(0x1069, 4096) }}
 )

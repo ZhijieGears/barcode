@@ -453,7 +453,7 @@ func encodeDataMatrix(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		for i := b; i < z.data; i += blocks {
 			d = append(d, words[i])
 		}
-		for k, v := range gfDM().rsEncode(d, z.blockEC, 1) {
+		for k, v := range gfDM.get().rsEncode(d, z.blockEC, 1) {
 			all[z.data+b+k*blocks] = v
 		}
 	}

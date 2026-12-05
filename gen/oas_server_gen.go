@@ -42,6 +42,17 @@ type Handler interface {
 	//
 	// POST /matrix/encode
 	EncodeMatrix(ctx context.Context, req *EncodeMatrixRequest) (*EncodeMatrixOK, error)
+	// Read implements read operation.
+	//
+	// Each value is a PNG or JPEG image in base64; colour is read as luminance, transparent pixels as
+	// white. The whole image is searched for linear and two-dimensional symbols in any orientation, also
+	// mirrored or light on dark, blurred, tilted or under glare as far as the reader recovers them. The
+	// reader is zxing-cpp, run as the WebAssembly data package zxing.wasm: without it installed the
+	// operation fails with gear.data_missing. Each symbol gives its symbology, its text and where it lies.
+	// An image without a readable symbol is a valid result with no symbols.
+	//
+	// POST /read
+	Read(ctx context.Context, req *ReadRequest) (*ReadOK, error)
 	// NewError creates *ProblemStatusCode from error returned by handler.
 	//
 	// Used for common default response.

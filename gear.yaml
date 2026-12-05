@@ -6,6 +6,7 @@ contract: contract/openapi.yaml
 operations:
   encodeLinear: {call: request}
   encodeMatrix: {call: request}
+  read: {call: request}
 config:
   type: object
   additionalProperties: false
@@ -14,11 +15,19 @@ config:
       type: array
       items: {type: string}
       description: >-
-        Units loaded on first use instead of at start-up, as path.Match patterns: qr, datamatrix, aztec, hanxin
-        and font (the human readable text).
+        Units loaded on first use instead of at start-up, as path.Match patterns: qr, datamatrix, aztec, hanxin,
+        font (the human readable text) and zxing (the reader, zxing.wasm compiled).
 health: /healthz
 models: []
-data: []
+data:
+  - name: zxing
+    file: zxing.wasm
+    version: "3.2.1"
+    release: https://github.com/ZhijieGears/barcode/releases/download/data/zxing/3.2.1/zxing.wasm
+    size: 4338240
+    sha256: c3d635ee11b1690e9c17a9b741542d59be16c0da121f32d4c1c15513f91d2b4d
+    license: Apache-2.0 AND BSD-3-Clause
+    attribution: "zxing-cpp 3.2.1 (https://github.com/zxing-cpp/zxing-cpp, Apache-2.0) with libzueci (BSD-3-Clause), built for WebAssembly with wasi-sdk 34 by data/zxing/build.sh"
 provided: []
 services: []
 needs: []

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +35,7 @@ var loadModes = []struct {
 
 func serverWith(t *testing.T, c gearkit.Config) *httptest.Server {
 	t.Helper()
-	g, err := New(c)
+	g, err := New(c, dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +43,11 @@ func serverWith(t *testing.T, c gearkit.Config) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return serve(t, h)
+}
+
+func serve(t *testing.T, h http.Handler) *httptest.Server {
+	t.Helper()
 	s := httptest.NewServer(gearkit.Mux(gearkit.Gear{Name: "barcode", Version: "test", Manifest: Manifest, Handler: h},
 		false, slog.New(slog.NewJSONHandler(io.Discard, nil))))
 	t.Cleanup(s.Close)
@@ -75,14 +82,41 @@ func params(c map[string]any) map[string]any {
 	return p
 }
 
-func results(c map[string]any) map[string]any {
+func results(c map[string]any, got map[string]any) map[string]any {
 	r := map[string]any{}
 	for k, v := range c {
-		if k != "params" {
+		if _, echoed := got["value"]; k != "params" && k != "note" && (k != "value" || echoed) {
 			r[k] = v
 		}
 	}
 	return r
+}
+
+func drop(v any, keys []string) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range v {
+			if !slices.Contains(keys, k) {
+				out[k] = drop(e, keys)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = drop(e, keys)
+		}
+		return out
+	}
+	return v
+}
+
+func caseName(c map[string]any) string {
+	if n, ok := c["note"].(string); ok {
+		return n
+	}
+	return fmt.Sprintf("%q", c["value"])
 }
 
 func post(t *testing.T, url string, body any) (int, string, []byte) {
@@ -124,6 +158,7 @@ func casesOverHTTP(t *testing.T, s *httptest.Server) {
 		raw, _ := os.ReadFile(path)
 		var f struct {
 			Operation string           `json:"operation"`
+			Unchecked []string         `json:"unchecked"`
 			Cases     []map[string]any `json:"cases"`
 		}
 		if err := json.Unmarshal(raw, &f); err != nil {
@@ -137,6 +172,14 @@ func casesOverHTTP(t *testing.T, s *httptest.Server) {
 				order = append(order, string(key))
 			}
 			batches[string(key)] = append(batches[string(key)], c)
+		}
+		for _, key := range slices.Clone(order) {
+			for cs := batches[key]; len(cs) > 10; cs = cs[10:] {
+				batches[key] = cs[:10]
+				key += " "
+				order = append(order, key)
+				batches[key] = cs[10:]
+			}
 		}
 		for _, key := range order {
 			cases := batches[key]
@@ -155,8 +198,9 @@ func casesOverHTTP(t *testing.T, s *httptest.Server) {
 				t.Fatal(err)
 			}
 			for i, c := range cases {
-				if want := results(c); !reflect.DeepEqual(got.Results[i], want) {
-					t.Errorf("%s %q:\n got  %v\n want %v", f.Operation, c["value"], got.Results[i], want)
+				res, _ := drop(got.Results[i], f.Unchecked).(map[string]any)
+				if want := results(c, res); !reflect.DeepEqual(res, want) {
+					t.Errorf("%s %s:\n got  %v\n want %v", f.Operation, caseName(c), res, want)
 				}
 			}
 		}

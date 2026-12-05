@@ -24,7 +24,7 @@ type entry struct {
 
 func main() {
 	dir := os.Args[1]
-	g, err := barcode.New(gearkit.Config{})
+	g, err := barcode.New(gearkit.Config{}, "")
 	if err != nil {
 		panic(err)
 	}
@@ -46,6 +46,9 @@ func main() {
 		}
 		if err := json.Unmarshal(raw, &f); err != nil {
 			panic(err)
+		}
+		if _, encodes := paths[f.Operation]; !encodes {
+			continue
 		}
 		for _, c := range f.Cases {
 			if c["valid"] != true {

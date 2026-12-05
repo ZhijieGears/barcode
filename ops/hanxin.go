@@ -2,7 +2,6 @@ package ops
 
 import (
 	"strconv"
-	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -102,8 +101,6 @@ var (
 	hxTerm  = [hxStates]int{hxN0: 10, hxN1: 10, hxN2: 10, hxT1: 6, hxT2: 6, hxR1: 12, hxR2: 12, hxD: 15}
 	hxEntry = [hxStates]int{hxN0: 4, hxT1: 4, hxB: 17, hxR1: 4, hxR2: 4, hxD: 4}
 )
-
-type hxStep struct{ prev int }
 
 func hxModes(u []hxUnit) []int {
 	const inf = 1 << 40
@@ -368,9 +365,9 @@ func encodeHanXin(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		base, data, b := maskBoards(m)
 		best := -1
 		for k := range 4 {
-			flip := maskPattern{}
+			var flip maskPattern
 			if k < 3 {
-				flip = hxMasks()[k]
+				flip = hxMasks.get()[k]
 			} else {
 				flip = maskPatternOf(n, n, func(y, x int) bool { return hxMaskBit(3, y, x) })
 			}
@@ -398,7 +395,7 @@ func hxBlockStream(data []int, version, level int) []int {
 			d := data[pos : pos+k]
 			pos += k
 			full = append(full, d...)
-			full = append(full, gfHanXin().rsEncode(d, ec, 1)...)
+			full = append(full, gfHanXin.get().rsEncode(d, ec, 1)...)
 		}
 	}
 	return full
@@ -521,13 +518,13 @@ func hxMask(m *Matrix, mask int) {
 	}
 }
 
-var hxMasks = sync.OnceValue(func() *[3]maskPattern {
+var hxMasks = lazy[*[3]maskPattern]{build: func() *[3]maskPattern {
 	var t [3]maskPattern
 	for k := range t {
 		t[k] = maskPatternOf(189, 6, func(y, x int) bool { return hxMaskBit(k, y, x) })
 	}
 	return &t
-})
+}}
 
 // hxMaskBit tells whether a mask turns over the module in row y and column x, ISO/IEC 20830:2021 table 8 (rows
 // and columns counted from 1).
@@ -556,7 +553,7 @@ func hxFunctionInfoCells(n, version, level, mask int, put func(y, x int, dark bo
 	w.put(level-1, 2)
 	w.put(mask, 2)
 	words := w.bits4()
-	for _, e := range gf16().rsEncode(words, 4, 1) {
+	for _, e := range gf16.get().rsEncode(words, 4, 1) {
 		w.put(e, 4)
 	}
 	w.put(0, 6)

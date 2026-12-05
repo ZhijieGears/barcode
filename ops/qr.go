@@ -2,7 +2,6 @@ package ops
 
 import (
 	"strconv"
-	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -401,7 +400,7 @@ func encodeQR(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 		base, data, b := maskBoards(m)
 		best := -1
 		for k := range 8 {
-			b.masked(base, qrMasks()[k], data)
+			b.masked(base, qrMasks.get()[k], data)
 			qrFormatCells(n, level, k, b.set)
 			if pen := penalty(b); best < 0 || pen < best {
 				best, mask = pen, k
@@ -465,7 +464,7 @@ func interleave(data []int, total, blocks int, g *galois, first int) (out, block
 }
 
 func qrInterleave(data []int, version, level int) ([]int, []int, []int) {
-	out, blockOf, capacity := interleave(data, qrTotalCodewords[version-1], qrBlocks[level][version-1], gfQR(), 0)
+	out, blockOf, capacity := interleave(data, qrTotalCodewords[version-1], qrBlocks[level][version-1], gfQR.get(), 0)
 	p := qrMisdecode(version, level)
 	for i := range capacity {
 		capacity[i] = (2*capacity[i] - p) / 2
@@ -593,13 +592,13 @@ func qrPlace(m *Matrix, codewords []int) {
 	}
 }
 
-var qrMasks = sync.OnceValue(func() *[8]maskPattern {
+var qrMasks = lazy[*[8]maskPattern]{build: func() *[8]maskPattern {
 	var t [8]maskPattern
 	for k := range t {
 		t[k] = maskPatternOf(177, 12, func(r, c int) bool { return qrMaskBit(k, r, c) })
 	}
 	return &t
-})
+}}
 
 func qrMaskBit(mask, r, c int) bool {
 	switch mask {
