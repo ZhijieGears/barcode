@@ -1,0 +1,45 @@
+# power profile: performance (was performance)
+# go version go1.27.4 linux/amd64; 12th Gen Intel(R) Core(TM) i5-12450H; 7.0.0-42-generic
+# commit 001b90f; 2026-12-05T10:16:09Z
+# parts: Aztec, PDF417; round 2 of 2
+goos: linux
+goarch: amd64
+pkg: github.com/ZhijieGears/barcode/bench/compare
+cpu: 12th Gen Intel(R) Core(TM) i5-12450H
+BenchmarkEncode/Aztec/c0-12      	    2866	     36025 B/value	        37.83 allocs/value	     48574 cpu-ns/value	     38566 ns/value
+BenchmarkEncode/Aztec/c0-12      	    3080	     36022 B/value	        37.82 allocs/value	     49958 cpu-ns/value	     39662 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2860	     36022 B/value	        37.82 allocs/value	     48938 cpu-ns/value	     38822 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2850	     36022 B/value	        37.82 allocs/value	     49264 cpu-ns/value	     38885 ns/value
+BenchmarkEncode/Aztec/c0-12      	    2862	     36022 B/value	        37.82 allocs/value	     48811 cpu-ns/value	     38612 ns/value
+BenchmarkEncode/Aztec/c1-12      	     960	    228957 B/value	      1108 allocs/value	    200545 cpu-ns/value	    117148 ns/value
+BenchmarkEncode/Aztec/c1-12      	     928	    228957 B/value	      1108 allocs/value	    203730 cpu-ns/value	    118557 ns/value
+BenchmarkEncode/Aztec/c1-12      	     892	    228957 B/value	      1108 allocs/value	    207001 cpu-ns/value	    120354 ns/value
+BenchmarkEncode/Aztec/c1-12      	     885	    228957 B/value	      1108 allocs/value	    207322 cpu-ns/value	    121406 ns/value
+BenchmarkEncode/Aztec/c1-12      	     909	    228957 B/value	      1108 allocs/value	    204443 cpu-ns/value	    118866 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3465	      1596 B/value	        26.82 allocs/value	     33642 cpu-ns/value	     32904 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3453	      1596 B/value	        26.82 allocs/value	     33454 cpu-ns/value	     32741 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3516	      1596 B/value	        26.82 allocs/value	     32453 cpu-ns/value	     31760 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3286	      1596 B/value	        26.82 allocs/value	     33672 cpu-ns/value	     32981 ns/value
+BenchmarkEncode/Aztec/c2-12      	    3384	      1596 B/value	        26.82 allocs/value	     33020 cpu-ns/value	     32343 ns/value
+BenchmarkEncode/PDF417/c0-12     	    4785	     21882 B/value	        77.59 allocs/value	     28862 cpu-ns/value	     21940 ns/value
+BenchmarkEncode/PDF417/c0-12     	    5115	     21881 B/value	        77.59 allocs/value	     28550 cpu-ns/value	     21569 ns/value
+BenchmarkEncode/PDF417/c0-12     	    4584	     21882 B/value	        77.59 allocs/value	     28822 cpu-ns/value	     21637 ns/value
+BenchmarkEncode/PDF417/c0-12     	    4789	     21882 B/value	        77.59 allocs/value	     29788 cpu-ns/value	     22508 ns/value
+BenchmarkEncode/PDF417/c0-12     	    4555	     21882 B/value	        77.59 allocs/value	     29660 cpu-ns/value	     22442 ns/value
+BenchmarkEncode/PDF417/c1-12     	    6682	      8223 B/value	        76.82 allocs/value	     17950 cpu-ns/value	     15456 ns/value
+BenchmarkEncode/PDF417/c1-12     	    7407	      8223 B/value	        76.82 allocs/value	     17827 cpu-ns/value	     15300 ns/value
+BenchmarkEncode/PDF417/c1-12     	    6915	      8223 B/value	        76.82 allocs/value	     17240 cpu-ns/value	     14884 ns/value
+BenchmarkEncode/PDF417/c1-12     	    6080	      8223 B/value	        76.82 allocs/value	     17875 cpu-ns/value	     15508 ns/value
+BenchmarkEncode/PDF417/c1-12     	    6961	      8223 B/value	        76.82 allocs/value	     18920 cpu-ns/value	     16345 ns/value
+BenchmarkEncode/PDF417/c2-12     	    1540	      1912 B/value	        12.91 allocs/value	     72916 cpu-ns/value	     71799 ns/value
+BenchmarkEncode/PDF417/c2-12     	    1534	      1912 B/value	        12.91 allocs/value	     71975 cpu-ns/value	     70985 ns/value
+BenchmarkEncode/PDF417/c2-12     	    1566	      1912 B/value	        12.91 allocs/value	     70177 cpu-ns/value	     69202 ns/value
+BenchmarkEncode/PDF417/c2-12     	    1604	      1912 B/value	        12.91 allocs/value	     69542 cpu-ns/value	     68422 ns/value
+BenchmarkEncode/PDF417/c2-12     	    1513	      1912 B/value	        12.91 allocs/value	     72484 cpu-ns/value	     71300 ns/value
+PASS
+ok  	github.com/ZhijieGears/barcode/bench/compare	35.946s
+footprint baseline heap_bytes 518784
+footprint own-matrix heap_bytes 641352
+footprint boombuler-matrix heap_bytes 691592
+footprint zint-matrix heap_bytes 624064
+# other programs used 1.73 cores during the round (limit 12.00)
