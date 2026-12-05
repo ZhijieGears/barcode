@@ -4,7 +4,8 @@
 
 - 契约：[`contract/openapi.yaml`](contract/openapi.yaml)；清单：[`gear.yaml`](gear.yaml)。
 - 各语言的实现都要通过的用例：[`tests/cases/`](tests/cases/)。
-- Go：`github.com/ZhijieGears/barcode`；`barcode.New()` 实现生成的 `gen.Handler`，launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
+- Go：`github.com/ZhijieGears/barcode`；`barcode.New(config)` 实现生成的 `gen.Handler`，launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
+- 加载单位：`qr`、`datamatrix`、`pdf417`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形、字符表）与人读文字的字体 `font`，一维码不用表。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，现在经环境变量 `BARCODE_CONFIG` 以 JSON 给出，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节）。测试在两种方式下各跑一遍。
 - 单独运行：`gear-barcode serve --socket PATH` 或 `--port N`；`/healthz`、`/manifest` 与 `Gear-Timeout` 头来自 [gearkit](https://github.com/ZhijieGears/gearkit)。
 
 功能目录分给这个 Gear 的功能：
@@ -39,7 +40,7 @@
 `encodeMatrix` 的 `symbology` 选码制，选项与值的写法见契约。
 
 - 字符集：值能全部用 ISO/IEC 8859-1 写时不写 ECI（各码制的默认字符集）；否则 QR、Data Matrix、PDF417、Aztec 写 UTF-8 与 ECI 26，汉信码写 GB 18030 与 ECI 32（ISO/IEC 20830 与 AIM ITS/04-023 要求写 ECI；Zint 2.16.0 也这样做），并用它的汉字模式。给了 `eci` 就按那个字符集写；`input: hex` 时值是原样的字节。
-- 模式分段都按位置与状态做动态规划，取位数（码字）最少的；尺寸取装得下的最小的，`size` 可以指定；掩模按标准的罚分规则选，`mask` 可以指定。纠错默认：QR M、汉信码 L2、PDF417 按数据码字数取 ISO/IEC 15438 附录 E 的推荐级、Aztec 23% 加 3 个码字。尺寸有余时不自动提高纠错等级：要多少给多少。
+- 模式分段都按位置与状态做动态规划，取位数（码字）最少的；尺寸取装得下的最小的，`size` 可以指定；掩模按标准的罚分规则选，`mask` 可以指定；罚分在按行、按列打包成位的符号上用字运算算（`ops/board.go`），与逐个模块算的参照实现（`ops/board_test.go`）在随机符号上比对一致。纠错默认：QR M、汉信码 L2、PDF417 按数据码字数取 ISO/IEC 15438 附录 E 的推荐级、Aztec 23% 加 3 个码字。尺寸有余时不自动提高纠错等级：要多少给多少。
 - 空白区（结果的 `quiet_zone`，四边相同）：QR 4、汉信码 3、PDF417 2、Data Matrix 1、Aztec 0（Aztec 不需要空白区），都是各自标准的最小值。
 - PDF417 行高 3 个模块（标准的最小值），`modules` 里每行重复 3 次；列数默认取符号宽最接近高两倍的。
 - Data Matrix 只做 ECC 200 的 24 种正方形与 6 种长方形尺寸（`shape: rectangle` 时只在长方形里选），不做 DMRE（ISO/IEC 21471）。EDIFACT 只在一组三个码字的末尾退出：zxing-cpp 按整组读 EDIFACT，组中间退出它读不出。数据正好填满符号时省去最后的退出码（标准允许）。
@@ -59,6 +60,8 @@
 用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。
 
 Rust 的候选（这个 `try/rust` 分支）：`bench/lang/rust` 把 qrcode、fast_qr、datamatrix 与 rxing 包成一个 C 接口，`bench/rustcall` 经 cgo 链它的静态库、经 wazero 跑它编成的 WebAssembly，两种调用各是一个候选。跑 bench 之前先 `bench/rustcall/build.sh`（要 Rust 工具链与 `wasm32-unknown-unknown` 目标）；静态库与 `.wasm` 不进 Git。足迹（常驻内存）连 C 与 Rust 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 与 Rust cgo 候选的读数包括它们自己分配的内存。
+
+读码（“从图片与扫描件里找出并识读多个码”）先比现成的读码器，Gear 还没有读码的操作。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci），经 cgo 调用；同一份源码编成的 WebAssembly 由 wazero 在进程内运行：先装 [wasi-sdk 34](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34)，再 `WASI_SDK=<目录> bench/zxingwasm/build.sh` 生成 `bench/zxingwasm/zxing.wasm`（不进仓库，没有它 `bench/compare` 编译不过）。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。
 
 ## 版本
 

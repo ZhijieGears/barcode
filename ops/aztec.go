@@ -3,6 +3,7 @@ package ops
 import (
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -79,20 +80,41 @@ func azValueOf(mode, c int) int {
 	return -1
 }
 
-var azValues = func() (t [5][256]int8) {
-	for m := range t {
-		for c := range t[m] {
-			t[m][c] = int8(azValueOf(m, c))
+type azTables struct {
+	values     [5][256]int8
+	latchWidth [5][5]int
+	symbols    []azSymbol
+}
+
+var azUnit = sync.OnceValue(func() *azTables {
+	tb := &azTables{}
+	for m := range tb.values {
+		for c := range tb.values[m] {
+			tb.values[m][c] = int8(azValueOf(m, c))
 		}
 	}
-	return t
-}()
+	for m := range tb.latchWidth {
+		for t := range tb.latchWidth[m] {
+			for _, b := range azLatch[m][t] {
+				tb.latchWidth[m][t] += b.n
+			}
+		}
+	}
+	for l := 1; l <= 4; l++ {
+		tb.symbols = append(tb.symbols, azSymbol{compact: true, layers: l})
+	}
+	for l := 1; l <= 32; l++ {
+		tb.symbols = append(tb.symbols, azSymbol{layers: l})
+	}
+	slices.SortStableFunc(tb.symbols, func(a, b azSymbol) int { return a.side() - b.side() })
+	return tb
+})
 
-func azValue(mode, c int) int {
+func (tb *azTables) value(mode, c int) int {
 	if c < 0 || c > 255 {
 		return -1
 	}
-	return int(azValues[mode][c])
+	return int(tb.values[mode][c])
 }
 
 func azPair(a, b int) int {
@@ -145,7 +167,7 @@ func azConsumed(kind int) int {
 	return 1
 }
 
-func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int, ok bool) {
+func azMove(tb *azTables, dst []azBits, kind, s int, data []int, i int) (out []azBits, to int, ok bool) {
 	c := data[i]
 	m := s
 	shift := azBits{0, azWidth(m)}
@@ -163,13 +185,13 @@ func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int,
 		}
 		return append(append(dst, azLatch[m][azPunct]...), azBits{v, 5}), azPunct, true
 	case azPunctShift:
-		v := azValue(azPunct, c)
+		v := tb.value(azPunct, c)
 		if v < 0 || m == azPunct || s >= azBinary {
 			return dst, 0, false
 		}
 		return append(dst, shift, azBits{v, 5}), m, true
 	case azUpperShift:
-		v := azValue(azUpper, c)
+		v := tb.value(azUpper, c)
 		if v < 0 || (m != azLower && m != azDigit) {
 			return dst, 0, false
 		}
@@ -204,25 +226,14 @@ func azMove(dst []azBits, kind, s int, data []int, i int) (out []azBits, to int,
 		return append(dst, azBits{c, 8}), azBinState(base, min(k+1, 32)), true
 	}
 	t := kind - azChar
-	v := azValue(t, c)
+	v := tb.value(t, c)
 	if v < 0 || s >= azBinary {
 		return dst, 0, false
 	}
 	return append(append(dst, azLatch[m][t]...), azBits{v, azWidth(t)}), t, true
 }
 
-var azLatchWidth = func() (w [5][5]int) {
-	for m := range w {
-		for t := range w[m] {
-			for _, b := range azLatch[m][t] {
-				w[m][t] += b.n
-			}
-		}
-	}
-	return w
-}()
-
-func azMoveWidth(kind, s int, data []int, i int) (w, to int, ok bool) {
+func azMoveWidth(tb *azTables, kind, s int, data []int, i int) (w, to int, ok bool) {
 	c := data[i]
 	m := s
 	if kind == azBinNext {
@@ -247,14 +258,14 @@ func azMoveWidth(kind, s int, data []int, i int) (w, to int, ok bool) {
 			}
 			return azWidth(m) + 5, m, true
 		}
-		return azLatchWidth[m][azPunct] + 5, azPunct, true
+		return tb.latchWidth[m][azPunct] + 5, azPunct, true
 	case azPunctShift:
-		if azValue(azPunct, c) < 0 || m == azPunct {
+		if tb.value(azPunct, c) < 0 || m == azPunct {
 			return 0, 0, false
 		}
 		return azWidth(m) + 5, m, true
 	case azUpperShift:
-		if azValue(azUpper, c) < 0 || (m != azLower && m != azDigit) {
+		if tb.value(azUpper, c) < 0 || (m != azLower && m != azDigit) {
 			return 0, 0, false
 		}
 		return azWidth(m) + 5, m, true
@@ -273,20 +284,20 @@ func azMoveWidth(kind, s int, data []int, i int) (w, to int, ok bool) {
 		base := m
 		if m == azPunct || m == azDigit {
 			base = azUpper
-			w = azLatchWidth[m][azUpper]
+			w = tb.latchWidth[m][azUpper]
 		}
 		return w + 18, azBinState(base, 1), true
 	}
 	t := kind - azChar
-	if azValue(t, c) < 0 {
+	if tb.value(t, c) < 0 {
 		return 0, 0, false
 	}
-	return azLatchWidth[m][t] + azWidth(t), t, true
+	return tb.latchWidth[m][t] + azWidth(t), t, true
 }
 
 type azStep struct{ prev, kind uint8 }
 
-func azEncode(data []int) []azBits {
+func azEncode(tb *azTables, data []int) []azBits {
 	const inf = 1 << 30
 	n := len(data)
 	var cost [3 * azStates]int32
@@ -332,7 +343,7 @@ func azEncode(data []int) []azBits {
 				continue
 			}
 			for kind := azChar; kind <= azBinStart; kind++ {
-				if bits, to, ok := azMoveWidth(kind, s, data, i); ok {
+				if bits, to, ok := azMoveWidth(tb, kind, s, data, i); ok {
 					relax(s, row[s]+int32(bits), i, kind, i+azConsumed(kind), to) //nolint:gosec // at most 24 bits
 				}
 			}
@@ -347,7 +358,7 @@ func azEncode(data []int) []azBits {
 				if row[s] >= inf || row[s] > row[base]+10 {
 					continue
 				}
-				if bits, to, ok := azMoveWidth(azBinNext, s, data, i); ok {
+				if bits, to, ok := azMoveWidth(tb, azBinNext, s, data, i); ok {
 					relax(s, row[s]+int32(bits), i, azBinNext, i+1, to) //nolint:gosec // at most 19 bits
 				}
 			}
@@ -400,7 +411,7 @@ func azEncode(data []int) []azBits {
 		case azBinNext:
 			run = append(run, data[mv.pos])
 		default:
-			out, _, _ = azMove(out, mv.kind, mv.s, data, mv.pos)
+			out, _, _ = azMove(tb, out, mv.kind, mv.s, data, mv.pos)
 		}
 	}
 	flush()
@@ -422,13 +433,13 @@ func azWordSize(layers int) int {
 func azField(ws int) *galois {
 	switch ws {
 	case 6:
-		return gf64
+		return gf64()
 	case 8:
-		return gfDM
+		return gfDM()
 	case 10:
-		return gf1024
+		return gf1024()
 	}
-	return gf4096
+	return gf4096()
 }
 
 // azStuff splits the bits into words; a word whose first ws-1 bits are all equal gets the complement as its
@@ -486,19 +497,8 @@ func (z azSymbol) totalBits() int {
 	return (112 + 16*z.layers) * z.layers
 }
 
-var azSymbols = func() []azSymbol {
-	var out []azSymbol
-	for l := 1; l <= 4; l++ {
-		out = append(out, azSymbol{compact: true, layers: l})
-	}
-	for l := 1; l <= 32; l++ {
-		out = append(out, azSymbol{layers: l})
-	}
-	slices.SortStableFunc(out, func(a, b azSymbol) int { return a.side() - b.side() })
-	return out
-}()
-
 func encodeAztec(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
+	tb := azUnit()
 	w := &bitWriter{}
 	if p.eci >= 0 {
 		digits := strconv.Itoa(p.eci)
@@ -509,14 +509,14 @@ func encodeAztec(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 			w.put(int(d-'0')+2, 4)
 		}
 	}
-	for _, b := range azEncode(p.data) {
+	for _, b := range azEncode(tb, p.data) {
 		w.put(b.v, b.n)
 	}
 	percent := 23
 	if o.ECC != "" {
 		percent, _ = strconv.Atoi(o.ECC)
 	}
-	candidates := azSymbols
+	candidates := tb.symbols
 	if o.Size != "" {
 		l, _ := parseSize(kindAztec, o.Size)
 		candidates = []azSymbol{{compact: l < 0, layers: abs(l)}}
@@ -604,12 +604,12 @@ func azMatrix(z azSymbol, words []int, total, eci int) *Matrix {
 		mode.put(z.layers-1, 2)
 		mode.put(len(words)-1, 6)
 		mw = append(mw, mode.bits4()...)
-		mw = append(mw, gf16.rsEncode(mw, 5, 1)...)
+		mw = append(mw, gf16().rsEncode(mw, 5, 1)...)
 	} else {
 		mode.put(z.layers-1, 5)
 		mode.put(len(words)-1, 11)
 		mw = append(mw, mode.bits4()...)
-		mw = append(mw, gf16.rsEncode(mw, 6, 1)...)
+		mw = append(mw, gf16().rsEncode(mw, 6, 1)...)
 	}
 	var mb []byte
 	for _, v := range mw {

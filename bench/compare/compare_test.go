@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -40,6 +41,18 @@ func TestCorrectness(t *testing.T) {
 
 func decode(in Input, modules string) string {
 	switch {
+	case in.Image != nil && in.Partial:
+		got := strings.Split(modules, "\x00")
+		for _, w := range strings.Split(in.Want, "\x00") {
+			i := slices.Index(got, w)
+			if i < 0 {
+				return modules
+			}
+			got = slices.Delete(got, i, i+1)
+		}
+		return in.Want
+	case in.Image != nil:
+		return modules
 	case in.Symbology == "hanxin":
 		if modules != "" && modules == zintMatrixCandidate.Modules(safe(zintMatrix(in))) {
 			return in.Want

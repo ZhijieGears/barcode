@@ -1,8 +1,8 @@
 package ops
 
 import (
-	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/ZhijieGears/barcode/gen"
 )
@@ -397,18 +397,16 @@ func encodeQR(p payload, o MatrixOptions) (*Matrix, gen.ValueProblem) {
 	qrPlace(m, codewords)
 	mask := o.Mask
 	if mask < 0 {
+		n := m.Rows
+		base, data, b := maskBoards(m)
 		best := -1
-		base := slices.Clone(m.Dark)
-		t := make([]bool, len(base))
 		for k := range 8 {
-			copy(m.Dark, base)
-			qrApplyMask(m, k)
-			qrFormat(m, level, k)
-			if pen := penalty(m, t); best < 0 || pen < best {
+			b.masked(base, qrMasks()[k], data)
+			qrFormatCells(n, level, k, b.set)
+			if pen := penalty(b); best < 0 || pen < best {
 				best, mask = pen, k
 			}
 		}
-		copy(m.Dark, base)
 	}
 	qrApplyMask(m, mask)
 	qrFormat(m, level, mask)
@@ -467,7 +465,7 @@ func interleave(data []int, total, blocks int, g *galois, first int) (out, block
 }
 
 func qrInterleave(data []int, version, level int) ([]int, []int, []int) {
-	out, blockOf, capacity := interleave(data, qrTotalCodewords[version-1], qrBlocks[level][version-1], gfQR, 0)
+	out, blockOf, capacity := interleave(data, qrTotalCodewords[version-1], qrBlocks[level][version-1], gfQR(), 0)
 	p := qrMisdecode(version, level)
 	for i := range capacity {
 		capacity[i] = (2*capacity[i] - p) / 2
@@ -595,6 +593,14 @@ func qrPlace(m *Matrix, codewords []int) {
 	}
 }
 
+var qrMasks = sync.OnceValue(func() *[8]maskPattern {
+	var t [8]maskPattern
+	for k := range t {
+		t[k] = maskPatternOf(177, 12, func(r, c int) bool { return qrMaskBit(k, r, c) })
+	}
+	return &t
+})
+
 func qrMaskBit(mask, r, c int) bool {
 	switch mask {
 	case 0:
@@ -626,79 +632,51 @@ func qrApplyMask(m *Matrix, mask int) {
 }
 
 func qrFormat(m *Matrix, level, mask int) {
-	n := m.Rows
+	qrFormatCells(m.Rows, level, mask, func(r, c int, v bool) { m.Dark[r*m.Rows+c] = v })
+}
+
+// qrFormatCells gives the format information modules of a symbol n modules across, ISO/IEC 18004:2015 section 7.9.
+func qrFormatCells(n, level, mask int, put func(r, c int, dark bool)) {
 	info := (([4]int{1, 0, 3, 2}[level]<<3|mask)<<10 | bch([4]int{1, 0, 3, 2}[level]<<3|mask, 0x537, 10)) ^ 0x5412
 	coords := [15][2]int{{0, 8}, {1, 8}, {2, 8}, {3, 8}, {4, 8}, {5, 8}, {7, 8}, {8, 8}, {8, 7}, {8, 5}, {8, 4}, {8, 3}, {8, 2}, {8, 1}, {8, 0}}
 	for i := range 15 {
 		bit := info>>i&1 == 1
-		m.Dark[coords[i][0]*n+coords[i][1]] = bit
+		put(coords[i][0], coords[i][1], bit)
 		if i < 8 {
-			m.Dark[8*n+n-1-i] = bit
+			put(8, n-1-i, bit)
 		} else {
-			m.Dark[(n-7+i-8)*n+8] = bit
+			put(n-7+i-8, 8, bit)
 		}
 	}
 }
 
 // penalty scores a masked symbol by the rules of ISO/IEC 18004:2015 section 7.8.3.1 (N1 = 3, N2 = 3, N3 = 40,
 // N4 = 10).
-func penalty(m *Matrix, t []bool) int {
-	n := m.Rows
-	d := m.Dark
+func penalty(b *board) int {
+	n := b.n
+	score, dark := 0, 0
+	in2 := span(0, n-1)
 	for r := range n {
-		for c := range n {
-			t[c*n+r] = d[r*n+c]
-		}
-	}
-	score := 0
-	for r := range n {
-		score += penaltyLine(d[r*n : (r+1)*n])
-		score += penaltyLine(t[r*n : (r+1)*n])
-	}
-	dark := 0
-	for r := range n {
-		row := d[r*n : (r+1)*n]
-		for c, v := range row {
-			if v {
-				dark++
-			}
-			if r+1 < n && c+1 < n && row[c+1] == v && d[(r+1)*n+c] == v && d[(r+1)*n+c+1] == v {
-				score += 3
-			}
+		score += penaltyLine(b.rows[r], n) + penaltyLine(b.cols[r], n)
+		dark += b.rows[r].count()
+		if r+1 < n {
+			x, y := b.rows[r], b.rows[r+1]
+			score += 3 * x.xor(y).not().and(x.same()).and(y.same()).and(in2).count()
 		}
 	}
 	score += abs(dark*20-n*n*10) / (n * n) * 10
 	return score
 }
 
-// penaltyLine scores features 1 and 3 of ISO/IEC 18004:2015 section 7.8.3.1 in a row or a column.
-func penaltyLine(line []bool) int {
-	n := len(line)
-	score := 0
-	run := 1
-	for c := 1; c <= n; c++ {
-		if c < n && line[c] == line[c-1] {
-			run++
-			continue
-		}
-		if run >= 5 {
-			score += 3 + run - 5
-		}
-		run = 1
-	}
-	light := func(from, to int) bool {
-		for k := max(from, 0); k < min(to, n); k++ {
-			if line[k] {
-				return false
-			}
-		}
-		return true
-	}
-	for c := 0; c+7 <= n; c++ {
-		if line[c] && !line[c+1] && line[c+2] && line[c+3] && line[c+4] && !line[c+5] && line[c+6] &&
-			(light(c-4, c) || light(c+7, c+11)) {
-			score += 40
-		}
-	}
-	return score
+// penaltyLine scores features 1 and 3 of ISO/IEC 18004:2015 section 7.8.3.1 in a line of n modules: n-2 for each
+// run of n >= 5 modules of one colour, 40 for each 1:1:3:1:1 dark-light-dark-light-dark pattern with four light
+// modules (or the edge) before or after it.
+func penaltyLine(x bitLine, n int) int {
+	eq := x.same()
+	s5 := eq.and(eq.shr(1)).and(eq.shr(2)).and(eq.shr(3)).and(span(0, n-4))
+	score := s5.count() + 2*s5.andNot(s5.shl(1)).count()
+	nx := x.not()
+	core := x.and(nx.shr(1)).and(x.shr(2)).and(x.shr(3)).and(x.shr(4)).and(nx.shr(5)).and(x.shr(6))
+	light := nx.and(nx.shr(1)).and(nx.shr(2)).and(nx.shr(3))
+	return score + 40*core.and(light.shl(4).or(light.shr(7))).count()
 }
