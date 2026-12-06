@@ -26,11 +26,13 @@ func UPCEToGTIN13(e string) string {
 }
 
 // GS1 General Specifications 24.0 figure 7.8.5-2: the AIs of predefined length, after whose data no GS follows.
-var predefined = []string{"00", "01", "02", "03", "04", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
-	"31", "32", "33", "34", "35", "36", "41"}
+var predefined = []string{
+	"00", "01", "02", "03", "04", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+	"31", "32", "33", "34", "35", "36", "41",
+}
 
-// ElementString is the element string of GS1 data written with its AIs in brackets: AI and data, a GS after the data of
-// an AI not of predefined length unless it is the last.
+// ElementString is the element string of GS1 data written with its AIs in brackets (GS1 General Specifications 24.0
+// section 7.8.5): AI and data, a GS after the data of an AI not of predefined length unless it is the last.
 func ElementString(value string) string {
 	var parts [][2]string
 	for rest := value; rest != ""; {

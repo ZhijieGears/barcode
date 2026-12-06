@@ -1,4 +1,4 @@
-// Package skip2 encodes the QR cases with github.com/skip2/go-qrcode da1b6568686e.
+// Package skip2 encodes the QR cases with github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e.
 package skip2
 
 import (

@@ -426,7 +426,7 @@ func TestGeneratedCasesAreCurrent(t *testing.T) {
 }
 
 // withoutNested drops the echoed fields inside the result too: the read results give each symbol's position, which
-// depends on the reader (read.json's echo); TestReadPositions checks it.
+// depends on the reader (read.json's echo, launchpad docs/platform/gears.md section 2.4); TestReadPositions checks it.
 func withoutNested(r map[string]any, echo []string) map[string]any {
 	var drop func(v any) any
 	drop = func(v any) any {

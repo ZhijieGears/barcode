@@ -205,7 +205,7 @@ func zintHanXin(c encodeCase) ([]string, error) {
 	return out, nil
 }
 
-// zintAnswerTo encodes a case the Gear refuses with Zint, the symbology and options mapped as in bench/adapt/zint:
+// zintAnswerTo encodes a case the Gear refuses with Zint 2.16.0, the symbology and options mapped as in bench/adapt/zint:
 // Zint's error, or "encoded". The logo is the Gear's own (Zint has none), so those cases are not asked.
 func zintAnswerTo(c encodeCase) string {
 	if _, ok := c.Params["logo"]; ok {

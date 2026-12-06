@@ -160,7 +160,6 @@ func (p Part) Passes(c Candidate, in any, k map[string]any, echo []string) (pass
 	return casejson.Matches(c.Run(in), k, p.Input, echo)
 }
 
-// rows gives the modules a candidate wrote, a row a line, '1' dark, whatever type its library gives them in.
 func rows(out any) []string {
 	var grid [][]bool
 	switch o := out.(type) {
@@ -215,7 +214,8 @@ func rows(out any) []string {
 	return out2
 }
 
-// checkLinear reads a candidate's first row of modules with gozxing's readers, which share no code with its writers,
+// checkLinear reads a candidate's first row of modules with the readers of gozxing
+// v0.1.2-0.20250720151325-95e256b768ac, which share no code with its writers,
 // and compares the data with the case's.
 func checkLinear(got any, k map[string]any) bool {
 	r := rows(got)
@@ -226,7 +226,7 @@ func checkLinear(got any, k map[string]any) bool {
 	return decodeLinear(in.Symbology, r[0]) == in.Data
 }
 
-// checkMatrix reads the symbol back (gozxing, or the PDF417 reader in pdf417decode.go) and compares it with the value,
+// checkMatrix reads the symbol back (gozxing v0.1.2-0.20250720151325-95e256b768ac, or the PDF417 reader in pdf417decode.go) and compares it with the value,
 // GS1 data with its element string.
 func checkMatrix(got any, k map[string]any) bool {
 	r := rows(got)
@@ -241,7 +241,7 @@ func checkMatrix(got any, k map[string]any) bool {
 	return decodeMatrix(in.Symbology, strings.Join(r, "\n")) == want
 }
 
-// No open reader decodes Han Xin Code: the modules must be the case's, which are Zint's (tests/sources/zint).
+// zxing-cpp 3.2.1 and gozxing read no Han Xin Code: the modules must be the case's, which are Zint's (tests/sources/zint).
 func checkHanXin(got any, k map[string]any) bool {
 	want, _ := k["modules"].([]any)
 	r := rows(got)

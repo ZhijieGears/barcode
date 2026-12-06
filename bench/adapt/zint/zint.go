@@ -14,7 +14,6 @@ type encode struct {
 	data []byte
 }
 
-// The symbol is made on first use, not at package initialization, so that a footprint program measures it.
 var symbol = sync.OnceValue(zint.New)
 
 func PrepareLinear(c map[string]any) any {

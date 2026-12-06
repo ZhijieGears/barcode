@@ -14,8 +14,10 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"io/fs"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 
@@ -83,7 +85,7 @@ func main() {
 func run(dir string) error {
 	var cases []encodeCase
 	for _, f := range []string{"encode-linear.json", "encode-matrix.json"} {
-		b, err := os.ReadFile(filepath.Join("tests", "cases", f))
+		b, err := fs.ReadFile(os.DirFS(filepath.Join("tests", "cases")), f)
 		if err != nil {
 			return err
 		}
@@ -135,10 +137,15 @@ func run(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "cases"), 0o755); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "cases", "read.json"), append(b, '\n'), 0o600)
+	defer func() { _ = root.Close() }()
+	if err := root.MkdirAll("cases", 0o750); err != nil {
+		return err
+	}
+	return root.WriteFile(path.Join("cases", "read.json"), append(b, '\n'), 0o600)
 }
 
 type file struct {

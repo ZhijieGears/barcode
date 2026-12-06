@@ -1,6 +1,6 @@
 // Package readimages draws the inputs of the read parts: every valid encode case of the linear and matrix symbologies
 // the Gear writes, drawn by the Gear's encoder into scenes (tests/make/scene) clear, blurred, tilted or with glare,
-// four to an image, and the photos of ZXing's blackbox tests in ../images/zxing (zxing/zxing c89b958f, Apache-2.0).
+// four to an image, and the photos of ZXing's blackbox tests in ../images/zxing (https://github.com/zxing/zxing at c89b958f, Apache-2.0).
 package readimages
 
 import (
@@ -209,13 +209,11 @@ func loadGray(path string) *image.Gray {
 	return g
 }
 
-// input is a read case: the image, the texts it holds (Want) and whether reading some of them counts (Partial, the
-// photos, where several symbols of one image are not all meant to be read).
 func input(symbology, v string, img *image.Gray, want string, partial bool) map[string]any {
 	return map[string]any{"symbology": symbology, "value": v, "image": img, "want": want, "partial": partial}
 }
 
-// Want is how a read case's texts compare: a 12-digit number as the GTIN-13 with a leading 0, sorted, NUL between.
+// Want is how a read case's texts compare: a 12-digit number as the GTIN-13 with a leading 0 (ISO/IEC 15420 annex B), sorted, NUL between.
 func Want(texts []string) string {
 	norm := make([]string, len(texts))
 	for i, t := range texts {

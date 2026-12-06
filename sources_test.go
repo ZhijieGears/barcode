@@ -138,11 +138,13 @@ func TestHanXinCasesAreZints(t *testing.T) {
 	}
 	n := 0
 	for _, c := range readCases(t, filepath.Join("tests", "cases", "encode-matrix.json")).Cases {
-		if p, _ := c["params"].(map[string]any); p["symbology"] != "hanxin" || c["valid"] != true {
+		p, _ := c["params"].(map[string]any)
+		if p["symbology"] != "hanxin" || c["valid"] != true {
 			continue
 		}
 		n++
-		k := sourceCase{Params: c["params"].(map[string]any), Value: c["value"].(string)}.key()
+		v, _ := c["value"].(string)
+		k := sourceCase{Params: p, Value: v}.key()
 		if m, ok := zint[k]; !ok || !casejson.Same(m, c["modules"]) {
 			t.Errorf("%s: modules differ from Zint's (%v); run bench/vectors", k, ok)
 		}
@@ -182,7 +184,8 @@ func TestRefusedCasesAgainstZint(t *testing.T) {
 			}
 			n++
 			p, _ := c["params"].(map[string]any)
-			k := sourceCase{Params: p, Value: c["value"].(string)}.key()
+			v, _ := c["value"].(string)
+			k := sourceCase{Params: p, Value: v}.key()
 			short, _ := json.Marshal([]any{p["symbology"], c["value"]})
 			a, ok := answers[k]
 			_, stricter := refusedThoughZintEncodes[string(short)]

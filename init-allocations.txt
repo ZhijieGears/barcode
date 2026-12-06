@@ -1,5 +1,3 @@
 # What this Gear's own dependencies allocate at init, beyond devkit gearcheck's list: package, the most it may
 # allocate, reason. wazero v1.12.0 runs zxing.wasm for the read operation; measured with GODEBUG=inittrace=1, Go 1.27.4.
 github.com/tetratelabs/wazero/internal/wasm 24KiB instruction name maps of the wasm decoder (instruction.go: vector, atomic, tail call names); 17456 B
-github.com/tetratelabs/wazero/internal/platform 16KiB CPU feature flags and the huge page sizes the mmap of compiled code reads (cpuid_amd64.go, mmap_linux.go); 10544 B
-github.com/tetratelabs/wazero/internal/engine/wazevo 12KiB the CRC-32C table of the compilation cache and the listener trampolines map (engine_cache.go, engine.go); 9216 B

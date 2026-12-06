@@ -1,4 +1,3 @@
-// Package own runs the Gear's own encoders (ops) on the encode cases.
 package own
 
 import (

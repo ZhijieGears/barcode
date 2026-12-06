@@ -1,5 +1,3 @@
-// Package value takes what the adapters of bench/adapt need from a case of tests/cases: the encode cases that every
-// candidate can write alike (no option but the error correction level) and, for the read parts, the image.
 package value
 
 import (
@@ -72,8 +70,6 @@ func Image(c map[string]any) *image.Gray {
 	return g
 }
 
-// Root is the Gear's root directory, found from this file's path so that bench/compare and the footprint programs,
-// which run in different directories, read the same files.
 func Root() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
