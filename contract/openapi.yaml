@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: barcode
-  version: 0.1.0
+  version: 0.1.2
   description: |
     Generates barcode symbols, linear and two-dimensional, and reads the symbols in images. Every operation takes a
     batch of values with one set of options and returns one result per value, in the same order. A value that cannot
