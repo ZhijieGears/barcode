@@ -2,4 +2,4 @@
 
 package compare
 
-var nativeReadCandidates []Candidate
+func nativeRead(bool, string) []Candidate { return nil }
