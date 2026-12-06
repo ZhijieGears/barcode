@@ -29,13 +29,20 @@ import (
 type Point struct{ X, Y int }
 
 type Result struct {
-	Format   string
-	Text     string
-	Bytes    []byte
-	Position [4]Point
+	Format     string
+	Identifier string
+	Text       string
+	Bytes      []byte
+	Position   [4]Point
 }
 
-func Read(gray []byte, width, height int) []Result {
+func Read(gray []byte, width, height int) []Result { return read(gray, width, height, false) }
+
+// Verify also reads EAN add-ons (EanAddOnSymbol Read of zxing-cpp 3.2.1) and gives the ISO/IEC 15424 symbology
+// identifiers, for the vectors that bench/vectors writes.
+func Verify(gray []byte, width, height int) []Result { return read(gray, width, height, true) }
+
+func read(gray []byte, width, height int, verify bool) []Result {
 	if len(gray) == 0 {
 		return nil
 	}
@@ -48,6 +55,9 @@ func Read(gray []byte, width, height int) []Result {
 	opts := C.ZXing_ReaderOptions_new()
 	defer C.ZXing_ReaderOptions_delete(opts)
 	C.ZXing_ReaderOptions_setTextMode(opts, C.ZXing_TextMode_Plain)
+	if verify {
+		C.ZXing_ReaderOptions_setEanAddOnSymbol(opts, C.ZXing_EanAddOnSymbol_Read)
+	}
 	bs := C.ZXing_ReadBarcodes(iv, opts)
 	if bs == nil {
 		return nil
@@ -71,6 +81,11 @@ func Read(gray []byte, width, height int) []Result {
 				{int(p.bottomLeft.x), int(p.bottomLeft.y)},
 			},
 		})
+		if verify {
+			id := C.ZXing_Barcode_symbologyIdentifier(b)
+			out[len(out)-1].Identifier = C.GoString(id)
+			C.ZXing_free(unsafe.Pointer(id))
+		}
 		C.ZXing_free(unsafe.Pointer(f))
 		C.ZXing_free(unsafe.Pointer(t))
 		C.ZXing_free(unsafe.Pointer(by))

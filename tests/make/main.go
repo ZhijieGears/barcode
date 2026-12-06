@@ -18,9 +18,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/ZhijieGears/barcode/internal/casejson"
+	"github.com/ZhijieGears/barcode/tests/make/gs1"
 	"github.com/ZhijieGears/barcode/tests/make/scene"
 )
 
@@ -196,7 +196,7 @@ func readOf(sym, value, data string) symbol {
 	case "upc-a":
 		return symbol{"ean-13", "]E0", "0" + data}
 	case "upc-e":
-		return symbol{sym, "]E0", upcEToGTIN13(data)}
+		return symbol{sym, "]E0", gs1.UPCEToGTIN13(data)}
 	case "code39":
 		return symbol{sym, "]A0", data}
 	case "itf":
@@ -206,60 +206,17 @@ func readOf(sym, value, data string) symbol {
 	case "qr":
 		return symbol{sym, "]Q1", value}
 	case "gs1-qr":
-		return symbol{sym, "]Q3", elementString(value)}
+		return symbol{sym, "]Q3", gs1.ElementString(value)}
 	case "datamatrix":
 		return symbol{sym, "]d1", value}
 	case "gs1-datamatrix":
-		return symbol{sym, "]d2", elementString(value)}
+		return symbol{sym, "]d2", gs1.ElementString(value)}
 	case "pdf417":
 		return symbol{sym, "]L2", value}
 	case "aztec":
 		return symbol{sym, "]z0", value}
 	}
-	return symbol{"gs1-aztec", "]z1", elementString(value)}
-}
-
-// upcEToGTIN13 expands a UPC-E number (number system, six digits, check digit) to the UPC-A number it stands for
-// with a leading 0, GS1 General Specifications 24.0 figure 5.2.2.4.2-2.
-func upcEToGTIN13(e string) string {
-	d := e[1:7]
-	var mfr, item string
-	switch d[5] {
-	case '0', '1', '2':
-		mfr, item = d[0:2]+d[5:6]+"00", "00"+d[2:5]
-	case '3':
-		mfr, item = d[0:3]+"00", "000"+d[3:5]
-	case '4':
-		mfr, item = d[0:4]+"0", "0000"+d[4:5]
-	default:
-		mfr, item = d[0:5], "0000"+d[5:6]
-	}
-	return "0" + e[0:1] + mfr + item + e[7:8]
-}
-
-// GS1 General Specifications 24.0 figure 7.8.5-2: the AIs of predefined length, after whose data no GS follows.
-var predefined = []string{"00", "01", "02", "03", "04", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
-	"31", "32", "33", "34", "35", "36", "41"}
-
-func elementString(value string) string {
-	var parts [][2]string
-	for rest := value; rest != ""; {
-		ai, after, _ := strings.Cut(rest[1:], ")")
-		data, next, found := strings.Cut(after, "(")
-		parts = append(parts, [2]string{ai, data})
-		rest = ""
-		if found {
-			rest = "(" + next
-		}
-	}
-	var b strings.Builder
-	for i, p := range parts {
-		b.WriteString(p[0] + p[1])
-		if i < len(parts)-1 && !slices.Contains(predefined, p[0][:2]) {
-			b.WriteByte(0x1d)
-		}
-	}
-	return b.String()
+	return symbol{"gs1-aztec", "]z1", gs1.ElementString(value)}
 }
 
 func bitmap(c encodeCase) ([][]bool, error) {
