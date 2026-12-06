@@ -5,7 +5,7 @@
 - 契约：[`contract/openapi.yaml`](contract/openapi.yaml)；清单：[`gear.yaml`](gear.yaml)。
 - 各语言的实现都要通过的用例：[`tests/cases/`](tests/cases/)。
 - Go：`github.com/ZhijieGears/barcode`；`barcode.New(数据目录, config)` 给出实现生成的 `gen.Handler` 的 Gear 与它的加载单位（数据目录里放清单列出的 `zxing.wasm`），`barcode.Open` 再包成 HTTP 处理器，launchpad 在进程内直接调，远程调用用 `gen.Client`，签名相同。
-- 加载单位：`qr`、`datamatrix`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形），人读文字的字体 `font`，读码器 `zxing`（编译 `zxing.wasm`）；字符值表是编进二进制的静态数组（`ops/lookup_tables.go`，`ops/tables_test.go` 按标准的定义核对），不用加载，一维码与 PDF417 也没有要加载的。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，gearkit 的 `Config`，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节），进程内经 `barcode.New(数据目录, config)`、单独运行时经 `--config` 传入。测试在两种方式下各跑一遍。
+- 加载单位：`qr`、`datamatrix`、`aztec`、`hanxin` 各自的码表（有限域、掩模图形），人读文字的字体 `font`，读码器 `zxing`（编译 `zxing.wasm`）；字符值表是编进二进制的静态数组（`ops/lookup_tables.go`，`ops/tables_test.go` 按标准的定义核对），不用加载，一维码与 PDF417 也没有要加载的。默认启动时全部加载；配置 `lazy`（`gear.yaml` 的 `config`，gearkit 的 `Config`，例如 `{"lazy":["aztec","hanxin"]}`）列出的单位第一次用到时才加载（launchpad 性能规范第 2 节），进程内经 `barcode.New(数据目录, config)`、单独运行时经 `--config` 传入。全部用例在启动时加载的方式下跑；每个单位另有一个用例在全部懒加载时跑，并由几个请求同时第一次用到它（`gear_test.go` 的 `unitCase`，CI 开竞态检测）。
 - 单独运行：`gear-barcode serve --data DIR --socket PATH` 或 `--port N`，`DIR` 里放 `zxing.wasm`（没有时读码返回 `gear.data_missing`，生成照常）；`/healthz`、`/manifest` 与 `Gear-Timeout` 头来自 [gearkit](https://github.com/ZhijieGears/gearkit)。
 
 功能目录分给这个 Gear 的功能：
@@ -57,22 +57,28 @@
 - 图按亮度读（颜色按 zxing-cpp 的 `RGBToLum` 换算），透明的像素当作白色；JPEG 直接取亮度通道。一张图最多 33,554,432 像素、每边最多 65,535，超出报 `pixels`；不是 PNG 或 JPEG 报 `image`。
 - `symbologies` 只找列出的码制，也让查找更快。码制名与生成的一致；GS1 数据（FNC1 在第一位）给 `gs1-128`、`gs1-qr`、`gs1-datamatrix`、`gs1-aztec`；只能读、不能生成的码制（Micro QR、rMQR、MaxiCode、DataBar、Codabar、Code 93 等）也给出，契约列着全部名字，以后随读码器增多。
 - 文字与码制标识：EAN-13、UPC-A、UPC-E 给 GTIN-13 的 13 位（ISO/IEC 15420 附录 B 的 `]E0`），UPC-A 就是以 0 开头的 EAN-13，只在只找 `upc-a` 时给 `upc-a`；ITF-14 给 14 位的 `itf`；码制标识是已经按 ECI 转成文字之后的，不带 ECI 的修饰符。
-- 用例 `tests/cases/read.json` 由 `bench/readcases` 从 Gear 自己画的码生成（`bench/compare/readcases.go`），期望的是画进去的内容，不是读码器读出的；位置随读码器而异，用例不比（文件的 `unchecked`），`TestReadPositions` 核对它落在画出的码的四角附近。
+- 用例 `tests/cases/read.json` 由 `tests/make` 生成（`go run ./tests/make tests`，测试重新生成并逐字节核对）：取编码用例的模块（它们由下一节的参照核对过）画成图，期望的是画进去的内容与它按契约的写法（码制标识、GTIN-13、GS1 的元素串），不是读码器读出的；生成器不调用 Gear 的代码。位置随读码器而异，用例不比（文件的 `echo`），`TestReadPositions` 核对它落在画出的码的四角附近。
 
 ## 用例怎样核对
 
-`tests/cases/` 里每个能编的用例，都用 Gear 自己画的 PNG 交给独立的读码器读回：`bench/verify`（在 `bench/` 下 `go run ./verify DIR` 写出 PNG 与清单，再用装了 zxing-cpp、Pillow 与 zint-bindings 的 Python 在 `bench/verify/` 下 `python -I verify.py DIR`）。读回的数据与用例的 `data`（二维码是值）一致；用例文件的 `note` 写明读码器怎样表示 UPC、附加码与 GS1。
+每个用例写明期望值的出处（`source`）：GS1 通用规范与 ISBN 的例题写网址，其余是 `reference`，由 `tests/sources/` 里别的实现的输出核对。这些参照向量由 `bench/vectors` 写（在 `bench/` 下 `go run -tags native ./vectors`，要 C/C++ 编译器；改了用例就重跑），根模块的测试（`sources_test.go`）逐条比：
 
-- 没有读得全的开源汉信码读码器（anyd 只读 1 至 3 版）：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同，自动选的版本与掩模也与 Zint 相同。
+- 每个能编的用例（汉信码除外），把它的模块画成图交给 zxing-cpp 3.2.1 读回（`tests/sources/zxing-cpp/`）：向量里的模块与用例的相同，读出的数据就是用例的 `data`（二维码是值；UPC-A 读成以 0 开头的 EAN-13，UPC-E 读成它的 GTIN-13，附加码随主码读出，GS1 带码制标识 `]C1`、`]Q3`、`]d2` 或 `]z1` 与元素串，`input: hex` 比字节）。
+- 没有读得全的开源汉信码读码器（anyd 只读 1 至 3 版）：汉信码的用例与 Zint 2.16.0（另一份独立的实现）在同一版本、纠错等级与掩模下逐个模块相同（`tests/sources/zint/encode-hanxin.json`），自动选的版本与掩模也与 Zint 相同。
+- 编不成的用例都交给 Zint 编一次（`tests/sources/zint/refused.json`）：Zint 也拒绝，或者列在 `sources_test.go` 的 `refusedThoughZintEncodes` 里，写明 Gear 为什么更严（Zint 会补 0、转大写或收标准不收的字符，改了数据）；Logo 是 Gear 自己的功能，不问 Zint。
 - 标准里印的码逐个模块核对（`ops/worked_test.go`，图由 Zint 的测试转录）：ISO/IEC 18004 图 1、图 29 与附录 I，ISO/IEC 16022 图 1、O.2、R.1，ISO/IEC 15438 图 1 与附录 Q，ISO/IEC 24778 图 1、G.2 与 I.1，ISO/IEC 20830 图 1 与附录 K 的 K.4、K.6、K.7、K.8，GS1 通用规范里的 GS1 QR 与 GS1 DataMatrix 各一个。
 
 ## 候选与选择
 
-用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。比的是从值到模块的编码（不画图）；候选的对错用 gozxing 的读码器读出来比，它与 gozxing 的写码器不共用代码。PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比与 Zint 的模块是否相同。二维码的输入只取除纠错等级外不设选项的用例，各候选都能照样写。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。足迹（常驻内存）连 C 经 malloc 占的一起算（glibc 的 `mallinfo2`），所以 Zint 的读数包括它自己分配的内存。
+用 devkit 的 `gearbench` 量（用法与 `bench/` 的约定见 devkit 的 README），原始输出在 `bench/results/`。`bench/cases` 按部分选用例：编码的部分取 `tests/cases` 里除纠错等级外不设选项的有效用例，各候选都能照样写；读码的部分由 `bench/readimages` 生成。每个候选一个适配包 `bench/adapt/<候选>`：`Prepare` 在计时之外把用例转成它的输入，`Run` 是计时的调用。比的是从值到模块的编码（不画图）；对错在计时之外判：一维码与 QR、Data Matrix、Aztec 用 gozxing 的读码器读出来比（它与 gozxing 的写码器不共用代码），PDF417 用 `bench/compare` 里的读码程序（gozxing 没有 PDF417 读码器），汉信码比模块是否与用例的相同（用例的模块就是 Zint 的）。gozxing 写 Code 39 与 ITF、boombuler/barcode 写 ITF 时，校验字符由适配层按标准算好加上（模 43、GS1 模 10），它们本身不加或算错。Zint 2.16.0 的 C 源码原样放在 `bench/zint/`（BSD-3-Clause），经 cgo 调用，只在 `bench/` 里用。跑 bench 要 C 编译器。
 
-读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/compare/readinputs.go` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。读码的足迹是逐张读完全部实拍照片、释放图片之后读码器自己留着的内存。计时用 devkit 的 `bench.Part`（只在它对的用例上与自己的实现成对计时的同题对比要逐个候选打开，现在都没开：编码的部分已判为足够强，没有还在竞争的候选），足迹用 `bench.Footprint`（量之前释放用例；经 C 分配内存的候选另加 glibc `mallinfo2` 的读数）；`bench/load` 给 `gearbench -load` 量每个加载单位的加载。
+读码（“从图片与扫描件里找出并识读多个码”）比的是现成的读码器。输入有两种：`bench/readimages` 用 Gear 的编码器与 `tests/make/scene` 合成的图（清晰、模糊、倾斜、反光、一图多码，各部分的做法写在 `candidates.yaml`），与 ZXing 的 blackbox 测试里的实拍照片（`bench/images/zxing/`，取自 zxing/zxing 的提交 c89b958f，Apache-2.0，许可与 NOTICE 一起放着，期望的文字原样保留）。zxing-cpp 3.2.1 的读码部分原样放在 `bench/zxingcpp/`（Apache-2.0，内含 BSD-3-Clause 的 libzueci）。WebAssembly 的候选就是 Gear 的读码器：`bench/adapt/zxingwasm` 取清单列出的 `zxing.wasm`（先在本地构建，或从发布下载）。经 cgo 调 zxing-cpp 的候选要 C++ 编译器，放在构建标签 `native` 后面：测量时 `GOFLAGS=-tags=native`，不带标签时 bench 照样能编译。
 
-结论：编码的 9 个部分用自己的实现，复查时判为足够强（`candidates.yaml` 的 `strong`，带数字）：用例全过，每个值 0.4–55 µs、常驻约 50–100 KB，换实现对项目没有实际差别，所以不再找新的候选。当初自己写的理由各部分写在 `rewrite`：多数是现成的实现都缺功能或要 cgo；QR、Data Matrix、PDF417 与 Aztec 里用例全过、又能不带 C 工具链进 Gear 的候选要慢几倍到几十倍；Code 39 是重写代价很低的小算法。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。读码按五类找过候选（`search`），没测的各有明显落后的理由。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
+只有至少两个候选通过适配的部分计时（launchpad Gear 规范 2.3 节）：Code 39、ITF、QR、Data Matrix、PDF417、Aztec 与五个按识别率比的读码部分；Code 128 与 GS1-128、EAN 与 UPC、汉信码、清晰图像只有一个候选通过适配（别的缺功能，或是 Gear 不开的 cgo），不计时。计时的部分每个候选有一个常驻内存程序 `bench/footprint/<候选>-<部分>`，都只调 `bench/footprint/measure`：读进这一部分的用例、反复跑、释放用例后量堆；经 C 分配内存的候选（Zint、经 cgo 的 zxing-cpp）用 `measure.RunC`，另加程序开始以来 C 堆（glibc 的 `mallinfo2`）的增长。`bench/load` 给 `gearbench -load` 量每个加载单位的加载，每个单位都量。
+
+结论：编码的 9 个部分用自己的实现，复查时判为足够强（`candidates.yaml` 的 `strong`，带数字）：用例全过，每个值 0.4–55 µs、常驻约 50–100 KB，换实现对项目没有实际差别，所以不再找新的候选。当初自己写的理由各部分写在 `rewrite`：多数是现成的实现都缺功能或要 cgo；QR、Data Matrix、PDF417 与 Aztec 里用例全过、又能不带 C 工具链进 Gear 的候选要慢几倍到几十倍；Code 39 与 ITF 是重写代价很低的小算法。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。读码按五类找过候选（`search`），没测的各有明显落后的理由。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
+
+跟随的上游：编码照各码制的 ISO/IEC 标准与 GS1 通用规范写（`candidates.yaml` 各部分的 `refs`），用 Zint（https://github.com/zint/zint）与 zxing-cpp 核对；读码器是 zxing-cpp（https://github.com/zxing-cpp/zxing-cpp），钉在 3.2.1。Zint 与 zxing-cpp 每次发布新版本时对照一次：读它的发布说明，换上新版本重跑 `bench/vectors` 与测试；GS1 通用规范每年 1 月出新版，届时核对定长 AI 表与 GS1-128 的长度。
 
 波动：两轮测量时别的程序分别占用约 3.6 与 4.2 个核，同一份代码两轮相差多在 5% 至 40%，第二轮在多数编码部分偏高（例如 Aztec 39 → 55 µs），按原样记下。比较只看同一轮里的比值：Zint 写 Aztec 两轮都快 22% 至 28%；gozxing 写 Data Matrix 快 15% 至 25%，差距不到约四分之一，不算证据。
 

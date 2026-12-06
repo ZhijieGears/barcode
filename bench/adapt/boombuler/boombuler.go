@@ -50,17 +50,10 @@ func PrepareLinear(c map[string]any) any {
 		full := in.Symbology == "code39-full-ascii"
 		return encode(func() (barcode.Barcode, error) { return bcode39.Encode(v, in.AddCheck, full) })
 	case "itf", "itf-14":
-		check := in.AddCheck || (in.Symbology == "itf-14" && len(v) == 13)
-		return encode(func() (barcode.Barcode, error) {
-			s := v
-			if check {
-				var err error
-				if s, err = btwooffive.AddCheckSum(s); err != nil {
-					return nil, err
-				}
-			}
-			return btwooffive.Encode(s, true)
-		})
+		if in.AddCheck || (in.Symbology == "itf-14" && len(v) == 13) {
+			v += value.Mod10(v)
+		}
+		return encode(func() (barcode.Barcode, error) { return btwooffive.Encode(v, true) })
 	}
 	return encode(nil)
 }

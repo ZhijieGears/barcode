@@ -94,7 +94,7 @@ var Parts = []Part{
 	{Name: "Code 128 与 GS1-128", Candidates: linearCandidates(false, "code128"), Check: checkLinear},
 	{Name: "EAN 与 UPC", Candidates: linearCandidates(false, "ean"), Check: checkLinear},
 	{Name: "Code 39", Candidates: linearCandidates(true, "code39"), Check: checkLinear},
-	{Name: "ITF", Candidates: linearCandidates(false, "itf"), Check: checkLinear},
+	{Name: "ITF", Candidates: linearCandidates(true, "itf"), Check: checkLinear},
 	{Name: "QR", Candidates: matrixCandidates(true, "qr", "boombuler/barcode", "skip2/go-qrcode", "yeqown/go-qrcode", "makiuchi-d/gozxing", "Zint@cgo"), Check: checkMatrix},
 	{Name: "Data Matrix", Candidates: matrixCandidates(true, "datamatrix", "boombuler/barcode", "makiuchi-d/gozxing", "Zint@cgo"), Check: checkMatrix},
 	{Name: "PDF417", Candidates: matrixCandidates(true, "pdf417", "boombuler/barcode", "Zint@cgo"), Check: checkMatrix},

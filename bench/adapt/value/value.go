@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/ZhijieGears/barcode/internal/casejson"
 )
@@ -88,3 +89,27 @@ func Cases(file string) []map[string]any {
 }
 
 type Found struct{ Format, Text string }
+
+// Mod10 is the GS1 check digit of digits (GS1 General Specifications 24.0 section 7.9.1): weights 3 and 1 from the
+// right; ITF and ITF-14 use it.
+func Mod10(digits string) string {
+	sum := 0
+	for i := range len(digits) {
+		d := int(digits[len(digits)-1-i] - '0')
+		if i%2 == 0 {
+			d *= 3
+		}
+		sum += d
+	}
+	return string(rune('0' + (10-sum%10)%10))
+}
+
+// Mod43 is the Code 39 check character of v (ISO/IEC 16388 annex A): the sum of the character values modulo 43.
+func Mod43(v string) string {
+	const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%"
+	sum := 0
+	for _, r := range v {
+		sum += strings.IndexRune(chars, r)
+	}
+	return string(chars[sum%43])
+}

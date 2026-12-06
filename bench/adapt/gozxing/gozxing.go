@@ -50,8 +50,14 @@ func PrepareLinear(c map[string]any) any {
 		}
 		w, format = oned.NewUPCEWriter(), gozxing.BarcodeFormat_UPC_E
 	case "code39", "code39-full-ascii":
+		if in.AddCheck {
+			v += value.Mod43(v)
+		}
 		w, format = oned.NewCode39Writer(), gozxing.BarcodeFormat_CODE_39
 	default:
+		if in.AddCheck || (in.Symbology == "itf-14" && len(v) == 13) {
+			v += value.Mod10(v)
+		}
 		w, format = oned.NewITFWriter(), gozxing.BarcodeFormat_ITF
 	}
 	return write{w, format, v, map[gozxing.EncodeHintType]any{gozxing.EncodeHintType_MARGIN: 0}}
