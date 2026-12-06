@@ -52,7 +52,7 @@
 
 - 读码器是 zxing-cpp 3.2.1，编成 WebAssembly 的数据文件 `zxing.wasm`，由 wazero 在进程内运行（比较与选择见下文的候选）。它不进 Git，照数据包发布（launchpad 的 Gear 规范 3.3 节）：配方在 `data/build/main.go`，钉住 zxing-cpp 的发布包与各平台 wasi-sdk 34 的地址与 sha256，`data/zxing/build.sh` 编 `data/zxing/files.txt` 列出的源码（`data/zxing/Version.h` 是上游 `core/Version.h.in` 只开读码器时的配置结果）与 `data/zxing/glue.cpp`，结果要等于配方钉住的 sha256。本地 `go run ./data/build build zxing dist` 编出并放进 gearkit 的缓存，测试与 bench 从缓存取；`list` 把清单的 `data` 条目写好；发布打标签 `data/zxing/<zxing-cpp 的版本>`，CI 照同一个配方构建。
 - C++ 的异常只在 zxing-cpp 真正抛出与捕获的源码里保留清理代码（`build.sh` 的注释写明哪些），其余用 `-fignore-exceptions` 编：wazero v1.12 每进入一个 `try_table` 都复制整个 wasm 栈，全部保留时每张图约 25,000 次、分配 273 MB；这样编之后约 2.7 MB，437 个读码输入上的结果与 cgo 编的 zxing-cpp 逐个相同。
-- 加载单位 `zxing` 编译 `zxing.wasm`，约 0.24 s、堆多 6.6 MB（`bench/load`）；启动时间要紧时，可以用 wazero 的编译缓存（`wazero.NewCompilationCacheWithDir`）把这一步省掉。
+- 加载单位 `zxing` 编译 `zxing.wasm`，约 0.23 s、堆多 6.6 MB（`bench/load`，读数在 `candidates.yaml` 的 `load`）；别的单位（qr、datamatrix、aztec、hanxin、font）各 4–140 µs、7–39 KB，启动时一起加载也无妨，值得懒加载的只有它。启动时间要紧时，可以用 wazero 的编译缓存（`wazero.NewCompilationCacheWithDir`）把这一步省掉。
 - 实例池：编译一次，实例按需要建，最多 `GOMAXPROCS` 个，每个实例一次读一张图；每个实例约 1.3 MB 线性内存，读大图时随图增长、读完不缩。一次调用出错（陷入）的实例丢弃，不再复用。
 - 图按亮度读（颜色按 zxing-cpp 的 `RGBToLum` 换算），透明的像素当作白色；JPEG 直接取亮度通道。一张图最多 33,554,432 像素、每边最多 65,535，超出报 `pixels`；不是 PNG 或 JPEG 报 `image`。
 - `symbologies` 只找列出的码制，也让查找更快。码制名与生成的一致；GS1 数据（FNC1 在第一位）给 `gs1-128`、`gs1-qr`、`gs1-datamatrix`、`gs1-aztec`；只能读、不能生成的码制（Micro QR、rMQR、MaxiCode、DataBar、Codabar、Code 93 等）也给出，契约列着全部名字，以后随读码器增多。
@@ -76,11 +76,11 @@
 
 只有至少两个候选通过适配的部分计时（launchpad Gear 规范 2.3 节）：Code 39、ITF、QR、Data Matrix、PDF417、Aztec 与五个按识别率比的读码部分；Code 128 与 GS1-128、EAN 与 UPC、汉信码、清晰图像只有一个候选通过适配（别的缺功能，或是 Gear 不开的 cgo），不计时。计时的部分每个候选有一个常驻内存程序 `bench/footprint/<候选>-<部分>`，都只调 `bench/footprint/measure`：读进这一部分的用例、反复跑、释放用例后量堆；经 C 分配内存的候选（Zint、经 cgo 的 zxing-cpp）用 `measure.RunC`，另加程序开始以来 C 堆（glibc 的 `mallinfo2`）的增长。`bench/load` 给 `gearbench -load` 量每个加载单位的加载，每个单位都量。
 
-结论：编码的 9 个部分用自己的实现，复查时判为足够强（`candidates.yaml` 的 `strong`，带数字）：用例全过，每个值 0.4–55 µs、常驻约 50–100 KB，换实现对项目没有实际差别，所以不再找新的候选。当初自己写的理由各部分写在 `rewrite`：多数是现成的实现都缺功能或要 cgo；QR、Data Matrix、PDF417 与 Aztec 里用例全过、又能不带 C 工具链进 Gear 的候选要慢几倍到几十倍；Code 39 与 ITF 是重写代价很低的小算法。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 2 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。读码按五类找过候选（`search`），没测的各有明显落后的理由。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
+结论：编码的 9 个部分用自己的实现，复查时判为足够强（`candidates.yaml` 的 `strong`，带数字）：用例全过，每个值 0.4–48 µs、常驻约 25–100 KB，换实现对项目没有实际差别，所以不再找新的候选。比自己的快的候选都不适配或要 cgo：gozxing 写 Data Matrix 两轮都快约 37%，boombuler/barcode 写 PDF417 快约 35%，两者都写不了要 ECI 的文字；Zint 写 Aztec 快约 24%，要 cgo。ITF 里用例全过的 gozxing 读数有高有低：每个值慢约 12%、常驻约 9 倍，CPU 时间少约 7%、分配少 63%，都在 1 µs 以内，按性能相当留自己的实现，定下来的是差一个量级的常驻内存（它的 `why`）。当初自己写的理由各部分写在 `rewrite`：多数是现成的实现都缺功能或要 cgo；QR、Data Matrix、PDF417 与 Aztec 里用例全过、又能不带 C 工具链进 Gear 的候选要慢几倍到几十倍；Code 39 与 ITF 是重写代价很低的小算法。读码用 zxing-cpp 编成的 WASM：读对的最多，与 cgo 版一样；cgo 版快 1.9 至 2.7 倍，但 Gear 不开 cgo，这份读数留给确实需要的项目。读码按五类找过候选（`search`），没测的各有明显落后的理由。Rust 的候选（qrcode、fast_qr、datamatrix、rxing，经 cgo 与 WASM）读数与对比程序在标签 `tried/rust`。各候选不选的理由写在 `candidates.yaml` 的 `why`。
 
 跟随的上游：编码照各码制的 ISO/IEC 标准与 GS1 通用规范写（`candidates.yaml` 各部分的 `refs`），用 Zint（https://github.com/zint/zint）与 zxing-cpp 核对；读码器是 zxing-cpp（https://github.com/zxing-cpp/zxing-cpp），钉在 3.2.1。Zint 与 zxing-cpp 每次发布新版本时对照一次：读它的发布说明，换上新版本重跑 `bench/vectors` 与测试；GS1 通用规范每年 1 月出新版，届时核对定长 AI 表与 GS1-128 的长度。
 
-波动：两轮测量时别的程序分别占用约 3.6 与 4.2 个核，同一份代码两轮相差多在 5% 至 40%，第二轮在多数编码部分偏高（例如 Aztec 39 → 55 µs），按原样记下。比较只看同一轮里的比值：Zint 写 Aztec 两轮都快 22% 至 28%；gozxing 写 Data Matrix 快 15% 至 25%，差距不到约四分之一，不算证据。
+波动：最近一次测量（`bench/results/2026-12-06-c95a0de`，性能电源模式）两轮时别的程序分别占用约 0.92 与 0.28 个核。同一份代码两轮相差：读码部分、Aztec 与 PDF417 在 5% 以内；每个值更快的编码部分第一轮偏高得多，Code 39 约 30%（887 → 685 ns），QR 约 20%（48 → 40 µs），Data Matrix 约 12%，按原样记下。比较只看同一轮里的比值，上面的差距两轮都在。ITF 差得近，单独用 `gearbench -quiet 1` 重测（`bench/results/itf-quiet`，别的程序不超过 0.28 个核），同一份代码两轮相差约 1%，记的是这次的读数。常驻内存由每部分自己的程序量，只带这一部分，所以比更早的读数（整个 Gear 约 100 KB）小。汉信码、清晰图像等不计时的部分留着更早的读数。
 
 什么时候复测：换 Go 主版本、wazero 或 zxing-cpp 的版本；改了某个部分的编码路径；读码出现新的候选（尤其是纯 Go 的读码器）；或项目考虑改用 cgo。编码的部分足够强，只在改了它的编码路径、或用例不再全过时才重新比。
 
