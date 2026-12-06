@@ -20,7 +20,7 @@ type readSymbol struct {
 
 func readImages(t *testing.T, url string, req map[string]any) [][]readSymbol {
 	t.Helper()
-	code, _, body := post(t, url+"/read", req)
+	code, _, body := call(t, url+"/read", req)
 	var got struct {
 		Results []struct {
 			Symbols []readSymbol `json:"symbols"`
@@ -74,30 +74,14 @@ func TestReadPositions(t *testing.T) {
 func abs(n int) int { return max(n, -n) }
 
 func TestReadWithoutTheDataPackage(t *testing.T) {
-	for _, m := range loadModes {
-		s := serverWith(t, t.TempDir(), m.c)
-		code, _, body := post(t, s.URL+"/read", map[string]any{"values": []string{"AAAA"}})
+	for name, c := range gearkit.LoadModes() {
+		s := serverWith(t, t.TempDir(), c)
+		code, _, body := call(t, s.URL+"/read", map[string]any{"values": []string{"AAAA"}})
 		if code != 503 || !strings.Contains(string(body), gearkit.CodeDataMissing) {
-			t.Errorf("%s: read %d %s", m.name, code, body)
+			t.Errorf("%s: read %d %s", name, code, body)
 		}
-		if code, _, body := post(t, s.URL+"/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}}); code != 200 {
-			t.Errorf("%s: encode without the reader %d %s", m.name, code, body)
-		}
-	}
-}
-
-func TestRejectedReadRequests(t *testing.T) {
-	s := testServer(t)
-	for name, body := range map[string]any{
-		"no values":          map[string]any{},
-		"empty batch":        map[string]any{"values": []string{}},
-		"too many":           map[string]any{"values": make([]string, 11)},
-		"unknown symbology":  map[string]any{"values": []string{"AAAA"}, "symbologies": []string{"hanxin"}},
-		"repeated symbology": map[string]any{"values": []string{"AAAA"}, "symbologies": []string{"qr", "qr"}},
-	} {
-		code, _, out := post(t, s.URL+"/read", body)
-		if code != 400 || !strings.Contains(string(out), gearkit.CodeInvalidRequest) {
-			t.Errorf("%s: %d %s", name, code, out)
+		if code, _, body := call(t, s.URL+"/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}}); code != 200 {
+			t.Errorf("%s: encode without the reader %d %s", name, code, body)
 		}
 	}
 }

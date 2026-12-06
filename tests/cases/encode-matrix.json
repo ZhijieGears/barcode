@@ -1,6 +1,11 @@
 {
  "operation": "encodeMatrix",
  "note": "Every valid case except hanxin was rendered to PNG and read back with zxing-cpp 3.2.1 (bench/verify): the decoded text equals the value (hex input: the decoded bytes; GS1: symbology identifier ]Q3, ]d2 or ]z1 and the element string with GS for each FNC1 separator), the qr logo case with its logo drawn. No open reader decodes Han Xin Code: every hanxin case has the same modules as Zint 2.16.0 with the same version, level and mask. The symbols printed in ISO/IEC 18004, 16022, 15438, 24778, 20830 and the GS1 General Specifications are checked module by module in ops/worked_test.go.",
+ "echo": [
+  "value",
+  "svg",
+  "png"
+ ],
  "cases": [
   {
    "ecc": "M",
@@ -35,7 +40,9 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "01234567"
+   "value": "01234567",
+   "note": "qr version 1-M, numeric",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -70,7 +77,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "HELLO WORLD"
+   "value": "HELLO WORLD",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -109,7 +117,8 @@
    "quiet_zone": 4,
    "size": "2",
    "valid": true,
-   "value": "https://example.com/a?b=1"
+   "value": "https://example.com/a?b=1",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -145,7 +154,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "汉字 QR"
+   "value": "汉字 QR",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -180,7 +190,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "Größe"
+   "value": "Größe",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -231,7 +242,8 @@
    "quiet_zone": 4,
    "size": "5",
    "valid": true,
-   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -302,7 +314,8 @@
    "quiet_zone": 4,
    "size": "10",
    "valid": true,
-   "value": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+   "value": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+   "source": "reference"
   },
   {
    "params": {
@@ -312,7 +325,8 @@
     "empty"
    ],
    "valid": false,
-   "value": ""
+   "value": "",
+   "source": "reference"
   },
   {
    "ecc": "H",
@@ -348,7 +362,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "01234567"
+   "value": "01234567",
+   "source": "reference"
   },
   {
    "ecc": "L",
@@ -385,7 +400,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "01234567"
+   "value": "01234567",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -445,7 +461,8 @@
    "quiet_zone": 4,
    "size": "7",
    "valid": true,
-   "value": "01234567"
+   "value": "01234567",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -505,7 +522,8 @@
    "quiet_zone": 4,
    "size": "7",
    "valid": true,
-   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -542,7 +560,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "ｱｲｳ漢字"
+   "value": "ｱｲｳ漢字",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -579,7 +598,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "Größe"
+   "value": "Größe",
+   "source": "reference"
   },
   {
    "params": {
@@ -590,7 +610,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "汉字"
+   "value": "汉字",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -626,7 +647,8 @@
    "quiet_zone": 4,
    "size": "1",
    "valid": true,
-   "value": "00ff10"
+   "value": "00ff10",
+   "source": "reference"
   },
   {
    "params": {
@@ -637,7 +659,8 @@
     "syntax"
    ],
    "valid": false,
-   "value": "0g"
+   "value": "0g",
+   "source": "reference"
   },
   {
    "ecc": "M",
@@ -676,7 +699,8 @@
    "quiet_zone": 4,
    "size": "2",
    "valid": true,
-   "value": "(01)09520123456788(10)ABC%12(17)261231"
+   "value": "(01)09520123456788(10)ABC%12(17)261231",
+   "source": "reference"
   },
   {
    "params": {
@@ -686,7 +710,8 @@
     "length"
    ],
    "valid": false,
-   "value": "(01)0952012345678"
+   "value": "(01)0952012345678",
+   "source": "reference"
   },
   {
    "ecc": "H",
@@ -742,7 +767,8 @@
    "quiet_zone": 4,
    "size": "5",
    "valid": true,
-   "value": "https://example.com/products/12345?ref=logo"
+   "value": "https://example.com/products/12345?ref=logo",
+   "source": "reference"
   },
   {
    "params": {
@@ -757,7 +783,8 @@
     "logo"
    ],
    "valid": false,
-   "value": "https://example.com/products/12345?ref=logo"
+   "value": "https://example.com/products/12345?ref=logo",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -780,7 +807,9 @@
    "quiet_zone": 1,
    "size": "10x10",
    "valid": true,
-   "value": "123456"
+   "value": "123456",
+   "note": "datamatrix 10x10, digit pairs",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -803,7 +832,8 @@
    "quiet_zone": 1,
    "size": "10x10",
    "valid": true,
-   "value": "A"
+   "value": "A",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -832,7 +862,8 @@
    "quiet_zone": 1,
    "size": "16x16",
    "valid": true,
-   "value": "Hello, World!"
+   "value": "Hello, World!",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -863,7 +894,8 @@
    "quiet_zone": 1,
    "size": "18x18",
    "valid": true,
-   "value": "ABCDEFGHIJKLMNOP123"
+   "value": "ABCDEFGHIJKLMNOP123",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -896,7 +928,8 @@
    "quiet_zone": 1,
    "size": "20x20",
    "valid": true,
-   "value": "abcdefghijklmnopqrstuvwxyz"
+   "value": "abcdefghijklmnopqrstuvwxyz",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -925,7 +958,8 @@
    "quiet_zone": 1,
    "size": "16x16",
    "valid": true,
-   "value": "ABC*>123 456\rXYZ"
+   "value": "ABC*>123 456\rXYZ",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -954,7 +988,8 @@
    "quiet_zone": 1,
    "size": "16x16",
    "valid": true,
-   "value": "EDIFACT=;:<"
+   "value": "EDIFACT=;:<",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -986,7 +1021,8 @@
    "quiet_zone": 1,
    "size": "18x18",
    "valid": true,
-   "value": "Größe 汉"
+   "value": "Größe 汉",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1051,7 +1087,8 @@
    "quiet_zone": 1,
    "size": "52x52",
    "valid": true,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1136,7 +1173,8 @@
    "quiet_zone": 1,
    "size": "72x72",
    "valid": true,
-   "value": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   "value": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1171,7 +1209,8 @@
    "quiet_zone": 1,
    "size": "22x22",
    "valid": true,
-   "value": "https://example.com/abc?def=12345"
+   "value": "https://example.com/abc?def=12345",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1233,7 +1272,8 @@
    "quiet_zone": 1,
    "size": "48x48",
    "valid": true,
-   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab"
+   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1255,7 +1295,8 @@
    "quiet_zone": 1,
    "size": "8x18",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1285,7 +1326,8 @@
    "quiet_zone": 1,
    "size": "16x36",
    "valid": true,
-   "value": "Hello, World! Hello, World!"
+   "value": "Hello, World! Hello, World!",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1315,7 +1357,8 @@
    "quiet_zone": 1,
    "size": "16x16",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "params": {
@@ -1326,7 +1369,8 @@
     "capacity"
    ],
    "valid": false,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1355,7 +1399,8 @@
    "quiet_zone": 1,
    "size": "14x14",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1388,7 +1433,8 @@
    "quiet_zone": 1,
    "size": "20x20",
    "valid": true,
-   "value": "(01)09520123456788(10)ABC123(17)261231"
+   "value": "(01)09520123456788(10)ABC123(17)261231",
+   "source": "reference"
   },
   {
    "ecc": "",
@@ -1421,7 +1467,8 @@
    "quiet_zone": 1,
    "size": "20x20",
    "valid": true,
-   "value": "(01)09501101530008(17)150119(10)AB-123"
+   "value": "(01)09501101530008(17)150119(10)AB-123",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1473,7 +1520,8 @@
    "quiet_zone": 2,
    "size": "1x13",
    "valid": true,
-   "value": "PDF417"
+   "value": "PDF417",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1522,7 +1570,8 @@
    "quiet_zone": 2,
    "size": "2x12",
    "valid": true,
-   "value": "PDF417 Symbology Standard"
+   "value": "PDF417 Symbology Standard",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1574,7 +1623,8 @@
    "quiet_zone": 2,
    "size": "1x13",
    "valid": true,
-   "value": "123456"
+   "value": "123456",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1641,7 +1691,8 @@
    "quiet_zone": 2,
    "size": "1x18",
    "valid": true,
-   "value": "Hello, World!"
+   "value": "Hello, World!",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1714,7 +1765,8 @@
    "quiet_zone": 2,
    "size": "1x20",
    "valid": true,
-   "value": "abcDEF ghi;<>@[]"
+   "value": "abcDEF ghi;<>@[]",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1775,7 +1827,8 @@
    "quiet_zone": 2,
    "size": "1x16",
    "valid": true,
-   "value": "000213298174000"
+   "value": "000213298174000",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -1825,7 +1878,8 @@
    "quiet_zone": 2,
    "size": "2x12",
    "valid": true,
-   "value": "Größe 汉字"
+   "value": "Größe 汉字",
+   "source": "reference"
   },
   {
    "ecc": "3",
@@ -1922,7 +1976,8 @@
    "quiet_zone": 2,
    "size": "6x28",
    "valid": true,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "3",
@@ -2013,7 +2068,8 @@
    "quiet_zone": 2,
    "size": "6x26",
    "valid": true,
-   "value": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   "value": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -2077,7 +2133,8 @@
    "quiet_zone": 2,
    "size": "2x17",
    "valid": true,
-   "value": "https://example.com/abc?def=12345&x=y"
+   "value": "https://example.com/abc?def=12345&x=y",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -2135,7 +2192,8 @@
    "quiet_zone": 2,
    "size": "1x15",
    "valid": true,
-   "value": "A\u0001B\u0002C"
+   "value": "A\u0001B\u0002C",
+   "source": "reference"
   },
   {
    "ecc": "1",
@@ -2165,7 +2223,8 @@
    "quiet_zone": 2,
    "size": "2x5",
    "valid": true,
-   "value": "PDF417"
+   "value": "PDF417",
+   "source": "reference"
   },
   {
    "ecc": "1",
@@ -2210,7 +2269,8 @@
    "quiet_zone": 2,
    "size": "2x10",
    "valid": true,
-   "value": "PDF417 Symbology Standard"
+   "value": "PDF417 Symbology Standard",
+   "source": "reference"
   },
   {
    "ecc": "3",
@@ -2302,7 +2362,8 @@
    "quiet_zone": 2,
    "size": "6x26",
    "valid": true,
-   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab"
+   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -2359,7 +2420,8 @@
    "quiet_zone": 2,
    "size": "1x14",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "2",
@@ -2382,7 +2444,8 @@
    "quiet_zone": 2,
    "size": "30x3",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "params": {
@@ -2393,7 +2456,8 @@
     "capacity"
    ],
    "valid": false,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "47",
@@ -2421,7 +2485,9 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "123456789012"
+   "value": "123456789012",
+   "note": "aztec compact 1",
+   "source": "reference"
   },
   {
    "ecc": "41",
@@ -2449,7 +2515,8 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "Code 2D!"
+   "value": "Code 2D!",
+   "source": "reference"
   },
   {
    "ecc": "65",
@@ -2481,7 +2548,8 @@
    "quiet_zone": 0,
    "size": "c2",
    "valid": true,
-   "value": "Hello, World!"
+   "value": "Hello, World!",
+   "source": "reference"
   },
   {
    "ecc": "35",
@@ -2513,7 +2581,8 @@
    "quiet_zone": 0,
    "size": "c2",
    "valid": true,
-   "value": "abcDEF ghi;<>@[]\r\n. x"
+   "value": "abcDEF ghi;<>@[]\r\n. x",
+   "source": "reference"
   },
   {
    "ecc": "52",
@@ -2541,7 +2610,8 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "A\u0001B\u0002C"
+   "value": "A\u0001B\u0002C",
+   "source": "reference"
   },
   {
    "ecc": "40",
@@ -2574,7 +2644,8 @@
    "quiet_zone": 0,
    "size": "c2",
    "valid": true,
-   "value": "Größe 汉字"
+   "value": "Größe 汉字",
+   "source": "reference"
   },
   {
    "ecc": "34",
@@ -2640,7 +2711,8 @@
    "quiet_zone": 0,
    "size": "9",
    "valid": true,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "26",
@@ -2710,7 +2782,8 @@
    "quiet_zone": 0,
    "size": "10",
    "valid": true,
-   "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "source": "reference"
   },
   {
    "ecc": "39",
@@ -2746,7 +2819,8 @@
    "quiet_zone": 0,
    "size": "c3",
    "valid": true,
-   "value": "https://example.com/abc?def=12345&x=y"
+   "value": "https://example.com/abc?def=12345&x=y",
+   "source": "reference"
   },
   {
    "ecc": "70",
@@ -2775,7 +2849,8 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "params": {
@@ -2786,7 +2861,8 @@
     "capacity"
    ],
    "valid": false,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "70",
@@ -2815,7 +2891,8 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "31",
@@ -2904,7 +2981,8 @@
    "quiet_zone": 0,
    "size": "14",
    "valid": true,
-   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab"
+   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab",
+   "source": "reference"
   },
   {
    "ecc": "47",
@@ -2934,7 +3012,8 @@
    "quiet_zone": 0,
    "size": "c1",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "96",
@@ -2985,7 +3064,8 @@
    "quiet_zone": 0,
    "size": "5",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "56",
@@ -3021,7 +3101,8 @@
    "quiet_zone": 0,
    "size": "c3",
    "valid": true,
-   "value": "(01)09520123456788(10)ABC123(17)261231"
+   "value": "(01)09520123456788(10)ABC123(17)261231",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3058,7 +3139,9 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "1234567890"
+   "value": "1234567890",
+   "note": "hanxin version 1, numeric",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3097,7 +3180,8 @@
    "quiet_zone": 3,
    "size": "2",
    "valid": true,
-   "value": "Hanxin Code symbol"
+   "value": "Hanxin Code symbol",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3135,7 +3219,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "汉信码标准"
+   "value": "汉信码标准",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3172,7 +3257,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "Hello, World!"
+   "value": "Hello, World!",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3209,7 +3295,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "Größe"
+   "value": "Größe",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3246,7 +3333,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "abcDEF ghi;<>@[]\r\n"
+   "value": "abcDEF ghi;<>@[]\r\n",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3288,7 +3376,8 @@
    "quiet_zone": 3,
    "size": "3",
    "valid": true,
-   "value": "中文 mixed 123 ABC 漢字 ㄅ"
+   "value": "中文 mixed 123 ABC 漢字 ㄅ",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3359,7 +3448,8 @@
    "quiet_zone": 3,
    "size": "18",
    "valid": true,
-   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3413,7 +3503,8 @@
    "quiet_zone": 3,
    "size": "9",
    "valid": true,
-   "value": "汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉"
+   "value": "汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉汉",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3451,7 +3542,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "𠀀𠀁 four"
+   "value": "𠀀𠀁 four",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3492,7 +3584,8 @@
    "quiet_zone": 3,
    "size": "3",
    "valid": true,
-   "value": "1234567890ABCDEFGabcdefg,Han Xin Code"
+   "value": "1234567890ABCDEFGabcdefg,Han Xin Code",
+   "source": "reference"
   },
   {
    "ecc": "L1",
@@ -3531,7 +3624,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "1234567890"
+   "value": "1234567890",
+   "source": "reference"
   },
   {
    "ecc": "L1",
@@ -3571,7 +3665,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "1234567890"
+   "value": "1234567890",
+   "source": "reference"
   },
   {
    "ecc": "L4",
@@ -3613,7 +3708,8 @@
    "quiet_zone": 3,
    "size": "3",
    "valid": true,
-   "value": "Hanxin Code symbol"
+   "value": "Hanxin Code symbol",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3679,7 +3775,8 @@
    "quiet_zone": 3,
    "size": "15",
    "valid": true,
-   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab"
+   "value": "00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab00ff10ab",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3718,7 +3815,8 @@
    "quiet_zone": 3,
    "size": "1",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   },
   {
    "ecc": "L2",
@@ -3794,7 +3892,8 @@
    "quiet_zone": 3,
    "size": "20",
    "valid": true,
-   "value": "Hello"
+   "value": "Hello",
+   "source": "reference"
   }
  ]
 }

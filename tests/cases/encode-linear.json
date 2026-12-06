@@ -1,6 +1,11 @@
 {
  "operation": "encodeLinear",
  "note": "Every valid case was rendered to PNG and read back with zxing-cpp 3.2.1 (bench/verify): the decoded data equals data (upc-a read as the 13-digit EAN-13 with a leading 0, upc-e as the UPC-A it expands to, add-ons as the ]E3 symbol after the main one, gs1-128 with symbology identifier ]C1 and GS for each FNC1 separator). Examples: GS1 General Specifications (EAN-13 5901234123457, EAN-8 96385074, UPC-A 036000291452, UPC-E 04252614 expanding to 042100005264, ITF-14 15400141288763); ISBN 978-0-306-40615-7 with add-on 51995.",
+ "echo": [
+  "value",
+  "svg",
+  "png"
+ ],
  "cases": [
   {
    "data": "Code 128",
@@ -15,7 +20,30 @@
    ],
    "text": "Code 128",
    "valid": true,
-   "value": "Code 128"
+   "value": "Code 128",
+   "source": "reference"
+  },
+  {
+   "data": "Code 128",
+   "modules": "110100100001000100011010001111010100001001101011001000011011001100100111001101100111001011101001100101000011001100011101011",
+   "params": {
+    "symbology": "code128",
+    "render": {
+     "formats": [
+      "svg"
+     ]
+    }
+   },
+   "problems": [],
+   "quiet_zone": [
+    10,
+    10
+   ],
+   "text": "Code 128",
+   "valid": true,
+   "value": "Code 128",
+   "source": "reference",
+   "note": "code128 drawn as SVG with its human readable text"
   },
   {
    "data": "1234567890",
@@ -30,7 +58,8 @@
    ],
    "text": "1234567890",
    "valid": true,
-   "value": "1234567890"
+   "value": "1234567890",
+   "source": "reference"
   },
   {
    "data": "ABC123456def",
@@ -45,7 +74,8 @@
    ],
    "text": "ABC123456def",
    "valid": true,
-   "value": "ABC123456def"
+   "value": "ABC123456def",
+   "source": "reference"
   },
   {
    "data": "\u0001\u0002ab",
@@ -60,7 +90,8 @@
    ],
    "text": "  ab",
    "valid": true,
-   "value": "\u0001\u0002ab"
+   "value": "\u0001\u0002ab",
+   "source": "reference"
   },
   {
    "data": "aB\u0001c",
@@ -75,7 +106,8 @@
    ],
    "text": "aB c",
    "valid": true,
-   "value": "aB\u0001c"
+   "value": "aB\u0001c",
+   "source": "reference"
   },
   {
    "data": "Größe 5",
@@ -90,7 +122,8 @@
    ],
    "text": "Größe 5",
    "valid": true,
-   "value": "Größe 5"
+   "value": "Größe 5",
+   "source": "reference"
   },
   {
    "data": "00Ab12345678",
@@ -105,7 +138,8 @@
    ],
    "text": "00Ab12345678",
    "valid": true,
-   "value": "00Ab12345678"
+   "value": "00Ab12345678",
+   "source": "reference"
   },
   {
    "params": {
@@ -115,7 +149,8 @@
     "empty"
    ],
    "valid": false,
-   "value": ""
+   "value": "",
+   "source": "reference"
   },
   {
    "params": {
@@ -125,7 +160,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "汉字"
+   "value": "汉字",
+   "source": "reference"
   },
   {
    "data": "https://example.com/item/ABC-12345",
@@ -140,7 +176,8 @@
    ],
    "text": "https://example.com/item/ABC-12345",
    "valid": true,
-   "value": "https://example.com/item/ABC-12345"
+   "value": "https://example.com/item/ABC-12345",
+   "source": "reference"
   },
   {
    "data": "HU 10 4711 0815 20261231",
@@ -155,7 +192,8 @@
    ],
    "text": "HU 10 4711 0815 20261231",
    "valid": true,
-   "value": "HU 10 4711 0815 20261231"
+   "value": "HU 10 4711 0815 20261231",
+   "source": "reference"
   },
   {
    "data": "010952012345678810ABC123\u001d17261231",
@@ -170,7 +208,8 @@
    ],
    "text": "(01)09520123456788(10)ABC123(17)261231",
    "valid": true,
-   "value": "(01)09520123456788(10)ABC123(17)261231"
+   "value": "(01)09520123456788(10)ABC123(17)261231",
+   "source": "reference"
   },
   {
    "data": "00095201234567891235",
@@ -185,7 +224,8 @@
    ],
    "text": "(00)095201234567891235",
    "valid": true,
-   "value": "(00)095201234567891235"
+   "value": "(00)095201234567891235",
+   "source": "reference"
   },
   {
    "data": "10A(B\u001d2112345",
@@ -200,7 +240,8 @@
    ],
    "text": "(10)A(B(21)12345",
    "valid": true,
-   "value": "(10)A\\(B(21)12345"
+   "value": "(10)A\\(B(21)12345",
+   "source": "reference"
   },
   {
    "params": {
@@ -210,7 +251,8 @@
     "length"
    ],
    "valid": false,
-   "value": "(01)1234"
+   "value": "(01)1234",
+   "source": "reference"
   },
   {
    "params": {
@@ -220,7 +262,8 @@
     "syntax"
    ],
    "valid": false,
-   "value": "01)1"
+   "value": "01)1",
+   "source": "reference"
   },
   {
    "params": {
@@ -230,7 +273,8 @@
     "syntax"
    ],
    "valid": false,
-   "value": "(1)1"
+   "value": "(1)1",
+   "source": "reference"
   },
   {
    "params": {
@@ -240,7 +284,8 @@
     "syntax"
    ],
    "valid": false,
-   "value": "(10)"
+   "value": "(10)",
+   "source": "reference"
   },
   {
    "params": {
@@ -250,7 +295,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "(10)AB C"
+   "value": "(10)AB C",
+   "source": "reference"
   },
   {
    "params": {
@@ -260,7 +306,8 @@
     "length"
    ],
    "valid": false,
-   "value": "(10)11111111111111111111111111111111111111111111111"
+   "value": "(10)11111111111111111111111111111111111111111111111",
+   "source": "reference"
   },
   {
    "params": {
@@ -270,7 +317,8 @@
     "length"
    ],
    "valid": false,
-   "value": "(00)395012340000000014(02)09501101530003(37)24(10)ABC123"
+   "value": "(00)395012340000000014(02)09501101530003(37)24(10)ABC123",
+   "source": "reference"
   },
   {
    "data": "5901234123457",
@@ -285,7 +333,8 @@
    ],
    "text": "5901234123457",
    "valid": true,
-   "value": "590123412345"
+   "value": "590123412345",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "5901234123457",
@@ -300,7 +349,8 @@
    ],
    "text": "5901234123457",
    "valid": true,
-   "value": "5901234123457"
+   "value": "5901234123457",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "params": {
@@ -310,7 +360,8 @@
     "checksum"
    ],
    "valid": false,
-   "value": "5901234123458"
+   "value": "5901234123458",
+   "source": "reference"
   },
   {
    "data": "9780306406157+51995",
@@ -325,7 +376,8 @@
    ],
    "text": "9780306406157 51995",
    "valid": true,
-   "value": "978030640615+51995"
+   "value": "978030640615+51995",
+   "source": "https://en.wikipedia.org/wiki/ISBN"
   },
   {
    "data": "9780306406157+12",
@@ -340,7 +392,8 @@
    ],
    "text": "9780306406157 12",
    "valid": true,
-   "value": "9780306406157+12"
+   "value": "9780306406157+12",
+   "source": "https://en.wikipedia.org/wiki/ISBN"
   },
   {
    "params": {
@@ -350,7 +403,8 @@
     "length"
    ],
    "valid": false,
-   "value": "59012341234"
+   "value": "59012341234",
+   "source": "reference"
   },
   {
    "params": {
@@ -360,7 +414,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "59O1234123457"
+   "value": "59O1234123457",
+   "source": "reference"
   },
   {
    "params": {
@@ -370,7 +425,8 @@
     "empty"
    ],
    "valid": false,
-   "value": ""
+   "value": "",
+   "source": "reference"
   },
   {
    "params": {
@@ -380,7 +436,8 @@
     "length"
    ],
    "valid": false,
-   "value": "5901234123457+123"
+   "value": "5901234123457+123",
+   "source": "reference"
   },
   {
    "data": "036000291452",
@@ -395,7 +452,8 @@
    ],
    "text": "036000291452",
    "valid": true,
-   "value": "03600029145"
+   "value": "03600029145",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "036000291452",
@@ -410,7 +468,8 @@
    ],
    "text": "036000291452",
    "valid": true,
-   "value": "036000291452"
+   "value": "036000291452",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "params": {
@@ -420,7 +479,8 @@
     "checksum"
    ],
    "valid": false,
-   "value": "036000291453"
+   "value": "036000291453",
+   "source": "reference"
   },
   {
    "data": "96385074",
@@ -435,7 +495,8 @@
    ],
    "text": "96385074",
    "valid": true,
-   "value": "9638507"
+   "value": "9638507",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "96385074",
@@ -450,7 +511,8 @@
    ],
    "text": "96385074",
    "valid": true,
-   "value": "96385074"
+   "value": "96385074",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "96385074+05",
@@ -465,7 +527,8 @@
    ],
    "text": "96385074 05",
    "valid": true,
-   "value": "9638507+05"
+   "value": "9638507+05",
+   "source": "reference"
   },
   {
    "data": "04252614",
@@ -480,7 +543,8 @@
    ],
    "text": "04252614",
    "valid": true,
-   "value": "425261"
+   "value": "425261",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "04252614",
@@ -495,7 +559,8 @@
    ],
    "text": "04252614",
    "valid": true,
-   "value": "0425261"
+   "value": "0425261",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "04252614",
@@ -510,7 +575,8 @@
    ],
    "text": "04252614",
    "valid": true,
-   "value": "04252614"
+   "value": "04252614",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "14252611",
@@ -525,7 +591,8 @@
    ],
    "text": "14252611",
    "valid": true,
-   "value": "1425261"
+   "value": "1425261",
+   "source": "reference"
   },
   {
    "params": {
@@ -535,7 +602,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "24252614"
+   "value": "24252614",
+   "source": "reference"
   },
   {
    "params": {
@@ -545,7 +613,8 @@
     "checksum"
    ],
    "valid": false,
-   "value": "04252615"
+   "value": "04252615",
+   "source": "reference"
   },
   {
    "data": "CODE 39",
@@ -560,7 +629,8 @@
    ],
    "text": "CODE 39",
    "valid": true,
-   "value": "CODE 39"
+   "value": "CODE 39",
+   "source": "reference"
   },
   {
    "data": "ABC-123.$/+%",
@@ -575,7 +645,8 @@
    ],
    "text": "ABC-123.$/+%",
    "valid": true,
-   "value": "ABC-123.$/+%"
+   "value": "ABC-123.$/+%",
+   "source": "reference"
   },
   {
    "params": {
@@ -585,7 +656,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "abc"
+   "value": "abc",
+   "source": "reference"
   },
   {
    "params": {
@@ -595,7 +667,8 @@
     "empty"
    ],
    "valid": false,
-   "value": ""
+   "value": "",
+   "source": "reference"
   },
   {
    "data": "PART-12345678 REV.B",
@@ -610,7 +683,8 @@
    ],
    "text": "PART-12345678 REV.B",
    "valid": true,
-   "value": "PART-12345678 REV.B"
+   "value": "PART-12345678 REV.B",
+   "source": "reference"
   },
   {
    "data": "CODE39W",
@@ -626,7 +700,8 @@
    ],
    "text": "CODE39W",
    "valid": true,
-   "value": "CODE39"
+   "value": "CODE39",
+   "source": "reference"
   },
   {
    "data": "Code39 lower!",
@@ -641,7 +716,8 @@
    ],
    "text": "Code39 lower!",
    "valid": true,
-   "value": "Code39 lower!"
+   "value": "Code39 lower!",
+   "source": "reference"
   },
   {
    "params": {
@@ -651,7 +727,8 @@
     "charset"
    ],
    "valid": false,
-   "value": "é"
+   "value": "é",
+   "source": "reference"
   },
   {
    "data": "1234567890",
@@ -666,7 +743,8 @@
    ],
    "text": "1234567890",
    "valid": true,
-   "value": "1234567890"
+   "value": "1234567890",
+   "source": "reference"
   },
   {
    "params": {
@@ -676,7 +754,8 @@
     "length"
    ],
    "valid": false,
-   "value": "12345"
+   "value": "12345",
+   "source": "reference"
   },
   {
    "data": "00012345678905",
@@ -691,7 +770,8 @@
    ],
    "text": "00012345678905",
    "valid": true,
-   "value": "00012345678905"
+   "value": "00012345678905",
+   "source": "reference"
   },
   {
    "data": "9876543210123456",
@@ -706,7 +786,8 @@
    ],
    "text": "9876543210123456",
    "valid": true,
-   "value": "9876543210123456"
+   "value": "9876543210123456",
+   "source": "reference"
   },
   {
    "data": "123457",
@@ -722,7 +803,8 @@
    ],
    "text": "123457",
    "valid": true,
-   "value": "12345"
+   "value": "12345",
+   "source": "reference"
   },
   {
    "data": "15400141288763",
@@ -737,7 +819,8 @@
    ],
    "text": "15400141288763",
    "valid": true,
-   "value": "1540014128876"
+   "value": "1540014128876",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "data": "15400141288763",
@@ -752,7 +835,8 @@
    ],
    "text": "15400141288763",
    "valid": true,
-   "value": "15400141288763"
+   "value": "15400141288763",
+   "source": "https://www.gs1.org/standards/barcodes-epcrfid-id-keys/gs1-general-specifications"
   },
   {
    "params": {
@@ -762,7 +846,8 @@
     "checksum"
    ],
    "valid": false,
-   "value": "15400141288764"
+   "value": "15400141288764",
+   "source": "reference"
   }
  ]
 }

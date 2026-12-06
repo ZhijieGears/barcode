@@ -10,24 +10,27 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"io/fs"
 	"log/slog"
+	"maps"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	gearkit "github.com/ZhijieGears/gearkit/go"
 	"github.com/ZhijieGears/gearkit/go/datapack"
-)
+	"go.yaml.in/yaml/v4"
 
-func testServer(t *testing.T) *httptest.Server {
-	t.Helper()
-	return serverWith(t, dataDir(t), loadModes[0].c)
-}
+	"github.com/ZhijieGears/barcode/internal/casejson"
+)
 
 func dataDir(t *testing.T) string {
 	t.Helper()
@@ -38,22 +41,12 @@ func dataDir(t *testing.T) string {
 	return dir
 }
 
-var loadModes = []struct {
-	name string
-	c    gearkit.Config
-}{{"lazy", gearkit.LoadModes()["lazy"]}, {"eager", gearkit.LoadModes()["eager"]}}
-
 func serverWith(t *testing.T, dir string, c gearkit.Config) *httptest.Server {
 	t.Helper()
 	h, err := Open(dir, c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return serve(t, h)
-}
-
-func serve(t *testing.T, h http.Handler) *httptest.Server {
-	t.Helper()
 	s := httptest.NewServer(gearkit.Mux(gearkit.Gear{Name: "barcode", Version: "test", Manifest: Manifest, Handler: h},
 		false, slog.New(slog.NewJSONHandler(io.Discard, nil))))
 	t.Cleanup(s.Close)
@@ -78,63 +71,99 @@ func paths(t *testing.T) map[string]string {
 	return out
 }
 
-func params(c map[string]any) map[string]any {
-	p := map[string]any{}
-	if m, ok := c["params"].(map[string]any); ok {
-		for k, v := range m {
-			p[k] = v
-		}
-	}
-	return p
+var batch = map[string]struct {
+	field string
+	item  []string
+}{
+	"encodeLinear": {"values", []string{"value"}},
+	"encodeMatrix": {"values", []string{"value"}},
+	"read":         {"values", []string{"value"}},
 }
 
-func results(c map[string]any, got map[string]any) map[string]any {
-	r := map[string]any{}
-	for k, v := range c {
-		if _, echoed := got["value"]; k != "params" && k != "note" && (k != "value" || echoed) {
-			r[k] = v
-		}
+func item(c map[string]any, keys []string) any {
+	if len(keys) == 1 && !strings.Contains(keys[0], ":") {
+		return c[keys[0]]
 	}
-	return r
+	m := map[string]any{}
+	for _, k := range keys {
+		from, to, ok := strings.Cut(k, ":")
+		if !ok {
+			to = from
+		}
+		m[to] = c[from]
+	}
+	return m
 }
 
-func drop(v any, keys []string) any {
-	switch v := v.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, e := range v {
-			if !slices.Contains(keys, k) {
-				out[k] = drop(e, keys)
-			}
+func TestItemTakesTheBatchFields(t *testing.T) {
+	c := map[string]any{"a": 1.0, "a_text": "x", "b": true, "params": map[string]any{}}
+	for _, k := range []struct {
+		keys []string
+		want any
+	}{
+		{[]string{"a"}, 1.0},
+		{[]string{"a_text:a"}, map[string]any{"a": "x"}},
+		{[]string{"a_text:a", "b"}, map[string]any{"a": "x", "b": true}},
+	} {
+		if got := item(c, k.keys); !reflect.DeepEqual(got, k.want) {
+			t.Errorf("item(%v) = %v, want %v", k.keys, got, k.want)
 		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, e := range v {
-			out[i] = drop(e, keys)
-		}
-		return out
 	}
-	return v
 }
 
-func caseName(c map[string]any) string {
-	if n, ok := c["note"].(string); ok {
-		return n
+func TestCaseFilesKeepNumberText(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "op.json")
+	if err := os.WriteFile(path, []byte(`{"operation": "op", "cases": [{"a": 1.10, "b": "1.10"}]}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	return fmt.Sprintf("%q", c["value"])
+	f := readCases(t, path)
+	if want := []map[string]any{{"a": json.Number("1.10"), "b": "1.10"}}; f.Operation != "op" || !reflect.DeepEqual(f.Cases, want) {
+		t.Errorf("got %#v", f)
+	}
 }
 
-func post(t *testing.T, url string, body any) (int, string, []byte) {
+type caseFile struct {
+	Operation string           `json:"operation"`
+	Echo      []string         `json:"echo"`
+	Cases     []map[string]any `json:"cases"`
+}
+
+func readCases(t *testing.T, path string) caseFile {
 	t.Helper()
-	b, _ := json.Marshal(body)
-	resp, err := http.Post(url, "application/json", bytes.NewReader(b))
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var f caseFile
+	if err := casejson.Decode(raw, &f); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return f
+}
+
+func testServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return serverWith(t, dataDir(t), gearkit.Config{})
+}
+
+func call(t *testing.T, url string, body any) (int, string, []byte) {
+	t.Helper()
+	code, ct, b, err := post(url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code, ct, b
+}
+
+func post(url string, body any) (int, string, []byte, error) {
+	b, _ := json.Marshal(body)
+	resp, err := http.Post(url, "application/json", bytes.NewReader(b))
+	if err != nil {
+		return 0, "", nil, err
+	}
 	defer func() { _ = resp.Body.Close() }()
-	out, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, resp.Header.Get("Content-Type"), out
+	out, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header.Get("Content-Type"), out, err
 }
 
 func TestManifestListsEveryOperation(t *testing.T) {
@@ -148,124 +177,368 @@ func TestManifestListsEveryOperation(t *testing.T) {
 	}
 }
 
-func TestCasesOverHTTP(t *testing.T) {
+func TestServes(t *testing.T) {
 	dir := dataDir(t)
-	for _, m := range loadModes {
-		t.Run(m.name, func(t *testing.T) { casesOverHTTP(t, serverWith(t, dir, m.c)) })
+	if len(paths(t)) == 0 {
+		if _, err := Open(dir, gearkit.Config{}); err == nil {
+			t.Fatal("the Gear starts without any operation in its contract")
+		}
+		return
+	}
+	s := serverWith(t, dir, gearkit.Config{})
+	resp, err := http.Get(s.URL + "/manifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if b, _ := io.ReadAll(resp.Body); !bytes.Equal(b, Manifest) {
+		t.Errorf("manifest: %s", b)
+	}
+	code, _, body, err := post(s.URL+"/nope", map[string]any{})
+	if err != nil || code != http.StatusNotFound || !strings.Contains(string(body), gearkit.CodeNotFound) {
+		t.Errorf("unknown path: %d %s %v", code, body, err)
 	}
 }
 
-func casesOverHTTP(t *testing.T, s *httptest.Server) {
+func caseFiles(t *testing.T) (map[string]string, []string) {
+	t.Helper()
 	paths := paths(t)
 	files, _ := filepath.Glob(filepath.Join("tests", "cases", "*.json"))
 	if len(files) != len(paths) {
 		t.Fatalf("%d case files for %d operations", len(files), len(paths))
 	}
+	return paths, files
+}
+
+// Every case runs with every unit loaded at start-up, the default (launchpad docs/platform/performance.md section 2).
+func TestCasesOverHTTP(t *testing.T) {
+	paths, files := caseFiles(t)
+	if len(files) == 0 {
+		return
+	}
+	s := serverWith(t, dataDir(t), gearkit.Config{})
 	for _, path := range files {
-		raw, _ := os.ReadFile(path)
-		var f struct {
-			Operation string           `json:"operation"`
-			Unchecked []string         `json:"unchecked"`
-			Cases     []map[string]any `json:"cases"`
+		for _, p := range caseProblems(s, paths, readCases(t, path), limits(t, paths)) {
+			t.Error(p)
 		}
-		if err := json.Unmarshal(raw, &f); err != nil {
-			t.Fatal(err)
+	}
+}
+
+// unitCase names, for every load unit New registers, one case that uses it: the file in tests/cases and the case's
+// note (launchpad docs/platform/performance.md section 2: one case per unit).
+var unitCase = map[string]struct{ file, note string }{
+	"qr":         {"encode-matrix.json", "qr version 1-M, numeric"},
+	"datamatrix": {"encode-matrix.json", "datamatrix 10x10, digit pairs"},
+	"aztec":      {"encode-matrix.json", "aztec compact 1"},
+	"hanxin":     {"encode-matrix.json", "hanxin version 1, numeric"},
+	"font":       {"encode-linear.json", "code128 drawn as SVG with its human readable text"},
+	"zxing":      {"read.json", "qr drawn at 3 pixels a module"},
+}
+
+// In the lazy mode each unit loads on its first use, and several requests using it first at once are safe
+// (launchpad docs/platform/performance.md section 2); gearcheck -race runs this under the race detector in CI.
+func TestLazyUnitsLoadOnFirstUse(t *testing.T) {
+	paths, _ := caseFiles(t)
+	dir := dataDir(t)
+	lazy := gearkit.LoadModes()["lazy"]
+	_, units, err := New(dir, lazy)
+	if len(paths) == 0 {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range units.Names() {
+		if _, ok := unitCase[u]; !ok {
+			t.Errorf("load unit %s has no case in unitCase", u)
 		}
-		batches := map[string][]map[string]any{}
-		var order []string
+	}
+	for u, c := range unitCase {
+		if !slices.Contains(units.Names(), u) {
+			t.Errorf("unitCase names %s, which is not a load unit", u)
+			continue
+		}
+		f := readCases(t, filepath.Join("tests", "cases", c.file))
+		f.Cases = slices.DeleteFunc(f.Cases, func(k map[string]any) bool { return k["note"] != c.note })
+		if len(f.Cases) == 0 {
+			t.Errorf("unit %s: no case noted %q in %s", u, c.note, c.file)
+			continue
+		}
+		lim := limits(t, paths)
+		t.Run(u, func(t *testing.T) {
+			for _, p := range caseProblems(serverWith(t, dir, lazy), paths, f, lim) {
+				t.Error(p)
+			}
+			s := serverWith(t, dir, lazy)
+			var wg sync.WaitGroup
+			problems := make([][]string, 8)
+			for i := range problems {
+				wg.Go(func() { problems[i] = caseProblems(s, paths, f, lim) })
+			}
+			wg.Wait()
+			for _, p := range slices.Concat(problems...) {
+				t.Error("concurrent first use: " + p)
+			}
+		})
+	}
+}
+
+func limits(t *testing.T, paths map[string]string) map[string]int {
+	t.Helper()
+	out := map[string]int{}
+	for op, path := range paths {
+		if in := batch[op]; in.field != "" {
+			out[op] = maxItems(t, path, in.field)
+		}
+	}
+	return out
+}
+
+func caseProblems(s *httptest.Server, paths map[string]string, f caseFile, limits map[string]int) []string {
+	in, ok := batch[f.Operation]
+	if !ok {
+		return []string{fmt.Sprintf("no batch field for %s", f.Operation)}
+	}
+	if in.field == "" {
+		var out []string
 		for _, c := range f.Cases {
-			key, _ := json.Marshal(params(c))
-			if _, ok := batches[string(key)]; !ok {
-				order = append(order, string(key))
+			code, _, body, err := post(s.URL+paths[f.Operation], c["request"])
+			var got map[string]any
+			if err != nil || code != http.StatusOK || casejson.Decode(body, &got) != nil {
+				out = append(out, fmt.Sprintf("%s: status %d %s %v", f.Operation, code, body, err))
+				continue
 			}
-			batches[string(key)] = append(batches[string(key)], c)
-		}
-		for _, key := range slices.Clone(order) {
-			for cs := batches[key]; len(cs) > 10; cs = cs[10:] {
-				batches[key] = cs[:10]
-				key += " "
-				order = append(order, key)
-				batches[key] = cs[10:]
+			if !casejson.Matches(got, c, nil, f.Echo) {
+				out = append(out, fmt.Sprintf("%s %v:\n got  %v\n want %v", f.Operation, c["note"], got, casejson.Expected(c, nil, f.Echo)))
 			}
 		}
-		for _, key := range order {
-			cases := batches[key]
-			req := params(cases[0])
-			values := []any{}
-			for _, c := range cases {
-				values = append(values, c["value"])
-			}
-			req["values"] = values
-			code, _, body := post(t, s.URL+paths[f.Operation], req)
-			if code != 200 {
-				t.Fatalf("%s: status %d %s", f.Operation, code, body)
-			}
-			var got struct{ Results []map[string]any }
-			if err := json.Unmarshal(body, &got); err != nil {
-				t.Fatal(err)
-			}
-			for i, c := range cases {
-				res, _ := drop(got.Results[i], f.Unchecked).(map[string]any)
-				if want := results(c, res); !reflect.DeepEqual(res, want) {
-					t.Errorf("%s %s:\n got  %v\n want %v", f.Operation, caseName(c), res, want)
-				}
+		return out
+	}
+	batches := map[string][]map[string]any{}
+	var order []string
+	for _, c := range f.Cases {
+		key, _ := json.Marshal(c["params"])
+		if _, ok := batches[string(key)]; !ok {
+			order = append(order, string(key))
+		}
+		batches[string(key)] = append(batches[string(key)], c)
+	}
+	var out []string
+	for _, key := range order {
+		for cases := range slices.Chunk(batches[key], limits[f.Operation]) {
+			out = append(out, batchProblems(s, paths[f.Operation], f, key, in.field, in.item, cases)...)
+		}
+	}
+	return out
+}
+
+func batchProblems(s *httptest.Server, path string, f caseFile, key, field string, keys []string, cases []map[string]any) []string {
+	req := map[string]any{}
+	if p, ok := cases[0]["params"].(map[string]any); ok {
+		maps.Copy(req, p)
+	}
+	items := []any{}
+	for _, c := range cases {
+		items = append(items, item(c, keys))
+	}
+	req[field] = items
+	code, _, body, err := post(s.URL+path, req)
+	if err != nil || code != http.StatusOK {
+		return []string{fmt.Sprintf("%s: status %d %s %v", f.Operation, code, body, err)}
+	}
+	var got struct{ Results []map[string]any }
+	if err := casejson.Decode(body, &got); err != nil {
+		return []string{fmt.Sprintf("%s: %v", f.Operation, err)}
+	}
+	if len(got.Results) != len(cases) {
+		return []string{fmt.Sprintf("%s %s: %d results for %d cases", f.Operation, key, len(got.Results), len(cases))}
+	}
+	var out []string
+	for i, c := range cases {
+		got.Results[i] = withoutNested(got.Results[i], f.Echo)
+		if !casejson.Matches(got.Results[i], c, keys, f.Echo) {
+			out = append(out, fmt.Sprintf("%s %v %v %v:\n got  %v\n want %v", f.Operation, c["note"], item(c, keys), c["params"], got.Results[i], casejson.Expected(c, keys, f.Echo)))
+		}
+	}
+	return out
+}
+
+// Each case says where its expected values come from (launchpad docs/platform/gears.md section 2.4): source is an
+// https URL of the outside source, or reference when the reference implementation in tests/make or the vectors
+// in tests/sources gave them. Fields the implementation echoes are listed in the file's echo and not compared.
+func TestCaseSources(t *testing.T) {
+	_, files := caseFiles(t)
+	_, errMake := os.Stat(filepath.Join("tests", "make"))
+	_, errSources := os.Stat(filepath.Join("tests", "sources"))
+	for _, path := range files {
+		f := readCases(t, path)
+		for i, c := range f.Cases {
+			switch src, _ := c["source"].(string); {
+			case strings.HasPrefix(src, "https://"):
+			case src == "reference" && (errMake == nil || errSources == nil):
+			case src == "reference":
+				t.Errorf("%s case %d (%v): source reference, but there is no tests/make or tests/sources", path, i, c["note"])
+			default:
+				t.Errorf("%s case %d (%v): source %q is neither an https URL nor reference", path, i, c["note"], c["source"])
 			}
 		}
 	}
 }
 
-func TestRejectedRequests(t *testing.T) {
-	s := testServer(t)
-	cases := []struct {
-		name, path string
-		body       any
-	}{
-		{"no values", "/linear/encode", map[string]any{"symbology": "code128"}},
-		{"no symbology", "/linear/encode", map[string]any{"values": []string{"A"}}},
-		{"unknown symbology", "/linear/encode", map[string]any{"symbology": "code93", "values": []string{"A"}}},
-		{"empty batch", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{}}},
-		{"too many", "/linear/encode", map[string]any{"symbology": "code128", "values": make([]string, 101)}},
-		{"too long", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{strings.Repeat("1", 257)}}},
-		{"height zero", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "height": 0}},
-		{"module_px too large", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"module_px": 41}}},
-		{"unknown format", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"formats": []string{"pdf"}}}},
-		{"colour not hex", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "black"}}},
-		{"low contrast", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "#D0D0D0"}}},
-		{"light on dark", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "#FFFFFF", "background": "#000000"}}},
-		{"not json", "/linear/encode", "{"},
-		{"matrix too long", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{strings.Repeat("1", 8001)}}},
-		{"qr ecc", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "ecc": "X"}},
-		{"datamatrix ecc", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "ecc": "M"}},
-		{"hanxin ecc", "/matrix/encode", map[string]any{"symbology": "hanxin", "values": []string{"A"}, "ecc": "L5"}},
-		{"pdf417 ecc", "/matrix/encode", map[string]any{"symbology": "pdf417", "values": []string{"A"}, "ecc": "9"}},
-		{"aztec ecc", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "ecc": "96"}},
-		{"qr size", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "size": "41"}},
-		{"datamatrix size", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "size": "11x11"}},
-		{"aztec size", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "size": "c5"}},
-		{"pdf417 size", "/matrix/encode", map[string]any{"symbology": "pdf417", "values": []string{"A"}, "size": "3"}},
-		{"hanxin mask", "/matrix/encode", map[string]any{"symbology": "hanxin", "values": []string{"A"}, "mask": 4}},
-		{"datamatrix mask", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "mask": 1}},
-		{"qr columns", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "columns": 3}},
-		{"qr shape", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "shape": "rectangle"}},
-		{"gs1 with eci", "/matrix/encode", map[string]any{"symbology": "gs1-qr", "values": []string{"(01)09520123456788"}, "eci": 26}},
-		{"gs1 hex", "/matrix/encode", map[string]any{"symbology": "gs1-datamatrix", "values": []string{"00"}, "input": "hex"}},
-		{"eci without character set", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "eci": 13}},
-		{"logo on aztec", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "logo": map[string]any{"image": logoPNG(t)}}},
-		{"logo not base64", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": "!!"}}},
-		{"logo not an image", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": "AAAA"}}},
-		{"logo size", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": logoPNG(t), "size": 41}}},
+// A generator in tests/make writes the case files it makes into the directory it is given, under the names they
+// have in tests/; they must equal the committed ones. It never calls the implementation under test (launchpad
+// docs/platform/gears.md section 2.4), which would write the implementation's output back as expected values.
+func TestGeneratedCasesAreCurrent(t *testing.T) {
+	if _, err := os.Stat(filepath.Join("tests", "make")); os.IsNotExist(err) {
+		return
 	}
-	for _, c := range cases {
-		code, ct, body := post(t, s.URL+c.path, c.body)
-		var p map[string]any
-		_ = json.Unmarshal(body, &p)
-		if code != 400 || ct != "application/problem+json" || p["code"] != gearkit.CodeInvalidRequest || p["retryable"] != false {
-			t.Errorf("%s: %d %s %s", c.name, code, ct, body)
+	deps, err := exec.Command("go", "list", "-deps", "-test=false", "./tests/make").Output()
+	if err != nil {
+		t.Fatalf("go list ./tests/make: %v", err)
+	}
+	const module = "github.com/ZhijieGears/barcode"
+	for _, d := range strings.Fields(string(deps)) {
+		if d == module || (strings.HasPrefix(d, module+"/") && !strings.HasPrefix(d, module+"/tests/make") && d != module+"/internal/casejson") {
+			t.Errorf("tests/make imports %s: generators do not call the implementation under test", d)
 		}
 	}
-	code, _, body := post(t, s.URL+"/nope", map[string]any{"values": []string{"x"}})
-	if code != 404 || !strings.Contains(string(body), gearkit.CodeNotFound) {
-		t.Errorf("unknown path: %d %s", code, body)
+	out := t.TempDir()
+	if b, err := exec.Command("go", "run", "./tests/make", out).CombinedOutput(); err != nil {
+		t.Fatalf("go run ./tests/make: %v\n%s", err, b)
+	}
+	made := 0
+	err = filepath.WalkDir(out, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(out, path)
+		made++
+		want, err := os.ReadFile(filepath.Join("tests", rel))
+		got, _ := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Errorf("tests/%s differs from what tests/make writes (%v): run go run ./tests/make tests and commit", rel, err)
+		}
+		return nil
+	})
+	if err != nil || made == 0 {
+		t.Errorf("tests/make wrote no files: %v", err)
+	}
+}
+
+// withoutNested drops the echoed fields inside the result too: the read results give each symbol's position, which
+// depends on the reader (read.json's echo); TestReadPositions checks it.
+func withoutNested(r map[string]any, echo []string) map[string]any {
+	var drop func(v any) any
+	drop = func(v any) any {
+		switch v := v.(type) {
+		case map[string]any:
+			out := map[string]any{}
+			for k, e := range v {
+				if !slices.Contains(echo, k) {
+					out[k] = drop(e)
+				}
+			}
+			return out
+		case []any:
+			out := make([]any, len(v))
+			for i, e := range v {
+				out[i] = drop(e)
+			}
+			return out
+		}
+		return v
+	}
+	m, _ := drop(r).(map[string]any)
+	return m
+}
+
+func maxItems(t *testing.T, path, field string) int {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("contract", "openapi.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	at := func(v any, keys ...string) any {
+		for _, k := range keys {
+			m, _ := v.(map[string]any)
+			v = m[k]
+			if r, _ := v.(map[string]any); r != nil {
+				if ref, ok := r["$ref"].(string); ok {
+					v = doc
+					for _, part := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+						m, _ := v.(map[string]any)
+						v = m[part]
+					}
+				}
+			}
+		}
+		return v
+	}
+	n, ok := at(doc, "paths", path, "post", "requestBody", "content", "application/json", "schema", "properties", field, "maxItems").(int)
+	if !ok {
+		return math.MaxInt
+	}
+	return n
+}
+
+var rejected = []struct {
+	name, path string
+	body       any
+}{
+	{"no values", "/linear/encode", map[string]any{"symbology": "code128"}},
+	{"no symbology", "/linear/encode", map[string]any{"values": []string{"A"}}},
+	{"unknown symbology", "/linear/encode", map[string]any{"symbology": "code93", "values": []string{"A"}}},
+	{"empty batch", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{}}},
+	{"too many", "/linear/encode", map[string]any{"symbology": "code128", "values": make([]string, 101)}},
+	{"too long", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{strings.Repeat("1", 257)}}},
+	{"height zero", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "height": 0}},
+	{"module_px too large", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"module_px": 41}}},
+	{"unknown format", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"formats": []string{"pdf"}}}},
+	{"colour not hex", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "black"}}},
+	{"low contrast", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "#D0D0D0"}}},
+	{"light on dark", "/linear/encode", map[string]any{"symbology": "code128", "values": []string{"A"}, "render": map[string]any{"color": "#FFFFFF", "background": "#000000"}}},
+	{"not json", "/linear/encode", "{"},
+	{"matrix too long", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{strings.Repeat("1", 8001)}}},
+	{"qr ecc", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "ecc": "X"}},
+	{"datamatrix ecc", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "ecc": "M"}},
+	{"hanxin ecc", "/matrix/encode", map[string]any{"symbology": "hanxin", "values": []string{"A"}, "ecc": "L5"}},
+	{"pdf417 ecc", "/matrix/encode", map[string]any{"symbology": "pdf417", "values": []string{"A"}, "ecc": "9"}},
+	{"aztec ecc", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "ecc": "96"}},
+	{"qr size", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "size": "41"}},
+	{"datamatrix size", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "size": "11x11"}},
+	{"aztec size", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "size": "c5"}},
+	{"pdf417 size", "/matrix/encode", map[string]any{"symbology": "pdf417", "values": []string{"A"}, "size": "3"}},
+	{"hanxin mask", "/matrix/encode", map[string]any{"symbology": "hanxin", "values": []string{"A"}, "mask": 4}},
+	{"datamatrix mask", "/matrix/encode", map[string]any{"symbology": "datamatrix", "values": []string{"A"}, "mask": 1}},
+	{"qr columns", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "columns": 3}},
+	{"qr shape", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "shape": "rectangle"}},
+	{"gs1 with eci", "/matrix/encode", map[string]any{"symbology": "gs1-qr", "values": []string{"(01)09520123456788"}, "eci": 26}},
+	{"gs1 hex", "/matrix/encode", map[string]any{"symbology": "gs1-datamatrix", "values": []string{"00"}, "input": "hex"}},
+	{"eci without character set", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "eci": 13}},
+	{"logo on aztec", "/matrix/encode", map[string]any{"symbology": "aztec", "values": []string{"A"}, "logo": map[string]any{"image": logoPNG()}}},
+	{"logo not base64", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": "!!"}}},
+	{"logo not an image", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": "AAAA"}}},
+	{"logo size", "/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}, "logo": map[string]any{"image": logoPNG(), "size": 41}}},
+	{"read: no values", "/read", map[string]any{}},
+	{"read: empty batch", "/read", map[string]any{"values": []string{}}},
+	{"read: too many", "/read", map[string]any{"values": make([]string, 11)}},
+	{"read: unknown symbology", "/read", map[string]any{"values": []string{"AAAA"}, "symbologies": []string{"hanxin"}}},
+	{"read: repeated symbology", "/read", map[string]any{"values": []string{"AAAA"}, "symbologies": []string{"qr", "qr"}}},
+}
+
+func TestRejectedRequests(t *testing.T) {
+	server := sync.OnceValue(func() *httptest.Server { return serverWith(t, dataDir(t), gearkit.Config{}) })
+	for _, c := range rejected {
+		code, ct, body, err := post(server().URL+c.path, c.body)
+		var p map[string]any
+		_ = json.Unmarshal(body, &p)
+		if err != nil || code != http.StatusBadRequest || ct != "application/problem+json" || p["code"] != gearkit.CodeInvalidRequest || p["retryable"] != false {
+			t.Errorf("%s: %d %s %s", c.name, code, ct, body)
+		}
 	}
 }
 
@@ -278,7 +551,7 @@ type rendered struct {
 
 func render(t *testing.T, s *httptest.Server, path string, req map[string]any) rendered {
 	t.Helper()
-	code, _, body := post(t, s.URL+path, req)
+	code, _, body := call(t, s.URL+path, req)
 	var got struct{ Results []rendered }
 	if err := json.Unmarshal(body, &got); code != 200 || err != nil || len(got.Results) != 1 {
 		t.Fatalf("%d %s", code, body)
@@ -362,15 +635,14 @@ func itoa(n int) string {
 	return string(b)
 }
 
-func logoPNG(t *testing.T) string {
-	t.Helper()
+func logoPNG() string {
 	img := image.NewRGBA(image.Rect(0, 0, 20, 10))
 	for i := range img.Pix {
 		img.Pix[i] = []byte{0xC0, 0x20, 0x20, 0xFF}[i%4]
 	}
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
 	return base64.StdEncoding.EncodeToString(b.Bytes())
 }
@@ -386,7 +658,7 @@ type matrixRendered struct {
 
 func renderMatrix(t *testing.T, s *httptest.Server, req map[string]any) matrixRendered {
 	t.Helper()
-	code, _, body := post(t, s.URL+"/matrix/encode", req)
+	code, _, body := call(t, s.URL+"/matrix/encode", req)
 	var got struct{ Results []matrixRendered }
 	if err := json.Unmarshal(body, &got); code != 200 || err != nil || len(got.Results) != 1 {
 		t.Fatalf("%d %s", code, body)
@@ -442,7 +714,7 @@ func TestLogoIsDrawnOverTheCentreWithinTheErrorBudget(t *testing.T) {
 	req := func(size int) map[string]any {
 		return map[string]any{
 			"symbology": "qr", "values": []string{value}, "ecc": "H",
-			"logo":   map[string]any{"image": logoPNG(t), "size": size},
+			"logo":   map[string]any{"image": logoPNG(), "size": size},
 			"render": map[string]any{"formats": []string{"svg", "png"}, "module_px": 4},
 		}
 	}
