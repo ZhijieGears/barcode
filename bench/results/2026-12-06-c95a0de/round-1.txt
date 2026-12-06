@@ -1,0 +1,281 @@
+# power profile: performance (was performance)
+# go version go1.27.4 linux/amd64; 12th Gen Intel(R) Core(TM) i5-12450H; 7.0.0-42-generic
+# commit c95a0de; 2026-12-06T09:10:45Z
+# parts: Code 39, ITF, QR, Data Matrix, PDF417, Aztec, 模糊, 倾斜, 反光, 一图多码, 实拍照片; load: true; round 1 of 2
+goos: linux
+goarch: amd64
+pkg: github.com/ZhijieGears/barcode/bench/compare
+cpu: 12th Gen Intel(R) Core(TM) i5-12450H
+BenchmarkParts/Code_39/c0-12      	  288670	       860.8 B/value	         7.600 allocs/value	      1162 cpu-ns/value	       927.6 ns/value
+BenchmarkParts/Code_39/c0-12      	  283263	       860.8 B/value	         7.600 allocs/value	      1151 cpu-ns/value	       883.2 ns/value
+BenchmarkParts/Code_39/c0-12      	  310718	       860.8 B/value	         7.600 allocs/value	      1165 cpu-ns/value	       887.3 ns/value
+BenchmarkParts/Code_39/c0-12      	  272716	       860.8 B/value	         7.600 allocs/value	      1149 cpu-ns/value	       873.7 ns/value
+BenchmarkParts/Code_39/c0-12      	  257760	       860.8 B/value	         7.600 allocs/value	      1184 cpu-ns/value	       902.0 ns/value
+BenchmarkParts/Code_39/c1-12      	  141199	       744.0 B/value	        10.20 allocs/value	      1877 cpu-ns/value	      1657 ns/value
+BenchmarkParts/Code_39/c1-12      	  135216	       744.0 B/value	        10.20 allocs/value	      1868 cpu-ns/value	      1647 ns/value
+BenchmarkParts/Code_39/c1-12      	  154684	       744.0 B/value	        10.20 allocs/value	      1851 cpu-ns/value	      1635 ns/value
+BenchmarkParts/Code_39/c1-12      	  133200	       744.0 B/value	        10.20 allocs/value	      1915 cpu-ns/value	      1674 ns/value
+BenchmarkParts/Code_39/c1-12      	  157464	       744.0 B/value	        10.20 allocs/value	      1864 cpu-ns/value	      1626 ns/value
+BenchmarkParts/Code_39/c2-12      	  207218	       313.6 B/value	         4.800 allocs/value	      1445 cpu-ns/value	      1343 ns/value
+BenchmarkParts/Code_39/c2-12      	  154052	       313.6 B/value	         4.800 allocs/value	      1449 cpu-ns/value	      1348 ns/value
+BenchmarkParts/Code_39/c2-12      	  185779	       313.6 B/value	         4.800 allocs/value	      1423 cpu-ns/value	      1319 ns/value
+BenchmarkParts/Code_39/c2-12      	  202521	       313.6 B/value	         4.800 allocs/value	      1425 cpu-ns/value	      1322 ns/value
+BenchmarkParts/Code_39/c2-12      	  159313	       313.6 B/value	         4.800 allocs/value	      1458 cpu-ns/value	      1402 ns/value
+BenchmarkParts/Code_39/c3-12      	   32906	       259.2 B/value	         3.000 allocs/value	      7387 cpu-ns/value	      7260 ns/value
+BenchmarkParts/Code_39/c3-12      	   34191	       259.2 B/value	         3.000 allocs/value	      7104 cpu-ns/value	      6978 ns/value
+BenchmarkParts/Code_39/c3-12      	   33816	       259.2 B/value	         3.000 allocs/value	      7040 cpu-ns/value	      6914 ns/value
+BenchmarkParts/Code_39/c3-12      	   33698	       259.2 B/value	         3.000 allocs/value	      7316 cpu-ns/value	      7196 ns/value
+BenchmarkParts/Code_39/c3-12      	   34232	       259.2 B/value	         3.000 allocs/value	      7027 cpu-ns/value	      6897 ns/value
+BenchmarkParts/ITF/c0-12          	  358159	       546.7 B/value	         7.000 allocs/value	       708.0 cpu-ns/value	       538.7 ns/value
+BenchmarkParts/ITF/c0-12          	  329816	       546.7 B/value	         7.000 allocs/value	       690.5 cpu-ns/value	       527.8 ns/value
+BenchmarkParts/ITF/c0-12          	  430514	       546.7 B/value	         7.000 allocs/value	       714.7 cpu-ns/value	       532.1 ns/value
+BenchmarkParts/ITF/c0-12          	  420981	       546.7 B/value	         7.000 allocs/value	       699.9 cpu-ns/value	       528.9 ns/value
+BenchmarkParts/ITF/c0-12          	  398769	       546.7 B/value	         7.000 allocs/value	       674.9 cpu-ns/value	       506.3 ns/value
+BenchmarkParts/ITF/c1-12          	   66708	       664.7 B/value	         9.167 allocs/value	      3459 cpu-ns/value	      3242 ns/value
+BenchmarkParts/ITF/c1-12          	   65778	       664.7 B/value	         9.167 allocs/value	      3530 cpu-ns/value	      3408 ns/value
+BenchmarkParts/ITF/c1-12          	   62940	       664.7 B/value	         9.167 allocs/value	      3388 cpu-ns/value	      3175 ns/value
+BenchmarkParts/ITF/c1-12          	   61294	       664.7 B/value	         9.167 allocs/value	      3331 cpu-ns/value	      3122 ns/value
+BenchmarkParts/ITF/c1-12          	   60540	       664.7 B/value	         9.167 allocs/value	      3428 cpu-ns/value	      3219 ns/value
+BenchmarkParts/ITF/c2-12          	  274414	       204.0 B/value	         4.000 allocs/value	       701.4 cpu-ns/value	       641.6 ns/value
+BenchmarkParts/ITF/c2-12          	  287830	       204.0 B/value	         4.000 allocs/value	       689.4 cpu-ns/value	       629.4 ns/value
+BenchmarkParts/ITF/c2-12          	  303001	       204.0 B/value	         4.000 allocs/value	       704.2 cpu-ns/value	       643.9 ns/value
+BenchmarkParts/ITF/c2-12          	  285188	       204.0 B/value	         4.000 allocs/value	       680.7 cpu-ns/value	       622.2 ns/value
+BenchmarkParts/ITF/c2-12          	  332476	       204.0 B/value	         4.000 allocs/value	       698.9 cpu-ns/value	       637.1 ns/value
+BenchmarkParts/ITF/c3-12          	   45478	       176.0 B/value	         3.000 allocs/value	      4586 cpu-ns/value	      4497 ns/value
+BenchmarkParts/ITF/c3-12          	   44292	       176.0 B/value	         3.000 allocs/value	      4574 cpu-ns/value	      4509 ns/value
+BenchmarkParts/ITF/c3-12          	   47798	       176.0 B/value	         3.000 allocs/value	      4185 cpu-ns/value	      4106 ns/value
+BenchmarkParts/ITF/c3-12          	   49279	       176.0 B/value	         3.000 allocs/value	      4177 cpu-ns/value	      4102 ns/value
+BenchmarkParts/ITF/c3-12          	   46788	       176.0 B/value	         3.000 allocs/value	      4305 cpu-ns/value	      4228 ns/value
+BenchmarkParts/QR/c0-12           	    2592	     39250 B/value	        50.11 allocs/value	     59717 cpu-ns/value	     47227 ns/value
+BenchmarkParts/QR/c0-12           	    2972	     39250 B/value	        50.11 allocs/value	     59614 cpu-ns/value	     47104 ns/value
+BenchmarkParts/QR/c0-12           	    2787	     39250 B/value	        50.11 allocs/value	     60791 cpu-ns/value	     47725 ns/value
+BenchmarkParts/QR/c0-12           	    2624	     39250 B/value	        50.11 allocs/value	     61191 cpu-ns/value	     48352 ns/value
+BenchmarkParts/QR/c0-12           	    2498	     39250 B/value	        50.11 allocs/value	     61145 cpu-ns/value	     47791 ns/value
+BenchmarkParts/QR/c1-12           	      99	     60953 B/value	       405.0 allocs/value	   1425388 cpu-ns/value	   1320108 ns/value
+BenchmarkParts/QR/c1-12           	      97	     60939 B/value	       404.9 allocs/value	   1384253 cpu-ns/value	   1278540 ns/value
+BenchmarkParts/QR/c1-12           	     100	     60945 B/value	       405.0 allocs/value	   1388909 cpu-ns/value	   1279308 ns/value
+BenchmarkParts/QR/c1-12           	     100	     60937 B/value	       404.9 allocs/value	   1379837 cpu-ns/value	   1273504 ns/value
+BenchmarkParts/QR/c1-12           	     100	     60960 B/value	       405.0 allocs/value	   1349907 cpu-ns/value	   1242831 ns/value
+BenchmarkParts/QR/c2-12           	     411	    115674 B/value	      2988 allocs/value	    352362 cpu-ns/value	    317520 ns/value
+BenchmarkParts/QR/c2-12           	     411	    115674 B/value	      2988 allocs/value	    359052 cpu-ns/value	    323187 ns/value
+BenchmarkParts/QR/c2-12           	     380	    115674 B/value	      2988 allocs/value	    368739 cpu-ns/value	    330316 ns/value
+BenchmarkParts/QR/c2-12           	     403	    115674 B/value	      2988 allocs/value	    362848 cpu-ns/value	    325743 ns/value
+BenchmarkParts/QR/c2-12           	     418	    115674 B/value	      2988 allocs/value	    358904 cpu-ns/value	    321683 ns/value
+BenchmarkParts/QR/c3-12           	     588	     56722 B/value	      1182 allocs/value	    667094 cpu-ns/value	    223982 ns/value
+BenchmarkParts/QR/c3-12           	     573	     56691 B/value	      1182 allocs/value	    650518 cpu-ns/value	    222423 ns/value
+BenchmarkParts/QR/c3-12           	     608	     56684 B/value	      1182 allocs/value	    659970 cpu-ns/value	    220088 ns/value
+BenchmarkParts/QR/c3-12           	     585	     56689 B/value	      1182 allocs/value	    652303 cpu-ns/value	    219148 ns/value
+BenchmarkParts/QR/c3-12           	     589	     56679 B/value	      1182 allocs/value	    665165 cpu-ns/value	    222445 ns/value
+BenchmarkParts/QR/c4-12           	     426	     77129 B/value	       608.5 allocs/value	    346290 cpu-ns/value	    314266 ns/value
+BenchmarkParts/QR/c4-12           	     430	     77128 B/value	       608.5 allocs/value	    344353 cpu-ns/value	    310653 ns/value
+BenchmarkParts/QR/c4-12           	     412	     77131 B/value	       608.5 allocs/value	    358306 cpu-ns/value	    324101 ns/value
+BenchmarkParts/QR/c4-12           	     408	     77130 B/value	       608.5 allocs/value	    355271 cpu-ns/value	    320815 ns/value
+BenchmarkParts/QR/c4-12           	     402	     77129 B/value	       608.5 allocs/value	    347407 cpu-ns/value	    313770 ns/value
+BenchmarkParts/QR/c5-12           	     806	      1767 B/value	        29.67 allocs/value	    168144 cpu-ns/value	    166084 ns/value
+BenchmarkParts/QR/c5-12           	     801	      1767 B/value	        29.67 allocs/value	    167318 cpu-ns/value	    165172 ns/value
+BenchmarkParts/QR/c5-12           	     806	      1767 B/value	        29.67 allocs/value	    167219 cpu-ns/value	    164752 ns/value
+BenchmarkParts/QR/c5-12           	     808	      1767 B/value	        29.67 allocs/value	    167833 cpu-ns/value	    165503 ns/value
+BenchmarkParts/QR/c5-12           	     816	      1767 B/value	        29.67 allocs/value	    167572 cpu-ns/value	    165156 ns/value
+BenchmarkParts/Data_Matrix/c0-12  	    2935	     26404 B/value	        51.76 allocs/value	     42372 cpu-ns/value	     29257 ns/value
+BenchmarkParts/Data_Matrix/c0-12  	    3122	     26404 B/value	        51.76 allocs/value	     42926 cpu-ns/value	     29617 ns/value
+BenchmarkParts/Data_Matrix/c0-12  	    2907	     26404 B/value	        51.76 allocs/value	     43280 cpu-ns/value	     29632 ns/value
+BenchmarkParts/Data_Matrix/c0-12  	    3122	     26404 B/value	        51.76 allocs/value	     43476 cpu-ns/value	     29985 ns/value
+BenchmarkParts/Data_Matrix/c0-12  	    3160	     26405 B/value	        51.76 allocs/value	     43273 cpu-ns/value	     29340 ns/value
+BenchmarkParts/Data_Matrix/c1-12  	    1116	    163597 B/value	       561.9 allocs/value	    160048 cpu-ns/value	     78160 ns/value
+BenchmarkParts/Data_Matrix/c1-12  	    1198	    163597 B/value	       561.8 allocs/value	    160365 cpu-ns/value	     77566 ns/value
+BenchmarkParts/Data_Matrix/c1-12  	    1176	    163597 B/value	       561.9 allocs/value	    160183 cpu-ns/value	     77623 ns/value
+BenchmarkParts/Data_Matrix/c1-12  	    1118	    163597 B/value	       561.9 allocs/value	    161685 cpu-ns/value	     78383 ns/value
+BenchmarkParts/Data_Matrix/c1-12  	    1158	    163597 B/value	       561.9 allocs/value	    169442 cpu-ns/value	     81500 ns/value
+BenchmarkParts/Data_Matrix/c2-12  	    4987	      3397 B/value	        39.01 allocs/value	     20186 cpu-ns/value	     18744 ns/value
+BenchmarkParts/Data_Matrix/c2-12  	    4732	      3397 B/value	        39.01 allocs/value	     19933 cpu-ns/value	     18572 ns/value
+BenchmarkParts/Data_Matrix/c2-12  	    4324	      3397 B/value	        39.01 allocs/value	     20114 cpu-ns/value	     18713 ns/value
+BenchmarkParts/Data_Matrix/c2-12  	    4622	      3397 B/value	        39.01 allocs/value	     20144 cpu-ns/value	     18767 ns/value
+BenchmarkParts/Data_Matrix/c2-12  	    4633	      3397 B/value	        39.01 allocs/value	     20183 cpu-ns/value	     18720 ns/value
+BenchmarkParts/Data_Matrix/c3-12  	    1838	      1610 B/value	        25.85 allocs/value	     52106 cpu-ns/value	     51092 ns/value
+BenchmarkParts/Data_Matrix/c3-12  	    1831	      1610 B/value	        25.85 allocs/value	     52170 cpu-ns/value	     51151 ns/value
+BenchmarkParts/Data_Matrix/c3-12  	    1806	      1610 B/value	        25.85 allocs/value	     53895 cpu-ns/value	     52738 ns/value
+BenchmarkParts/Data_Matrix/c3-12  	    1851	      1610 B/value	        25.85 allocs/value	     49842 cpu-ns/value	     48827 ns/value
+BenchmarkParts/Data_Matrix/c3-12  	    1899	      1610 B/value	        25.85 allocs/value	     50624 cpu-ns/value	     49589 ns/value
+BenchmarkParts/PDF417/c0-12       	    4782	     21888 B/value	        77.61 allocs/value	     33027 cpu-ns/value	     21822 ns/value
+BenchmarkParts/PDF417/c0-12       	    5182	     21888 B/value	        77.61 allocs/value	     33506 cpu-ns/value	     21879 ns/value
+BenchmarkParts/PDF417/c0-12       	    4958	     21888 B/value	        77.61 allocs/value	     33516 cpu-ns/value	     21932 ns/value
+BenchmarkParts/PDF417/c0-12       	    4534	     21888 B/value	        77.61 allocs/value	     33332 cpu-ns/value	     22024 ns/value
+BenchmarkParts/PDF417/c0-12       	    5002	     21888 B/value	        77.60 allocs/value	     32936 cpu-ns/value	     22334 ns/value
+BenchmarkParts/PDF417/c1-12       	    6705	      8223 B/value	        76.82 allocs/value	     17815 cpu-ns/value	     14553 ns/value
+BenchmarkParts/PDF417/c1-12       	    6998	      8223 B/value	        76.82 allocs/value	     18142 cpu-ns/value	     14917 ns/value
+BenchmarkParts/PDF417/c1-12       	    7124	      8223 B/value	        76.82 allocs/value	     16766 cpu-ns/value	     13563 ns/value
+BenchmarkParts/PDF417/c1-12       	    8589	      8223 B/value	        76.82 allocs/value	     16918 cpu-ns/value	     13858 ns/value
+BenchmarkParts/PDF417/c1-12       	    8203	      8223 B/value	        76.82 allocs/value	     16776 cpu-ns/value	     13727 ns/value
+BenchmarkParts/PDF417/c2-12       	    1605	      1912 B/value	        12.91 allocs/value	     62966 cpu-ns/value	     61801 ns/value
+BenchmarkParts/PDF417/c2-12       	    1778	      1912 B/value	        12.91 allocs/value	     62568 cpu-ns/value	     61313 ns/value
+BenchmarkParts/PDF417/c2-12       	    1701	      1912 B/value	        12.91 allocs/value	     62289 cpu-ns/value	     61089 ns/value
+BenchmarkParts/PDF417/c2-12       	    1789	      1912 B/value	        12.91 allocs/value	     62165 cpu-ns/value	     60974 ns/value
+BenchmarkParts/PDF417/c2-12       	    1776	      1912 B/value	        12.91 allocs/value	     62637 cpu-ns/value	     61352 ns/value
+BenchmarkParts/Aztec/c0-12        	    2744	     36022 B/value	        37.82 allocs/value	     52747 cpu-ns/value	     37376 ns/value
+BenchmarkParts/Aztec/c0-12        	    2677	     36022 B/value	        37.82 allocs/value	     53745 cpu-ns/value	     38251 ns/value
+BenchmarkParts/Aztec/c0-12        	    2899	     36022 B/value	        37.82 allocs/value	     52884 cpu-ns/value	     37971 ns/value
+BenchmarkParts/Aztec/c0-12        	    2703	     36022 B/value	        37.82 allocs/value	     52852 cpu-ns/value	     38015 ns/value
+BenchmarkParts/Aztec/c0-12        	    2816	     36022 B/value	        37.82 allocs/value	     52098 cpu-ns/value	     37340 ns/value
+BenchmarkParts/Aztec/c1-12        	     940	    228957 B/value	      1108 allocs/value	    247068 cpu-ns/value	    116835 ns/value
+BenchmarkParts/Aztec/c1-12        	     924	    228958 B/value	      1108 allocs/value	    247295 cpu-ns/value	    116319 ns/value
+BenchmarkParts/Aztec/c1-12        	     937	    228958 B/value	      1108 allocs/value	    247822 cpu-ns/value	    116615 ns/value
+BenchmarkParts/Aztec/c1-12        	     762	    228957 B/value	      1108 allocs/value	    251357 cpu-ns/value	    119485 ns/value
+BenchmarkParts/Aztec/c1-12        	     934	    228957 B/value	      1108 allocs/value	    244833 cpu-ns/value	    114857 ns/value
+BenchmarkParts/Aztec/c2-12        	    3679	      1596 B/value	        26.82 allocs/value	     29839 cpu-ns/value	     29028 ns/value
+BenchmarkParts/Aztec/c2-12        	    3720	      1596 B/value	        26.82 allocs/value	     29542 cpu-ns/value	     28815 ns/value
+BenchmarkParts/Aztec/c2-12        	    3766	      1596 B/value	        26.82 allocs/value	     29727 cpu-ns/value	     28988 ns/value
+BenchmarkParts/Aztec/c2-12        	    3754	      1596 B/value	        26.82 allocs/value	     29536 cpu-ns/value	     28766 ns/value
+BenchmarkParts/Aztec/c2-12        	    3757	      1596 B/value	        26.82 allocs/value	     29786 cpu-ns/value	     29050 ns/value
+BenchmarkParts/模糊/c0-12           	       2	   2291891 B/value	      9142 allocs/value	  10625287 cpu-ns/value	  10455642 ns/value
+BenchmarkParts/模糊/c0-12           	       2	   2291891 B/value	      9141 allocs/value	  10663051 cpu-ns/value	  10489983 ns/value
+BenchmarkParts/模糊/c0-12           	       2	   2291894 B/value	      9142 allocs/value	  10615978 cpu-ns/value	  10450941 ns/value
+BenchmarkParts/模糊/c0-12           	       2	   2291890 B/value	      9141 allocs/value	  10632154 cpu-ns/value	  10459703 ns/value
+BenchmarkParts/模糊/c0-12           	       2	   2291890 B/value	      9141 allocs/value	  10613301 cpu-ns/value	  10452595 ns/value
+BenchmarkParts/模糊/c1-12           	       2	   2524034 B/value	       237.1 allocs/value	   9790235 cpu-ns/value	   9565171 ns/value
+BenchmarkParts/模糊/c1-12           	       2	   2524034 B/value	       237.1 allocs/value	   9784794 cpu-ns/value	   9576352 ns/value
+BenchmarkParts/模糊/c1-12           	       2	   2524034 B/value	       237.1 allocs/value	   9862140 cpu-ns/value	   9573564 ns/value
+BenchmarkParts/模糊/c1-12           	       2	   2524034 B/value	       237.1 allocs/value	   9788287 cpu-ns/value	   9550033 ns/value
+BenchmarkParts/模糊/c1-12           	       2	   2524034 B/value	       237.1 allocs/value	   9822088 cpu-ns/value	   9584804 ns/value
+BenchmarkParts/模糊/c2-12           	       4	       263.8 B/value	         5.941 allocs/value	   4414835 cpu-ns/value	   4356920 ns/value
+BenchmarkParts/模糊/c2-12           	       4	       263.8 B/value	         5.941 allocs/value	   4418217 cpu-ns/value	   4368172 ns/value
+BenchmarkParts/模糊/c2-12           	       4	       263.8 B/value	         5.941 allocs/value	   4398941 cpu-ns/value	   4358456 ns/value
+BenchmarkParts/模糊/c2-12           	       4	       263.8 B/value	         5.941 allocs/value	   4410438 cpu-ns/value	   4368530 ns/value
+BenchmarkParts/模糊/c2-12           	       4	       263.8 B/value	         5.941 allocs/value	   4447026 cpu-ns/value	   4407610 ns/value
+BenchmarkParts/倾斜/c0-12           	       2	   2586913 B/value	     13496 allocs/value	  14046206 cpu-ns/value	  13871252 ns/value
+BenchmarkParts/倾斜/c0-12           	       2	   2586917 B/value	     13496 allocs/value	  14064353 cpu-ns/value	  13886661 ns/value
+BenchmarkParts/倾斜/c0-12           	       2	   2586920 B/value	     13496 allocs/value	  14086890 cpu-ns/value	  13915005 ns/value
+BenchmarkParts/倾斜/c0-12           	       2	   2586921 B/value	     13496 allocs/value	  14099993 cpu-ns/value	  13920901 ns/value
+BenchmarkParts/倾斜/c0-12           	       2	   2586919 B/value	     13496 allocs/value	  14041669 cpu-ns/value	  13871047 ns/value
+BenchmarkParts/倾斜/c1-12           	       2	   2180659 B/value	       204.8 allocs/value	  10561779 cpu-ns/value	  10332899 ns/value
+BenchmarkParts/倾斜/c1-12           	       2	   2180660 B/value	       204.8 allocs/value	  10586360 cpu-ns/value	  10341176 ns/value
+BenchmarkParts/倾斜/c1-12           	       2	   2180659 B/value	       204.8 allocs/value	  10599706 cpu-ns/value	  10389964 ns/value
+BenchmarkParts/倾斜/c1-12           	       2	   2180659 B/value	       204.8 allocs/value	  10651360 cpu-ns/value	  10402895 ns/value
+BenchmarkParts/倾斜/c1-12           	       2	   2180659 B/value	       204.8 allocs/value	  10637147 cpu-ns/value	  10426858 ns/value
+BenchmarkParts/倾斜/c2-12           	       4	       247.1 B/value	         5.088 allocs/value	   4596206 cpu-ns/value	   4547458 ns/value
+BenchmarkParts/倾斜/c2-12           	       4	       247.1 B/value	         5.088 allocs/value	   4606868 cpu-ns/value	   4569098 ns/value
+BenchmarkParts/倾斜/c2-12           	       4	       247.1 B/value	         5.088 allocs/value	   4634040 cpu-ns/value	   4581130 ns/value
+BenchmarkParts/倾斜/c2-12           	       4	       247.1 B/value	         5.088 allocs/value	   4586625 cpu-ns/value	   4553302 ns/value
+BenchmarkParts/倾斜/c2-12           	       4	       247.1 B/value	         5.088 allocs/value	   4616757 cpu-ns/value	   4566399 ns/value
+BenchmarkParts/反光/c0-12           	       2	   2350200 B/value	      9899 allocs/value	  11072324 cpu-ns/value	  10908028 ns/value
+BenchmarkParts/反光/c0-12           	       2	   2350201 B/value	      9899 allocs/value	  11158904 cpu-ns/value	  10997346 ns/value
+BenchmarkParts/反光/c0-12           	       2	   2350204 B/value	      9899 allocs/value	  11130735 cpu-ns/value	  10961608 ns/value
+BenchmarkParts/反光/c0-12           	       2	   2350203 B/value	      9899 allocs/value	  11114125 cpu-ns/value	  10951395 ns/value
+BenchmarkParts/反光/c0-12           	       2	   2350198 B/value	      9899 allocs/value	  11106794 cpu-ns/value	  10944887 ns/value
+BenchmarkParts/反光/c1-12           	       2	   2167120 B/value	       205.2 allocs/value	   9126243 cpu-ns/value	   8986777 ns/value
+BenchmarkParts/反光/c1-12           	       2	   2167120 B/value	       205.2 allocs/value	   9110816 cpu-ns/value	   8939109 ns/value
+BenchmarkParts/反光/c1-12           	       2	   2447540 B/value	       205.2 allocs/value	   9261250 cpu-ns/value	   9041850 ns/value
+BenchmarkParts/反光/c1-12           	       2	   2447540 B/value	       205.2 allocs/value	   9303544 cpu-ns/value	   9083578 ns/value
+BenchmarkParts/反光/c1-12           	       2	   2447540 B/value	       205.2 allocs/value	   9229221 cpu-ns/value	   9063175 ns/value
+BenchmarkParts/反光/c2-12           	       4	       336.0 B/value	         7.000 allocs/value	   4083147 cpu-ns/value	   4018329 ns/value
+BenchmarkParts/反光/c2-12           	       4	       336.0 B/value	         7.000 allocs/value	   4066522 cpu-ns/value	   4010427 ns/value
+BenchmarkParts/反光/c2-12           	       4	       336.0 B/value	         7.000 allocs/value	   4045952 cpu-ns/value	   3996552 ns/value
+BenchmarkParts/反光/c2-12           	       4	       336.0 B/value	         7.000 allocs/value	   4055548 cpu-ns/value	   4002240 ns/value
+BenchmarkParts/反光/c2-12           	       4	       336.0 B/value	         7.000 allocs/value	   4053004 cpu-ns/value	   4003909 ns/value
+BenchmarkParts/一图多码/c0-12         	       3	   6498772 B/value	      9122 allocs/value	  21302118 cpu-ns/value	  20903946 ns/value
+BenchmarkParts/一图多码/c0-12         	       3	   6498770 B/value	      9122 allocs/value	  21010863 cpu-ns/value	  20615246 ns/value
+BenchmarkParts/一图多码/c0-12         	       3	   6498762 B/value	      9122 allocs/value	  21348314 cpu-ns/value	  20922999 ns/value
+BenchmarkParts/一图多码/c0-12         	       3	   6498764 B/value	      9122 allocs/value	  21165392 cpu-ns/value	  20766449 ns/value
+BenchmarkParts/一图多码/c0-12         	       3	   6498764 B/value	      9122 allocs/value	  21401745 cpu-ns/value	  21007689 ns/value
+BenchmarkParts/一图多码/c1-12         	       2	   9526181 B/value	       789.3 allocs/value	  30163971 cpu-ns/value	  29444213 ns/value
+BenchmarkParts/一图多码/c1-12         	       2	   9526178 B/value	       789.3 allocs/value	  30543265 cpu-ns/value	  29601398 ns/value
+BenchmarkParts/一图多码/c1-12         	       2	   9526178 B/value	       789.3 allocs/value	  30811588 cpu-ns/value	  29618264 ns/value
+BenchmarkParts/一图多码/c1-12         	       2	   9526178 B/value	       789.3 allocs/value	  31849912 cpu-ns/value	  30319246 ns/value
+BenchmarkParts/一图多码/c1-12         	       2	   9526178 B/value	       789.3 allocs/value	  30940000 cpu-ns/value	  29654282 ns/value
+BenchmarkParts/一图多码/c2-12         	       4	      1146 B/value	        17.59 allocs/value	  15573382 cpu-ns/value	  15524794 ns/value
+BenchmarkParts/一图多码/c2-12         	       4	      1146 B/value	        17.59 allocs/value	  15089059 cpu-ns/value	  15027932 ns/value
+BenchmarkParts/一图多码/c2-12         	       4	      1146 B/value	        17.59 allocs/value	  15535721 cpu-ns/value	  15470263 ns/value
+BenchmarkParts/一图多码/c2-12         	       4	      1146 B/value	        17.59 allocs/value	  15103412 cpu-ns/value	  15057644 ns/value
+BenchmarkParts/一图多码/c2-12         	       4	      1146 B/value	        17.59 allocs/value	  15312588 cpu-ns/value	  15267922 ns/value
+BenchmarkParts/实拍照片/c0-12         	       1	   1239595 B/value	     12609 allocs/value	  10300446 cpu-ns/value	  10159789 ns/value
+BenchmarkParts/实拍照片/c0-12         	       1	   1239593 B/value	     12608 allocs/value	  10356020 cpu-ns/value	  10214990 ns/value
+BenchmarkParts/实拍照片/c0-12         	       1	   1239594 B/value	     12609 allocs/value	  10316946 cpu-ns/value	  10175685 ns/value
+BenchmarkParts/实拍照片/c0-12         	       1	   1239595 B/value	     12609 allocs/value	  10354378 cpu-ns/value	  10210832 ns/value
+BenchmarkParts/实拍照片/c0-12         	       1	   1239595 B/value	     12609 allocs/value	  10314162 cpu-ns/value	  10175561 ns/value
+BenchmarkParts/实拍照片/c1-12         	       2	   1304991 B/value	       111.9 allocs/value	   4100932 cpu-ns/value	   3977351 ns/value
+BenchmarkParts/实拍照片/c1-12         	       2	   1304991 B/value	       111.9 allocs/value	   4110993 cpu-ns/value	   3974567 ns/value
+BenchmarkParts/实拍照片/c1-12         	       2	   1304990 B/value	       111.9 allocs/value	   4085091 cpu-ns/value	   3969017 ns/value
+BenchmarkParts/实拍照片/c1-12         	       2	   1304990 B/value	       111.9 allocs/value	   4100331 cpu-ns/value	   3980443 ns/value
+BenchmarkParts/实拍照片/c1-12         	       2	   1304991 B/value	       111.9 allocs/value	   4092919 cpu-ns/value	   3960821 ns/value
+BenchmarkParts/实拍照片/c2-12         	       5	       305.8 B/value	         6.608 allocs/value	   1695893 cpu-ns/value	   1663446 ns/value
+BenchmarkParts/实拍照片/c2-12         	       5	       305.9 B/value	         6.608 allocs/value	   1717645 cpu-ns/value	   1678159 ns/value
+BenchmarkParts/实拍照片/c2-12         	       5	       305.8 B/value	         6.608 allocs/value	   1704582 cpu-ns/value	   1671231 ns/value
+BenchmarkParts/实拍照片/c2-12         	       5	       305.8 B/value	         6.608 allocs/value	   1698799 cpu-ns/value	   1660638 ns/value
+BenchmarkParts/实拍照片/c2-12         	       5	       305.8 B/value	         6.608 allocs/value	   1701223 cpu-ns/value	   1663272 ns/value
+PASS
+ok  	github.com/ZhijieGears/barcode/bench/compare	296.009s
+footprint baseline heap_bytes 547192
+footprint own-code39 heap_bytes 572344
+footprint boombuler-code39 heap_bytes 611104
+footprint gozxing-code39 heap_bytes 771168
+footprint zint-code39 heap_bytes 609896
+footprint own-itf heap_bytes 572344
+footprint boombuler-itf heap_bytes 605688
+footprint gozxing-itf heap_bytes 771616
+footprint zint-itf heap_bytes 618656
+footprint own-qr heap_bytes 598960
+footprint boombuler-qr heap_bytes 640264
+footprint skip2-qr heap_bytes 583896
+footprint yeqown-qr heap_bytes 852464
+footprint gozxing-qr heap_bytes 782752
+footprint zint-qr heap_bytes 609928
+footprint own-datamatrix heap_bytes 593312
+footprint boombuler-datamatrix heap_bytes 633056
+footprint gozxing-datamatrix heap_bytes 776920
+footprint zint-datamatrix heap_bytes 609072
+footprint own-pdf417 heap_bytes 583768
+footprint boombuler-pdf417 heap_bytes 613616
+footprint zint-pdf417 heap_bytes 612456
+footprint own-aztec heap_bytes 596728
+footprint boombuler-aztec heap_bytes 630968
+footprint zint-aztec heap_bytes 609576
+footprint gozxing-blurred heap_bytes 810768
+footprint zxingwasm-blurred heap_bytes 12475656
+footprint zxingcpp-blurred heap_bytes 742256
+footprint gozxing-tilted heap_bytes 811664
+footprint zxingwasm-tilted heap_bytes 12393488
+footprint zxingcpp-tilted heap_bytes 762456
+footprint gozxing-glared heap_bytes 799296
+footprint zxingwasm-glared heap_bytes 12480864
+footprint zxingcpp-glared heap_bytes 747680
+footprint gozxing-multi heap_bytes 809696
+footprint zxingwasm-multi heap_bytes 13668880
+footprint zxingcpp-multi heap_bytes 739488
+footprint gozxing-photos heap_bytes 766608
+footprint zxingwasm-photos heap_bytes 9131952
+footprint zxingcpp-photos heap_bytes 687688
+load-all ns 228955455 cpu 238294000 heap_bytes 6697128
+load-all ns 227105582 cpu 236458000 heap_bytes 6697112
+load-all ns 236175294 cpu 245910000 heap_bytes 6702864
+load-all ns 230181436 cpu 239879000 heap_bytes 6697144
+load-all ns 227490651 cpu 236301000 heap_bytes 6697224
+load-unit aztec ns 28459 cpu 36000 heap_bytes 38552
+load-unit aztec ns 24973 cpu 34000 heap_bytes 44112
+load-unit aztec ns 15105 cpu 18000 heap_bytes 38536
+load-unit aztec ns 34980 cpu 43000 heap_bytes 32960
+load-unit aztec ns 20852 cpu 29000 heap_bytes 38552
+load-unit datamatrix ns 4526 cpu 8000 heap_bytes 12720
+load-unit datamatrix ns 3301 cpu 8000 heap_bytes 7144
+load-unit datamatrix ns 3672 cpu 7000 heap_bytes 7144
+load-unit datamatrix ns 5093 cpu 16000 heap_bytes 7144
+load-unit datamatrix ns 2353 cpu 7000 heap_bytes 7128
+load-unit font ns 13948 cpu 17000 heap_bytes 9984
+load-unit font ns 36501 cpu 44000 heap_bytes 9984
+load-unit font ns 19666 cpu 29000 heap_bytes 9984
+load-unit font ns 16964 cpu 23000 heap_bytes 9984
+load-unit font ns 20445 cpu 30000 heap_bytes 10000
+load-unit hanxin ns 30366 cpu 64000 heap_bytes 14288
+load-unit hanxin ns 31001 cpu 39000 heap_bytes 8584
+load-unit hanxin ns 25950 cpu 28000 heap_bytes 8600
+load-unit hanxin ns 24701 cpu 29000 heap_bytes 14144
+load-unit hanxin ns 40815 cpu 50000 heap_bytes 8600
+load-unit qr ns 131749 cpu 210000 heap_bytes 13672
+load-unit qr ns 138429 cpu 148000 heap_bytes 13672
+load-unit qr ns 184093 cpu 200000 heap_bytes 19232
+load-unit qr ns 144017 cpu 300000 heap_bytes 13672
+load-unit qr ns 119473 cpu 133000 heap_bytes 13672
+load-unit zxing ns 226631729 cpu 236446000 heap_bytes 6653096
+load-unit zxing ns 228023001 cpu 237501000 heap_bytes 6647520
+load-unit zxing ns 229998920 cpu 239884000 heap_bytes 6652872
+load-unit zxing ns 228276929 cpu 237588000 heap_bytes 6647520
+load-unit zxing ns 226438567 cpu 236254000 heap_bytes 6647408
+# other programs used 0.92 cores during the round

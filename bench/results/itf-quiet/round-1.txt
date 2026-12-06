@@ -1,0 +1,36 @@
+# power profile: performance (was performance)
+# go version go1.27.4 linux/amd64; 12th Gen Intel(R) Core(TM) i5-12450H; 7.0.0-42-generic
+# commit c95a0de; 2026-12-06T09:23:39Z
+# parts: ITF; load: false; round 1 of 2
+goos: linux
+goarch: amd64
+pkg: github.com/ZhijieGears/barcode/bench/compare
+cpu: 12th Gen Intel(R) Core(TM) i5-12450H
+BenchmarkParts/ITF/c0-12      	  418645	       546.7 B/value	         7.000 allocs/value	       546.8 cpu-ns/value	       416.9 ns/value
+BenchmarkParts/ITF/c0-12      	  498900	       546.7 B/value	         7.000 allocs/value	       549.6 cpu-ns/value	       415.9 ns/value
+BenchmarkParts/ITF/c0-12      	  442564	       546.7 B/value	         7.000 allocs/value	       646.6 cpu-ns/value	       492.2 ns/value
+BenchmarkParts/ITF/c0-12      	  380926	       546.7 B/value	         7.000 allocs/value	       587.2 cpu-ns/value	       448.0 ns/value
+BenchmarkParts/ITF/c0-12      	  466842	       546.7 B/value	         7.000 allocs/value	       554.2 cpu-ns/value	       416.4 ns/value
+BenchmarkParts/ITF/c1-12      	   77398	       664.7 B/value	         9.167 allocs/value	      2738 cpu-ns/value	      2567 ns/value
+BenchmarkParts/ITF/c1-12      	   78031	       664.7 B/value	         9.167 allocs/value	      2729 cpu-ns/value	      2557 ns/value
+BenchmarkParts/ITF/c1-12      	   76653	       664.7 B/value	         9.167 allocs/value	      2750 cpu-ns/value	      2576 ns/value
+BenchmarkParts/ITF/c1-12      	   78328	       664.7 B/value	         9.167 allocs/value	      2737 cpu-ns/value	      2568 ns/value
+BenchmarkParts/ITF/c1-12      	   77737	       664.7 B/value	         9.167 allocs/value	      2762 cpu-ns/value	      2591 ns/value
+BenchmarkParts/ITF/c2-12      	  362188	       204.0 B/value	         4.000 allocs/value	       517.3 cpu-ns/value	       471.1 ns/value
+BenchmarkParts/ITF/c2-12      	  426568	       204.0 B/value	         4.000 allocs/value	       511.3 cpu-ns/value	       464.5 ns/value
+BenchmarkParts/ITF/c2-12      	  440433	       204.0 B/value	         4.000 allocs/value	       505.3 cpu-ns/value	       457.4 ns/value
+BenchmarkParts/ITF/c2-12      	  405570	       204.0 B/value	         4.000 allocs/value	       508.3 cpu-ns/value	       462.0 ns/value
+BenchmarkParts/ITF/c2-12      	  448516	       204.0 B/value	         4.000 allocs/value	       514.3 cpu-ns/value	       466.4 ns/value
+BenchmarkParts/ITF/c3-12      	   51848	       176.0 B/value	         3.000 allocs/value	      3898 cpu-ns/value	      3826 ns/value
+BenchmarkParts/ITF/c3-12      	   52822	       176.0 B/value	         3.000 allocs/value	      3839 cpu-ns/value	      3769 ns/value
+BenchmarkParts/ITF/c3-12      	   52707	       176.0 B/value	         3.000 allocs/value	      3886 cpu-ns/value	      3813 ns/value
+BenchmarkParts/ITF/c3-12      	   52477	       176.0 B/value	         3.000 allocs/value	      3843 cpu-ns/value	      3771 ns/value
+BenchmarkParts/ITF/c3-12      	   52974	       176.0 B/value	         3.000 allocs/value	      3826 cpu-ns/value	      3760 ns/value
+PASS
+ok  	github.com/ZhijieGears/barcode/bench/compare	23.582s
+footprint baseline heap_bytes 547224
+footprint own-itf heap_bytes 572376
+footprint boombuler-itf heap_bytes 605352
+footprint gozxing-itf heap_bytes 771360
+footprint zint-itf heap_bytes 609880
+# other programs used 0.28 cores during the round (limit 1.00)
