@@ -221,7 +221,7 @@ func zintAgrees(r, c map[string]any) (map[string]bool, error) {
 }
 
 // drawnLikeTheGear repeats each row of a Zint PDF417 symbol three times: Zint gives one row per codeword row, the
-// Gear draws each 3 modules high (a row height of 3 modules, ISO/IEC 15438).
+// Gear draws each 3 modules high (ISO/IEC 15438 sets the row height in modules).
 func drawnLikeTheGear(sym string, modules any) any {
 	rows, ok := modules.([]any)
 	if sym != "pdf417" || !ok {
