@@ -61,7 +61,7 @@
 
 ## 用例怎样核对
 
-每个用例写明期望值的出处（`source`）：GS1 通用规范与 ISBN 的例题写网址，其余是 `reference`，由 `tests/sources/` 里别的实现的输出核对。参照的输出由 `bench/vectors` 写（在 `bench/` 下 `go run -tags native ./vectors`，要 C/C++ 编译器；改了用例或换了参照的版本就重跑，文件里手写的 `differs` 与 `skip` 按用例保留），`reference_test.go` 逐条与用例比：每个用例一条，只比参照表达得出的字段（`not_expressed` 写明其余的为什么不比），条目的 `differs` 写明参照答得不同的理由、`skip` 写明整条不比的理由；缺用例、重复、没写理由、写了不同却一致的，测试都报错。
+每个用例写明期望值的出处（`source`）：GS1 通用规范与 ISBN 的例题写网址，其余是 `reference`，由 `tests/sources/` 里别的实现的输出核对。参照的输出由 `bench/vectors` 写，头部 `reference` 写明 `name`（与 `candidates.yaml` 里的候选名一字不差，小写后是文件名的前缀）、`version`、`runtime` 与 `settings`（在 `bench/` 下 `go run -tags native ./vectors`，要 C/C++ 编译器；改了用例或换了参照的版本就重跑，文件里手写的 `differs` 与 `skip` 按用例保留），`reference_test.go` 逐条与用例比：每个用例一条，只比参照表达得出的字段（`not_expressed` 写明其余的为什么不比），条目的 `differs` 写明参照答得不同的理由、`skip` 写明整条不比的理由；缺用例、重复、没写理由、写了不同却一致的，测试都报错。
 
 - `tests/sources/zxing-cpp-encode-linear.json`、`zxing-cpp-encode-matrix.json`：zxing-cpp 3.2.1（C++，经 cgo）把每个能编的用例的模块画成图读回；向量里的模块要与用例的相同（不同说明向量过时），读出的就是用例的 `data`（二维码是值；UPC-A 读成以 0 开头的 EAN-13，UPC-E 读成它的 GTIN-13，附加码随主码读出，GS1 带码制标识 `]C1`、`]Q3`、`]d2` 或 `]z1` 与元素串，`input: hex` 比字节）。编不成的用例与汉信码（zxing-cpp 不读）跳过。
 - `tests/sources/zint-encode-linear.json`、`zint-encode-matrix.json`：Zint 2.16.0（C，经 cgo）按同样的码制、选项与 Gear 报出的纠错等级、尺寸、掩模和 ECI 编每个用例。比两项：都编得成或都拒绝（Gear 更严的 7 个用例在 `differs` 写明理由：Zint 会补 0、转大写或收标准不收的字符，改了数据）；都编得成的比模块，PDF417 每行按 Gear 画三行高，一维码不比附加码前的空白宽度与 Code 39 宽单元的倍数（标准都允许一个范围）。模块不同只许出现在尺寸相同的码上，理由是 Zint 选了别的码集或编码模式（标准留给编码器选），Gear 的码由 zxing-cpp 读回核对；汉信码没有开源读码器（anyd 只读 1 至 3 版），模块与 Zint 逐个相同。带 Logo 的用例是 Gear 自己的功能，不问 Zint。

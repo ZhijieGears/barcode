@@ -1,5 +1,10 @@
 {
- "reference": "zxing-cpp 3.2.1 (C++, bench/zxingcpp through cgo: ReadBarcodes with the EAN add-on read, plain text)",
+ "reference": {
+  "name": "zxing-cpp",
+  "version": "3.2.1",
+  "runtime": "C++20 through cgo, Go 1.27",
+  "settings": "bench/zxingcpp: ReadBarcodes with the EAN add-on read, plain text"
+ },
  "cases": "encode-matrix.json",
  "not_expressed": {
   "problems": "a reader sees a symbol, not the Gear's notes on the value"

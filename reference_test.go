@@ -20,10 +20,19 @@ import (
 // the case fields the reference cannot give; an entry's Differs are the fields where it gives another answer, and
 // Skip says why an entry is not compared. Each reason is written next to the field.
 type referenceFile struct {
-	Reference    string            `json:"reference"`
+	Reference    referenceHeader   `json:"reference"`
 	Cases        string            `json:"cases"`
 	NotExpressed map[string]string `json:"not_expressed"`
 	Entries      []referenceEntry  `json:"entries"`
+}
+
+// referenceHeader names the reference exactly as candidates.yaml does, with the version and runtime the outputs came
+// from and how it was called (launchpad docs/platform/gears.md section 2.4).
+type referenceHeader struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Runtime  string `json:"runtime"`
+	Settings string `json:"settings"`
 }
 
 type referenceEntry struct {
@@ -64,6 +73,9 @@ func TestReferenceOutputs(t *testing.T) {
 			t.Errorf("%s: no reference named %q comparing %s", path, name, r.Cases)
 			continue
 		}
+		if strings.ToLower(r.Reference.Name) != name {
+			t.Errorf("%s: the header names %q", path, r.Reference.Name)
+		}
 		for _, p := range referenceProblems(readCases(t, filepath.Join("tests", "cases", r.Cases)), r, fields) {
 			t.Errorf("%s: %s", filepath.Base(path), p)
 		}
@@ -76,8 +88,8 @@ func referenceProblems(f caseFile, r referenceFile, fields func(r, c map[string]
 		byKey[caseKey(c["params"], c["value"])] = c
 	}
 	var out []string
-	if r.Reference == "" {
-		out = append(out, "no reference name and version")
+	if r.Reference.Name == "" || r.Reference.Version == "" || r.Reference.Runtime == "" {
+		out = append(out, "the reference header lacks name, version or runtime")
 	}
 	for p, why := range r.NotExpressed {
 		if why == "" {

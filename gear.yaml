@@ -31,3 +31,4 @@ data:
 provided: []
 services: []
 needs: []
+build_tags: [native]

@@ -36,8 +36,17 @@ type encodeCase struct {
 	ECI       *int            `json:"eci"`
 }
 
+// header names the reference exactly as candidates.yaml does, with its version and runtime and how it is called
+// (launchpad docs/platform/gears.md section 2.4).
+type header struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Runtime  string `json:"runtime"`
+	Settings string `json:"settings,omitempty"`
+}
+
 type file struct {
-	Reference    string            `json:"reference"`
+	Reference    header            `json:"reference"`
 	Cases        string            `json:"cases"`
 	NotExpressed map[string]string `json:"not_expressed,omitempty"`
 	Entries      []entry           `json:"entries"`
@@ -58,10 +67,12 @@ type read struct {
 	Bytes      string `json:"bytes"`
 }
 
-const (
-	zxingCpp = "zxing-cpp 3.2.1 (C++, bench/zxingcpp through cgo: ReadBarcodes with the EAN add-on read, plain text)"
-	zintRef  = "Zint 2.16.0 (C, bench/zint through cgo: ZBarcode_Encode)"
-)
+var zxingCpp = header{
+	Name: "zxing-cpp", Version: "3.2.1", Runtime: "C++20 through cgo, Go 1.27",
+	Settings: "bench/zxingcpp: ReadBarcodes with the EAN add-on read, plain text",
+}
+
+var zintRef = header{Name: "Zint", Version: "2.16.0", Runtime: "C through cgo, Go 1.27", Settings: "bench/zint: ZBarcode_Encode"}
 
 func main() {
 	if err := run(); err != nil {
@@ -164,8 +175,10 @@ func zintEntry(c encodeCase) (entry, error) {
 
 func lineCase(c encodeCase) bool {
 	var s string
-	return json.Unmarshal(c.Modules, &s) == nil || slices.Contains([]string{"code128", "gs1-128", "ean-13", "upc-a", "ean-8",
-		"upc-e", "code39", "code39-full-ascii", "itf", "itf-14"}, fmt.Sprint(c.Params["symbology"]))
+	return json.Unmarshal(c.Modules, &s) == nil || slices.Contains([]string{
+		"code128", "gs1-128", "ean-13", "upc-a", "ean-8",
+		"upc-e", "code39", "code39-full-ascii", "itf", "itf-14",
+	}, fmt.Sprint(c.Params["symbology"]))
 }
 
 // zintOptions maps a case to Zint's options: the symbology, the options the request sets and, for a valid case,
@@ -220,7 +233,7 @@ func zintOptions(c encodeCase) (zint.Options, []byte, error) {
 		if size != "" {
 			n := dataMatrixSize(size)
 			if n == 0 {
-				return o, nil, fmt.Errorf("Zint has no Data Matrix size %s", size)
+				return o, nil, fmt.Errorf("no Zint Data Matrix size %s", size)
 			}
 			o.Option2 = n
 			if n > 24 {
@@ -257,7 +270,7 @@ func zintOptions(c encodeCase) (zint.Options, []byte, error) {
 		}
 		o.Option2, _ = strconv.Atoi(size)
 	default:
-		return o, nil, fmt.Errorf("Zint has no symbology %s", sym)
+		return o, nil, fmt.Errorf("no Zint symbology %s", sym)
 	}
 	if c.Mask != nil {
 		o.Option3 = (*c.Mask + 1) << 8
@@ -291,9 +304,11 @@ func zintOptions(c encodeCase) (zint.Options, []byte, error) {
 // dataMatrixSize is Zint's option_2 for an ECC 200 size, Zint 2.16.0 docs/manual.txt table 6.6.2: 1 is 10x10 up to
 // 24 for 144x144, then 25 to 30 for the rectangles 8x18 to 16x48.
 func dataMatrixSize(s string) int {
-	sizes := []string{"10x10", "12x12", "14x14", "16x16", "18x18", "20x20", "22x22", "24x24", "26x26", "32x32",
+	sizes := []string{
+		"10x10", "12x12", "14x14", "16x16", "18x18", "20x20", "22x22", "24x24", "26x26", "32x32",
 		"36x36", "40x40", "44x44", "48x48", "52x52", "64x64", "72x72", "80x80", "88x88", "96x96", "104x104",
-		"120x120", "132x132", "144x144", "8x18", "8x32", "12x26", "12x36", "16x36", "16x48"}
+		"120x120", "132x132", "144x144", "8x18", "8x32", "12x26", "12x36", "16x36", "16x48",
+	}
 	return slices.Index(sizes, s) + 1
 }
 
@@ -312,7 +327,7 @@ func key(params map[string]any, value string) string {
 }
 
 func write(f file) error {
-	short := strings.ToLower(strings.SplitN(f.Reference, " ", 2)[0])
+	short := strings.ToLower(f.Reference.Name)
 	path := filepath.Join("..", "tests", "sources", short+"-"+f.Cases)
 	if b, err := os.ReadFile(path); err == nil {
 		var old file

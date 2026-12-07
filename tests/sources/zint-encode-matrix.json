@@ -1,5 +1,10 @@
 {
- "reference": "Zint 2.16.0 (C, bench/zint through cgo: ZBarcode_Encode)",
+ "reference": {
+  "name": "Zint",
+  "version": "2.16.0",
+  "runtime": "C through cgo, Go 1.27",
+  "settings": "bench/zint: ZBarcode_Encode"
+ },
  "cases": "encode-matrix.json",
  "not_expressed": {
   "data": "Zint returns the modules only; the data they hold is what zxing-cpp reads back",

@@ -6,7 +6,7 @@ replace github.com/ZhijieGears/barcode => ../
 
 require (
 	github.com/ZhijieGears/barcode v0.0.0
-	github.com/ZhijieGears/devkit/go v0.14.1
+	github.com/ZhijieGears/devkit/go v0.15.0
 	github.com/ZhijieGears/gearkit/go v0.5.1
 	github.com/boombuler/barcode v1.1.1
 	github.com/makiuchi-d/gozxing v0.1.2-0.20250720151325-95e256b768ac
