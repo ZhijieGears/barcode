@@ -1,0 +1,40 @@
+# power profile: performance (was performance)
+# go version go1.27.4 linux/amd64; 12th Gen Intel(R) Core(TM) i5-12450H; 7.0.0-42-generic
+# commit 9e4b5b3; 2026-12-07T13:59:47Z
+# parts: ; load: true; round 1 of 2
+load-all ns 254097639 cpu 264779000 heap_bytes 6680512
+load-all ns 260741131 cpu 270874000 heap_bytes 6686088
+load-all ns 252183059 cpu 262159000 heap_bytes 6686264
+load-all ns 251311396 cpu 261583000 heap_bytes 6685976
+load-all ns 252799252 cpu 269232000 heap_bytes 6686200
+load-unit aztec ns 22189 cpu 26000 heap_bytes 32944
+load-unit aztec ns 21987 cpu 25000 heap_bytes 32944
+load-unit aztec ns 37110 cpu 39000 heap_bytes 32944
+load-unit aztec ns 21096 cpu 38000 heap_bytes 32960
+load-unit aztec ns 21250 cpu 28000 heap_bytes 32960
+load-unit datamatrix ns 6315 cpu 11000 heap_bytes 1552
+load-unit datamatrix ns 4688 cpu 8000 heap_bytes 1568
+load-unit datamatrix ns 5114 cpu 10000 heap_bytes 1552
+load-unit datamatrix ns 4431 cpu 8000 heap_bytes 1552
+load-unit datamatrix ns 5348 cpu 10000 heap_bytes 1552
+load-unit font ns 19959 cpu 32000 heap_bytes 4392
+load-unit font ns 23421 cpu 29000 heap_bytes 4392
+load-unit font ns 57087 cpu 61000 heap_bytes 4392
+load-unit font ns 29305 cpu 34000 heap_bytes 4392
+load-unit font ns 19304 cpu 23000 heap_bytes 4392
+load-unit hanxin ns 32150 cpu 41000 heap_bytes 2992
+load-unit hanxin ns 26717 cpu 31000 heap_bytes 2992
+load-unit hanxin ns 38099 cpu 43000 heap_bytes 2992
+load-unit hanxin ns 35565 cpu 41000 heap_bytes 3008
+load-unit hanxin ns 36244 cpu 43000 heap_bytes 2992
+load-unit qr ns 186328 cpu 187000 heap_bytes 8080
+load-unit qr ns 182649 cpu 184000 heap_bytes 8080
+load-unit qr ns 122673 cpu 124000 heap_bytes 8080
+load-unit qr ns 120304 cpu 132000 heap_bytes 8080
+load-unit qr ns 193152 cpu 198000 heap_bytes 8080
+load-unit zxing ns 261843597 cpu 272050000 heap_bytes 6636144
+load-unit zxing ns 249551638 cpu 260078000 heap_bytes 6630552
+load-unit zxing ns 264280592 cpu 274839000 heap_bytes 6636240
+load-unit zxing ns 271752833 cpu 281653000 heap_bytes 6630552
+load-unit zxing ns 256950677 cpu 267290000 heap_bytes 6636128
+# other programs used 1.89 cores during the round

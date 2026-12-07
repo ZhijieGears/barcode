@@ -1,13 +1,13 @@
 lang: go
 load:
-  all: {ns: [228955455], mem: [6697144]}
+  all: {ns: [252799252], mem: [6686088]}
   units:
-    - {unit: aztec, ns: [24973], cpu: [34000], mem: [38552]}
-    - {unit: datamatrix, ns: [3672], cpu: [8000], mem: [7144]}
-    - {unit: font, ns: [19666], cpu: [29000], mem: [9984]}
-    - {unit: hanxin, ns: [30366], cpu: [39000], mem: [8600]}
-    - {unit: qr, ns: [138429], cpu: [200000], mem: [13672]}
-    - {unit: zxing, ns: [228023001], cpu: [237501000], mem: [6647520]}
+    - {unit: aztec, ns: [21987], cpu: [28000], mem: [32944]}
+    - {unit: datamatrix, ns: [5114], cpu: [10000], mem: [1552]}
+    - {unit: font, ns: [23421], cpu: [32000], mem: [4392]}
+    - {unit: hanxin, ns: [35565], cpu: [41000], mem: [2992]}
+    - {unit: qr, ns: [182649], cpu: [184000], mem: [8080]}
+    - {unit: zxing, ns: [261843597], cpu: [272050000], mem: [6636128]}
 functions:
   "一维码生成：Code128、EAN-13、UPC、Code39、ITF":
     - part: Code 128 与 GS1-128
