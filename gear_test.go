@@ -355,7 +355,6 @@ func batchProblems(s *httptest.Server, path string, f caseFile, key, field strin
 	}
 	var out []string
 	for i, c := range cases {
-		got.Results[i] = withoutNested(got.Results[i], f.Echo)
 		if !casejson.Matches(got.Results[i], c, keys, f.Echo) {
 			out = append(out, fmt.Sprintf("%s %v %v %v:\n got  %v\n want %v", f.Operation, c["note"], item(c, keys), c["params"], got.Results[i], casejson.Expected(c, keys, f.Echo)))
 		}
@@ -423,33 +422,6 @@ func TestGeneratedCasesAreCurrent(t *testing.T) {
 	if err != nil || made == 0 {
 		t.Errorf("tests/make wrote no files: %v", err)
 	}
-}
-
-// withoutNested drops the echoed fields inside the result too: the read results give each symbol's position, which
-// depends on the reader (read.json's echo, launchpad docs/platform/gears.md section 2.4); TestReadPositions checks it.
-func withoutNested(r map[string]any, echo []string) map[string]any {
-	var drop func(v any) any
-	drop = func(v any) any {
-		switch v := v.(type) {
-		case map[string]any:
-			out := map[string]any{}
-			for k, e := range v {
-				if !slices.Contains(echo, k) {
-					out[k] = drop(e)
-				}
-			}
-			return out
-		case []any:
-			out := make([]any, len(v))
-			for i, e := range v {
-				out[i] = drop(e)
-			}
-			return out
-		}
-		return v
-	}
-	m, _ := drop(r).(map[string]any)
-	return m
 }
 
 func maxItems(t *testing.T, path, field string) int {

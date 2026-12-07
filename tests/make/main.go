@@ -104,7 +104,7 @@ func run(dir string) error {
 		Operation: "read",
 		Note: "Written by tests/make from the modules of the encode cases; each case expects the symbols drawn. " +
 			"Positions depend on the reader and are not compared here (echo); TestReadPositions checks them.",
-		Echo: []string{"position"},
+		Echo: []string{"symbols.position"},
 	}
 	for _, d := range draws {
 		out.Cases = append(out.Cases, found(d.symbology+" drawn at 3 pixels a module", pngOf(d.scene(3, 0, 0).Img), d.read))

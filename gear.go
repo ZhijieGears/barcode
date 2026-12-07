@@ -29,6 +29,8 @@ type reader struct {
 	missing error
 }
 
+var _ gen.Handler = (*Gear)(nil)
+
 func Open(dataDir string, c gearkit.Config) (http.Handler, error) {
 	g, _, err := New(dataDir, c)
 	if err != nil {
@@ -37,6 +39,10 @@ func Open(dataDir string, c gearkit.Config) (http.Handler, error) {
 	return Handler(g)
 }
 
+// New builds the Gear on the data installed in dataDir. Everything it builds from code or data is a load unit
+// registered in the returned Units (launchpad docs/platform/performance.md section 2): data packages, raw files
+// and the models of c.Models through Units.Data, the rest through gearkit.Unit; nothing is built at package
+// initialization.
 func New(dataDir string, c gearkit.Config) (*Gear, *gearkit.Units, error) {
 	units := gearkit.NewUnits(c)
 	data, err := units.Data(dataDir, Manifest)

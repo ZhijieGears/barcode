@@ -33,7 +33,6 @@ type Candidate struct {
 	Footprint string
 	Prepare   func(c map[string]any) any
 	Run       func(in any) any
-	Same      bool
 }
 
 func (c Candidate) Input(k map[string]any) any {
@@ -90,15 +89,26 @@ func readCandidates(timed bool, slug string) []Candidate {
 	}, nativeRead(timed, slug))
 }
 
+// failingFit leaves the footprint out of the candidates that fail some of a part's cases: a part compared on
+// passing every case does not time them (launchpad docs/platform/gears.md section 2.3).
+func failingFit(cs []Candidate, names ...string) []Candidate {
+	for i := range cs {
+		if slices.Contains(names, cs[i].Name) {
+			cs[i].Footprint = ""
+		}
+	}
+	return cs
+}
+
 var Parts = []Part{
 	{Name: "Code 128 与 GS1-128", Candidates: linearCandidates(false, "code128"), Check: checkLinear},
 	{Name: "EAN 与 UPC", Candidates: linearCandidates(false, "ean"), Check: checkLinear},
 	{Name: "Code 39", Candidates: linearCandidates(true, "code39"), Check: checkLinear},
 	{Name: "ITF", Candidates: linearCandidates(true, "itf"), Check: checkLinear},
-	{Name: "QR", Candidates: matrixCandidates(true, "qr", "boombuler/barcode", "skip2/go-qrcode", "yeqown/go-qrcode", "makiuchi-d/gozxing", "Zint@cgo"), Check: checkMatrix},
-	{Name: "Data Matrix", Candidates: matrixCandidates(true, "datamatrix", "boombuler/barcode", "makiuchi-d/gozxing", "Zint@cgo"), Check: checkMatrix},
-	{Name: "PDF417", Candidates: matrixCandidates(true, "pdf417", "boombuler/barcode", "Zint@cgo"), Check: checkMatrix},
-	{Name: "Aztec", Candidates: matrixCandidates(true, "aztec", "boombuler/barcode", "Zint@cgo"), Check: checkMatrix},
+	{Name: "QR", Candidates: failingFit(matrixCandidates(true, "qr", "boombuler/barcode", "skip2/go-qrcode", "yeqown/go-qrcode", "makiuchi-d/gozxing", "Zint@cgo"), "boombuler/barcode", "skip2/go-qrcode", "yeqown/go-qrcode"), Check: checkMatrix},
+	{Name: "Data Matrix", Candidates: failingFit(matrixCandidates(true, "datamatrix", "boombuler/barcode", "makiuchi-d/gozxing", "Zint@cgo"), "boombuler/barcode", "makiuchi-d/gozxing"), Check: checkMatrix},
+	{Name: "PDF417", Candidates: failingFit(matrixCandidates(true, "pdf417", "boombuler/barcode", "Zint@cgo"), "boombuler/barcode"), Check: checkMatrix},
+	{Name: "Aztec", Candidates: failingFit(matrixCandidates(true, "aztec", "boombuler/barcode", "Zint@cgo"), "boombuler/barcode"), Check: checkMatrix},
 	{Name: "汉信码", Candidates: matrixCandidates(false, "hanxin", "Zint@cgo"), Check: checkHanXin},
 	{Name: "清晰图像", Candidates: readCandidates(false, "clear"), Check: checkRead},
 	{Name: "模糊", Candidates: readCandidates(true, "blurred"), Check: checkRead},
@@ -123,10 +133,6 @@ func Find(names []string) ([]Part, error) {
 	return out, nil
 }
 
-func (p Part) OwnIndex() int {
-	return slices.IndexFunc(p.Candidates, func(c Candidate) bool { return c.Name == Own })
-}
-
 func (p Part) Cases(root string) ([]map[string]any, []string, error) {
 	src, err := cases.Of(p.Name)
 	if err != nil {
@@ -135,15 +141,18 @@ func (p Part) Cases(root string) ([]map[string]any, []string, error) {
 	return src.Read(p.Name, root)
 }
 
-func (p Part) BenchCandidates(cs []map[string]any, echo []string) []bench.Candidate {
-	out := make([]bench.Candidate, len(p.Candidates))
+func (p Part) BenchCandidates(cs []map[string]any) []bench.Candidate {
+	var out []bench.Candidate
 	for i, c := range p.Candidates {
-		out[i] = bench.Candidate{Calls: make([]func(), len(cs)), Pass: make([]bool, len(cs)), Same: c.Same}
+		if c.Footprint == "" {
+			continue
+		}
+		b := bench.Candidate{Index: i, Calls: make([]func(), len(cs))}
 		for j, k := range cs {
 			in := c.Input(k)
-			out[i].Calls[j] = func() { c.Run(in) }
-			out[i].Pass[j] = p.Passes(c, in, k, echo)
+			b.Calls[j] = func() { c.Run(in) }
 		}
+		out = append(out, b)
 	}
 	return out
 }

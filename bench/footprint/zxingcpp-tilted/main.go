@@ -4,7 +4,7 @@ package main
 
 import (
 	"github.com/ZhijieGears/barcode/bench/adapt/zxingcpp"
-	"github.com/ZhijieGears/barcode/bench/footprint/measure"
+	"github.com/ZhijieGears/barcode/bench/footprint/measure/cheap"
 )
 
-func main() { measure.RunC("倾斜", zxingcpp.Prepare, zxingcpp.Run) }
+func main() { cheap.RunC("倾斜", zxingcpp.Prepare, zxingcpp.Run) }
