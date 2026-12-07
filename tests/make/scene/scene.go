@@ -12,7 +12,7 @@ type Scene struct {
 }
 
 func New(w, h int, seed uint64) *Scene {
-	s := &Scene{Img: image.NewGray(image.Rect(0, 0, w, h)), rng: rand.New(rand.NewPCG(seed, 1))} //nolint:gosec // seeded noise, so that the drawn images repeat
+	s := &Scene{Img: image.NewGray(image.Rect(0, 0, w, h)), rng: rand.New(rand.NewPCG(seed, 1))}
 	for i := range s.Img.Pix {
 		s.Img.Pix[i] = 200
 	}

@@ -39,8 +39,6 @@ func caseKey(params any, value any) string {
 	return string(b)
 }
 
-// referenceFields compares an entry's result with the case, field by field: whether each field the reference
-// expresses agrees, or a problem when the entry cannot be compared at all (a stale vector).
 var referenceFields = map[string]func(r, c map[string]any) (map[string]bool, error){
 	"zxing-cpp": zxingCppAgrees,
 	"zint":      zintAgrees,
@@ -148,7 +146,8 @@ var zxingFormat = map[string]string{
 }
 
 // zxingCppAgrees takes what zxing-cpp read from the case's modules drawn as an image: the modules it was given must
-// be the case's (else the vector is stale), and "data" agrees when one of the symbols it read means the case.
+// be the case's (else the vector is stale), and "data" agrees when one of the symbols it read means the case
+// (launchpad docs/platform/gears.md section 2.4).
 func zxingCppAgrees(r, c map[string]any) (map[string]bool, error) {
 	if !casejson.Same(r["modules"], c["modules"]) {
 		return nil, fmt.Errorf("the modules zxing-cpp read are not the case's")
@@ -204,7 +203,8 @@ func readMeans(c map[string]any, format, identifier, text, bytes string) bool {
 // zintAgrees takes Zint's answer for the case asked with the same level, size, mask and ECI: "valid" agrees when
 // both encode or both refuse; "modules", for a case both encode, when the symbols are the same up to how each draws
 // them. A differing symbol must still have the case's dimensions: a reference choosing another encodation for the
-// same symbol size is a difference to explain, one needing another size is not.
+// same symbol size is a difference to explain, one needing another size is not (launchpad docs/platform/gears.md
+// section 2.4).
 func zintAgrees(r, c map[string]any) (map[string]bool, error) {
 	agree := map[string]bool{"valid": r["valid"] == c["valid"]}
 	if r["valid"] != true || c["valid"] != true {

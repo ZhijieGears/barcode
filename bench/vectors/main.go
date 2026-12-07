@@ -311,7 +311,6 @@ func key(params map[string]any, value string) string {
 	return string(b)
 }
 
-// write keeps the differences and skips written by hand in the current file, by case.
 func write(f file) error {
 	short := strings.ToLower(strings.SplitN(f.Reference, " ", 2)[0])
 	path := filepath.Join("..", "tests", "sources", short+"-"+f.Cases)
