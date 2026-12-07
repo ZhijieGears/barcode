@@ -250,7 +250,7 @@ func checkMatrix(got any, k map[string]any) bool {
 	return decodeMatrix(in.Symbology, strings.Join(r, "\n")) == want
 }
 
-// zxing-cpp 3.2.1 and gozxing read no Han Xin Code: the modules must be the case's, which are Zint's (tests/sources/zint).
+// zxing-cpp 3.2.1 and gozxing read no Han Xin Code: the modules must be the case's, which are Zint's (tests/sources/zint-encode-matrix.json).
 func checkHanXin(got any, k map[string]any) bool {
 	want, _ := k["modules"].([]any)
 	r := rows(got)

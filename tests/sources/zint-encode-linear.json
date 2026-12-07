@@ -1,0 +1,655 @@
+{
+ "reference": "Zint 2.16.0 (C, bench/zint through cgo: ZBarcode_Encode)",
+ "cases": "encode-linear.json",
+ "not_expressed": {
+  "data": "Zint returns the modules only; the data they hold is what zxing-cpp reads back",
+  "ecc": "pinned from the case: Zint is asked for the same level",
+  "eci": "pinned from the case: Zint is asked for the same ECI",
+  "mask": "pinned from the case: Zint is asked for the same mask",
+  "problems": "Zint answers with an error message of its own, not the Gear's problem codes",
+  "quiet_zone": "Zint's quiet zones are rendering options, not part of the encoded modules",
+  "size": "pinned from the case: Zint is asked for the same size",
+  "text": "Zint returns the modules only, not the human readable text"
+ },
+ "entries": [
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "Code 128",
+   "result": {
+    "modules": "110100100001000100011010001111010100001001101011001000011011001100100111001101011101111011100110100101110110001100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "render": {
+     "formats": [
+      "svg"
+     ]
+    },
+    "symbology": "code128"
+   },
+   "value": "Code 128",
+   "result": {
+    "modules": "110100100001000100011010001111010100001001101011001000011011001100100111001101011101111011100110100101110110001100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "1234567890",
+   "result": {
+    "modules": "110100111001011001110010001011000111000101101100001010011011110110100111100101100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "ABC123456def",
+   "result": {
+    "modules": "110100100001010001100010001011000100010001101011101111010110011100100010110001110001011010111101110100001001101011001000010110000100110001001001100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "\u0001\u0002ab",
+   "result": {
+    "modules": "110100001001001011000010010000110101111011101001011000010010000110111011010001100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "aB\u0001c",
+   "result": {
+    "modules": "110100100001001011000010001011000111101000101001011000010000101100101111000101100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "Größe 5",
+   "result": {
+    "modules": "11010010000110100010001001001111010111101110111101001001011110111010100110000101100100001101100110011011100100111001100101100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "00Ab12345678",
+   "result": {
+    "modules": "11010011100110110011001011110111010100011000100100001101011101111010110011100100010110001110001011011000010100111011101101100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "",
+   "result": {
+    "error": "empty",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "汉字",
+   "result": {
+    "error": "Error 204: Invalid character in input (ISO/IEC 8859-1 only)",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "https://example.com/item/ABC-12345",
+   "result": {
+    "modules": "11010010000100110000101001111010010011110100101001111001011110010011100100110101110011001011100110010110010000111100100101001011000011110111010101001111001100101000010110010000100110011101000010110010001111010111101110101011100110010000110100100111101001011001000011110111010101110011001010001100010001011000100010001101001101110010011100110101110111101110110111010111011000111001100101100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code128"
+   },
+   "value": "HU 10 4711 0815 20261231",
+   "result": {
+    "modules": "11010010000110001010001101110111011011001100100111001101001110110011011001100101110111101000111011011000100100101111011101101100110010111011110100011001001011100110010111101110110110011001011101111011001001110111001001101011001110011011000110100010001101100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(01)09520123456788(10)ABC123(17)261231",
+   "result": {
+    "modules": "1101001110011110101110110011011001100100100011011100010110011011001110110111010111011000100001011001111001001011001000100101111011101010001100010001011000100010001101001110011010111011110111011011101111010111010011100110111001001101011001110011011000110101111010001100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(00)095201234567891235",
+   "result": {
+    "modules": "110100111001111010111011011001100110010010001101110001011001101100111011011101011101100010000101100110110111101011001110010001000110101000011001100011101011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(10)A\\(B(21)12345",
+   "result": {
+    "modules": "11010011100111101011101100100010010111101110101000110001000110010010001011000111101011101100111001010111011110110001001001110110111010111011000110111011101100011101011",
+    "valid": true
+   },
+   "differs": {
+    "modules": "Zint chooses other code sets for the same number of modules; ISO/IEC 15417 leaves the choice among them to the encoder, and zxing-cpp reads the Gear's symbol as the case (zxing-cpp-encode-linear.json)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(01)1234",
+   "result": {
+    "error": "Error 259: Invalid data length for AI (01)",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "01)1",
+   "result": {
+    "error": "Error 252: Data does not start with an AI",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(1)1",
+   "result": {
+    "error": "Error 256: Invalid AI at position 1 in input (AI too short)",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(10)",
+   "result": {
+    "error": "Error 258: Empty data field in input",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(10)AB C",
+   "result": {
+    "modules": "1101001110011110101110110010001001011110111010100011000100010110001101100110010001000110100011011101100011101011",
+    "valid": true
+   },
+   "differs": {
+    "valid": "AI 10 takes GS1 AI encodable character set 82, which has no space (GS1 General Specifications 24.0 figure 7.11-1)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(10)11111111111111111111111111111111111111111111111",
+   "result": {
+    "error": "Error 259: Invalid data length for AI (10)",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "gs1-128"
+   },
+   "value": "(00)395012340000000014(02)09501101530003(37)24(10)ABC123",
+   "result": {
+    "modules": "11010011100111101011101101100110011010001000110001011101011001110010001011000110110011001101100110011011001100110110011001001100111011001100110110010010001100010111011000100100110011011001101110111011011001100100100110001000110100011101001100111101011101100100010010111101110101000110001000101100010001000110100111001101011101111011101101110110000100101100011101011",
+    "valid": true
+   },
+   "differs": {
+    "valid": "49 data characters with the FNC1 separator; a GS1-128 symbol holds at most 48 (GS1 General Specifications 24.0, GS1-128 symbol size)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "590123412345",
+   "result": {
+    "modules": "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "5901234123457",
+   "result": {
+    "modules": "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "5901234123458",
+   "result": {
+    "error": "Error 275: Invalid check digit '8', expecting '7'",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "978030640615+51995",
+   "result": {
+    "modules": "10101110110001001010011101111010100111010111101010101110011100101010000110011010011101000100101000000010110110001010110011010001011010010111010110001",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "9780306406157+12",
+   "result": {
+    "modules": "10101110110001001010011101111010100111010111101010101110011100101010000110011010011101000100101000000010110011001010010011",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "59012341234",
+   "result": {
+    "modules": "10101100010001011000110100110010010011011110101010101110011001101101100100001010111001101100101",
+    "valid": true
+   },
+   "differs": {
+    "valid": "11 digits: Zint pads with 0, which changes the number"
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "59O1234123457",
+   "result": {
+    "error": "Error 284: Invalid character at position 3 in input (digits and \"+\" or space only)",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "",
+   "result": {
+    "error": "empty",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-13"
+   },
+   "value": "5901234123457+123",
+   "result": {
+    "modules": "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101000000010110100111010100111010011001010010011010111101",
+    "valid": true
+   },
+   "differs": {
+    "valid": "an add-on has 2 or 5 digits (ISO/IEC 15420); Zint pads 3 to 5"
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-a"
+   },
+   "value": "03600029145",
+   "result": {
+    "modules": "10100011010111101010111100011010001101000110101010110110011101001100110101110010011101101100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-a"
+   },
+   "value": "036000291452",
+   "result": {
+    "modules": "10100011010111101010111100011010001101000110101010110110011101001100110101110010011101101100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-a"
+   },
+   "value": "036000291453",
+   "result": {
+    "error": "Error 270: Invalid check digit '3', expecting '2'",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-8"
+   },
+   "value": "9638507",
+   "result": {
+    "modules": "1010001011010111101111010110111010101001110111001010001001011100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-8"
+   },
+   "value": "96385074",
+   "result": {
+    "modules": "1010001011010111101111010110111010101001110111001010001001011100101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "ean-8"
+   },
+   "value": "9638507+05",
+   "result": {
+    "modules": "1010001011010111101111010110111010101001110111001010001001011100101000000010110001101010111001",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "425261",
+   "result": {
+    "modules": "101001110100100110111001001101101011110011001010101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "0425261",
+   "result": {
+    "modules": "101001110100100110111001001101101011110011001010101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "04252614",
+   "result": {
+    "modules": "101001110100100110111001001101101011110011001010101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "1425261",
+   "result": {
+    "modules": "101010001100100110111001001001100001010110011010101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "24252614",
+   "result": {
+    "modules": "101001110100100110111001001101101011110011001010101",
+    "valid": true
+   },
+   "differs": {
+    "valid": "UPC-E has number system 0 or 1 (GS1 General Specifications 24.0 section 5.2.2.4.2)"
+   }
+  },
+  {
+   "params": {
+    "symbology": "upc-e"
+   },
+   "value": "04252615",
+   "result": {
+    "error": "Error 274: Invalid check digit '5', expecting '4'",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39"
+   },
+   "value": "CODE 39",
+   "result": {
+    "modules": "10010110110101101101001010110101101001010101100101101101011001010100110101101011011001010101011001011010100101101101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39"
+   },
+   "value": "ABC-123.$/+%",
+   "result": {
+    "modules": "1001011011010110101001011010110100101101101101001010100101011011011010010101101011001010110110110010101011001010110101001001001010100100101001010010100100101010010010010100101101101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39"
+   },
+   "value": "abc",
+   "result": {
+    "modules": "1001011011010110101001011010110100101101101101001010100101101101",
+    "valid": true
+   },
+   "differs": {
+    "valid": "Code 39 has no lower case (ISO/IEC 16388); Zint upper-cases it"
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39"
+   },
+   "value": "",
+   "result": {
+    "error": "empty",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39"
+   },
+   "value": "PART-12345678 REV.B",
+   "result": {
+    "modules": "10010110110101011011010010110101001011011010101100101010110110010100101011011011010010101101011001010110110110010101010100110101101101001101010101100110101010100101101101101001011010100110101101011010101100101101011001010100110101011011001010110101011010010110100101101101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "add_check": true,
+    "symbology": "code39"
+   },
+   "value": "CODE39",
+   "result": {
+    "modules": "10010110110101101101001010110101101001010101100101101101011001010110110010101010110010110101100110101010100101101101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39-full-ascii"
+   },
+   "value": "Code39 lower!",
+   "result": {
+    "modules": "10010110110101101101001010100101001001011010110100101001010010010101011001011010010100100101101011001010110110010101010110010110101001101011010100101001001010110101001101001010010010110101101001010010100100101100110101010100101001001011010110010101001010010010110101011001010010010100101101010010110100101101101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "code39-full-ascii"
+   },
+   "value": "é",
+   "result": {
+    "error": "Error 329: Invalid character at position 1 in input, extended ASCII not allowed",
+    "valid": false
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf"
+   },
+   "value": "1234567890",
+   "result": {
+    "modules": "101011101000101011100011101110100010100011101000111000101010001010111000111010111010001110001011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf"
+   },
+   "value": "12345",
+   "result": {
+    "modules": "101010001011101110100010001110001010111010001011100010111011101",
+    "valid": true
+   },
+   "differs": {
+    "valid": "ITF encodes digit pairs (ISO/IEC 16390); Zint pads with 0, which changes the number"
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf"
+   },
+   "value": "00012345678905",
+   "result": {
+    "modules": "101010101110001110001010001011101110100010001110001010111010001011100010111010111011101000100011101000101110001010001011100011101011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf"
+   },
+   "value": "9876543210123456",
+   "result": {
+    "modules": "101010001110101110001010100010001110111011101011100010100011101110001010100011101010001000111011101000101011100011101110100010100011101000111000101011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "add_check": true,
+    "symbology": "itf"
+   },
+   "value": "12345",
+   "result": {
+    "modules": "101011101000101011100011101110100010100011101011101000100011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf-14"
+   },
+   "value": "1540014128876",
+   "result": {
+    "modules": "101011100010100010111010101110001000111010001011101110100010001011101011100010001110101000111011101010111000100010001110001110101011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf-14"
+   },
+   "value": "15400141288763",
+   "result": {
+    "modules": "101011100010100010111010101110001000111010001011101110100010001011101011100010001110101000111011101010111000100010001110001110101011101",
+    "valid": true
+   }
+  },
+  {
+   "params": {
+    "symbology": "itf-14"
+   },
+   "value": "15400141288764",
+   "result": {
+    "error": "Error 850: Invalid check digit '4', expecting '3'",
+    "valid": false
+   }
+  }
+ ]
+}
