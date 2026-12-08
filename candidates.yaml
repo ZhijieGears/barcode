@@ -11,7 +11,7 @@ load:
 functions:
   "一维码生成：Code128、EAN-13、UPC、Code39、ITF":
     - part: Code 128 与 GS1-128
-      status: 已发布
+      status: 已选定
       note: Code 128 收 U+0000 至 U+00FF（U+0080 以上用 FNC4），按位置与码集动态规划选出码字最少的 A、B、C 码集与切换；GS1-128 收带括号的 AI 数据，开头与非定长 AI 的值之后放 FNC1，只查决定分隔符的定长，最多 48 个数据字符。比较时各候选写同一批值，用 gozxing 的读码器（与它的写码器不共用代码）读出，比读出的数据。适配已定，不测：通过适配的只有自己的实现（Zint 用例全过，但要 cgo，Gear 不开）
       refs: [{title: ISO/IEC 15417 Code 128 bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1-128 与定长 AI 表）}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       strong: 用例全过（12/12），没有硬性缺陷；每个值 1.3–1.5 µs、分配 1.5 KB，整个编码部分常驻约 52 KB。一次请求最多几十个值，换哪种实现都只差几微秒，对项目没有实际差别
@@ -24,7 +24,7 @@ functions:
         - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, roles: [measured, reference], fit: {extras: 50 多种码制（MaxiCode、DotCode、Grid Matrix、Code One、Ultracode、GS1 DataBar、各国邮政码等），SVG、EPS、EMF 输出, released: "2025-12-19", commits: 99, license_use: project, deploy: C 库：经 cgo 进程内（Gear 与主程序的构建都要带 C 工具链）或编成 WASM；只依赖 libc（PNG 输出可选 libpng）, vulns: none}, why: 要 cgo；读数见 Zint@cgo 一行}
         - {name: Zint, form: cgo, cases: 12/12, ns: [6355, 5884], cpu: [6459, 5981], alloc: [231, 231], mem: [82704, 73752], note: 经 cgo 调它的 C 库（源码放在 bench/zint/）, out: deploy, why: 慢约 4 倍，且要 cgo}
     - part: EAN 与 UPC
-      status: 已发布
+      status: 已选定
       note: EAN-13、EAN-8、UPC-A、UPC-E，收不带或带校验位的数字（带时核对），可加“+”与 2 位或 5 位附加码；UPC-E 收 6、7、8 位（7、8 位时首位是数制 0 或 1），校验位按展开的 UPC-A 算。左右空白区、守护条下伸与人读字符的位置照 ISO/IEC 15420。比较时同上用 gozxing 的读码器读出，附加码一起比。适配已定，不测：通过适配的只有自己的实现（Zint 要 cgo）
       refs: [{title: ISO/IEC 15420 EAN/UPC bar code symbology specification}, {title: GS1 General Specifications 24.0}]
       strong: 用例全过（13/13），没有硬性缺陷；每个值 1.0–1.4 µs、分配 1.6 KB，常驻约 52 KB，换实现对项目没有实际差别
@@ -37,7 +37,7 @@ functions:
         - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, roles: [measured, reference], fit: {extras: 50 多种码制（MaxiCode、DotCode、Grid Matrix、Code One、Ultracode、GS1 DataBar、各国邮政码等），SVG、EPS、EMF 输出, released: "2025-12-19", commits: 99, license_use: project, deploy: C 库：经 cgo 进程内（Gear 与主程序的构建都要带 C 工具链）或编成 WASM；只依赖 libc（PNG 输出可选 libpng）, vulns: none}, why: 要 cgo；读数见 Zint@cgo 一行}
         - {name: Zint, form: cgo, cases: 13/13, ns: [3061, 4055], cpu: [3129, 4138], alloc: [139, 139], mem: [82704, 73752], note: 经 cgo 调它的 C 库, out: deploy, why: 慢约 3 倍，且要 cgo}
     - part: Code 39
-      status: 已发布
+      status: 已选定
       note: Code 39 的 43 个字符与 Full ASCII（ASCII 0 至 127 用字符对），可加模 43 校验字符；宽窄比 3:1，字符间隔 1 个模块
       refs: [{title: ISO/IEC 16388 Code 39 bar code symbology specification}]
       strong: 用例全过（5/5），没有硬性缺陷；每个值 0.7–0.9 µs、分配 0.9 KB，常驻约 25 KB，比测过的每个候选都快，换实现对项目没有实际差别
@@ -50,7 +50,7 @@ functions:
         - {name: Zint, project: https://github.com/zint/zint, version: 2.16.0, lang: c, license: BSD-3-Clause, roles: [measured, reference], fit: {extras: 50 多种码制（MaxiCode、DotCode、Grid Matrix、Code One、Ultracode、GS1 DataBar、各国邮政码等），SVG、EPS、EMF 输出, released: "2025-12-19", commits: 99, license_use: project, deploy: C 库：经 cgo 进程内（Gear 与主程序的构建都要带 C 工具链）或编成 WASM；只依赖 libc（PNG 输出可选 libpng）, vulns: none}, why: 要 cgo；读数见 Zint@cgo 一行}
         - {name: Zint, form: cgo, cases: 5/5, ns: [6978, 6157], cpu: [7104, 6256], alloc: [259, 259], mem: [62704], note: 经 cgo 调它的 C 库, out: deploy, why: 慢约 8 至 9 倍，且要 cgo}
     - part: ITF
-      status: 已发布
+      status: 已选定
       note: 交叉二五码（偶数位，可加模 10 校验位）与 ITF-14（13 或 14 位，带 5 个模块宽的保护框）；宽窄比 3:1
       refs: [{title: ISO/IEC 16390 Interleaved 2 of 5 bar code symbology specification}, {title: GS1 General Specifications 24.0（ITF-14）}]
       strong: 用例全过（6/6），没有硬性缺陷；每个值约 0.4 µs、分配 0.5 KB，常驻约 25 KB，换实现对项目没有实际差别
@@ -64,7 +64,7 @@ functions:
         - {name: Zint, form: cgo, cases: 6/6, ns: [3771, 3800], cpu: [3843, 3872], alloc: [176, 176], mem: [62656], note: 经 cgo 调它的 C 库, out: deploy, why: 慢约 9 倍，且要 cgo}
   "二维码生成：QR、DataMatrix、PDF417、Aztec、汉信码，带 Logo 与配色":
     - part: QR
-      status: 已发布
+      status: 已选定
       note: QR Code 2005（1 至 40 版，纠错 L、M、Q、H，8 个掩模按罚分规则选）与 GS1 QR（FNC1 第一位置模式）；数字、字母数字、字节与汉字（Shift JIS 时）模式按六分之一位的动态规划分段，取位数最少的；可带 ECI 与 Logo。比较时各候选写同一批值（同一纠错等级），用 gozxing 的读码器读出，比读出的文字
       refs: [{title: ISO/IEC 18004:2015 QR Code bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 QR Code）}, {title: AIM ITS/04-023:2022 Extended Channel Interpretations}, {title: zxing-cpp 3.2.1（核对用例的独立读码器）, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
       strong: 用例全过（9/9），没有硬性缺陷；每个值 40–48 µs、分配 39 KB，常驻约 52 KB，比测过的每个候选都快（最接近的 fast_qr 经 cgo 每个值约 52–62 µs），换实现对项目没有实际差别
@@ -88,7 +88,7 @@ functions:
         - {name: rxing, form: cgo, cases: 9/9, ns: [245427, 301900], cpu: [250738, 307802], alloc: [1746, 1763], mem: [1141720, 1488480], note: ZXing 的 Rust 移植；调用方式同上, out: deploy, why: 要 cgo（Gear 不开 cgo，launchpad Gear 规范 2.3 节），且慢约 5 至 7.6 倍；读数与对比程序见标签 tried/rust}
         - {name: rxing, form: wasm, cases: 9/9, ns: [2240273, 2926402], cpu: [2248859, 2938024], alloc: [1692, 1692], mem: [4686960, 4698048], note: ZXing 的 Rust 移植；调用方式同上, out: slower, why: 慢约 47 至 74 倍；读数与对比程序见标签 tried/rust}
     - part: Data Matrix
-      status: 已发布
+      status: 已选定
       note: ECC 200 的 24 种正方形与 6 种长方形尺寸（默认只选正方形）与 GS1 DataMatrix；ASCII、C40、Text、X12、EDIFACT、Base256 按位置与状态动态规划，取码字最少的，数据正好填满符号时省去最后的退出码。比较同上，gozxing 的 Data Matrix 读码器不认 ECI，读出时把 ECI 26 后的字节按 UTF-8 还原
       refs: [{title: ISO/IEC 16022:2006 Data Matrix bar code symbology specification}, {title: GS1 General Specifications 24.0（GS1 DataMatrix）}]
       strong: 用例全过（13/13），没有硬性缺陷；每个值 26–30 µs、分配 26 KB，常驻约 46 KB；只有 gozxing 更快（两轮都快约 37%，每个值差约 10 µs），但它写不了要 ECI 的文字、不适配，常驻又是 5 倍，换实现对项目没有实际差别
@@ -107,7 +107,7 @@ functions:
         - {name: rxing, form: cgo, cases: 12/13, ns: [374041, 451512], cpu: [378252, 457605], alloc: [1510, 1526], mem: [1141720, 1488480], note: 指定 UTF-8 写出的中文读不回（与 gozxing 相同）；调用方式同上, why: 慢约 13 至 17 倍，写不了要 ECI 的文字；读数与对比程序见标签 tried/rust}
         - {name: rxing, form: wasm, cases: 12/13, ns: [1919104, 2489009], cpu: [1925353, 2496778], alloc: [1428, 1428], mem: [4686960, 4698048], note: 指定 UTF-8 写出的中文读不回（与 gozxing 相同）；调用方式同上, why: 慢约 65 至 95 倍，写不了要 ECI 的文字；读数与对比程序见标签 tried/rust}
     - part: PDF417
-      status: 已发布
+      status: 已选定
       note: 纠错 0 至 8 级（默认按数据码字数取附录 E 的推荐值），列数默认取符号宽最接近高两倍的，行高 3 个模块；文本（四个子模式）、字节与数字压缩按半码字的动态规划取码字最少的。比较时用 bench 里的读码程序读出：按 Zint 的码字图形表还原码字、核对纠错的伴随式全为 0、再解压缩（gozxing 没有 PDF417 读码器）
       refs: [{title: ISO/IEC 15438:2015 PDF417 bar code symbology specification}]
       strong: 用例全过（11/11），没有硬性缺陷；每个值约 21–22 µs、分配 22 KB，常驻约 37 KB；boombuler/barcode 快约 35%，但每个值只差几微秒，又写不了非 ISO/IEC 8859-1 的文字，换实现对项目没有实际差别
@@ -122,7 +122,7 @@ functions:
         - {name: rxing, form: cgo, cases: 11/11, ns: [29638, 40756], cpu: [31821, 43771], alloc: [7216, 7229], mem: [1141720, 1488480], note: 调用方式同上, out: deploy, why: 要 cgo（Gear 不开 cgo，launchpad Gear 规范 2.3 节），且慢约 35% 至 95%；读数与对比程序见标签 tried/rust}
         - {name: rxing, form: wasm, cases: 11/11, ns: [75153, 102284], cpu: [77294, 105136], alloc: [7180, 7180], mem: [4686960, 4698048], note: 调用方式同上, out: slower, why: 慢约 3.4 至 4.9 倍；读数与对比程序见标签 tried/rust}
     - part: Aztec
-      status: 已发布
+      status: 已选定
       note: 紧凑型 1 至 4 层与全尺寸 1 至 32 层，纠错默认 23% 加 3 个码字；大写、小写、混合、标点、数字模式与二进制转移按位置与状态动态规划取位数最少的；GS1 Aztec 用 FLG(0)。比较同上，用 gozxing 的读码器
       refs: [{title: ISO/IEC 24778:2008 Aztec Code bar code symbology specification}, {title: GS1 General Specifications 24.0}]
       strong: 用例全过（11/11），没有硬性缺陷；每个值约 38 µs、分配 36 KB，常驻约 50 KB；Zint 经 cgo 两轮都快约 24%，每个值约 9 µs，又要 cgo，换实现对项目没有实际差别
@@ -137,7 +137,7 @@ functions:
         - {name: rxing, form: cgo, cases: 11/11, ns: [88827, 110307], cpu: [90846, 112977], alloc: [1534, 1523], mem: [1141720, 1488480], note: 调用方式同上, out: deploy, why: 要 cgo（Gear 不开 cgo，launchpad Gear 规范 2.3 节），且慢约 2.3 至 2.9 倍；读数与对比程序见标签 tried/rust}
         - {name: rxing, form: wasm, cases: 11/11, ns: [2114472, 2713449], cpu: [2123196, 2721711], alloc: [1473, 1473], mem: [4686960, 4698048], note: 调用方式同上, out: slower, why: 慢约 55 至 70 倍；读数与对比程序见标签 tried/rust}
     - part: 汉信码
-      status: 已发布
+      status: 已选定
       note: 1 至 84 版，纠错 L1 至 L4（默认 L2），4 个掩模按罚分规则选；数字、文本、二进制、一区与二区汉字、双字节、四字节模式按位置与状态动态规划取位数最少的。没有读得全的开源汉信码读码器（anyd 只读 1 至 3 版）：比较的是与 Zint 在同一纠错等级下的模块是否相同，另外标准里印的图逐个模块核对（ops/worked_test.go）。适配已定，不测：通过适配的只有自己的实现（Zint 要 cgo）
       refs: [{title: ISO/IEC 20830:2021 Han Xin Code bar code symbology specification}, {title: GB/T 21049 汉信码}]
       strong: 用例全过（12/12），模块与 Zint 逐个相同，没有硬性缺陷；每个值 39–49 µs、分配 25 KB，常驻约 100 KB，比 Zint 快约 2.2 倍，换实现对项目没有实际差别
@@ -150,7 +150,7 @@ functions:
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, why: 唯一写汉信码的 Rust 库，只做 1 至 3 版与数字、文本、字节模式，用例过不了大半，缺核心功能，没有跑}
   "从图片与扫描件里找出并识读多个码：模糊、倾斜、反光":
     - part: 清晰图像
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: 合成图：tests/cases 里各读码器表示一致的 68 个值（去掉 GS1、附加码、Code 39 Full ASCII、汉信码与短于 6 位的 ITF），各自画成一个码放在灰色背景的白纸上，模块至少 2 像素、码的长边约 360 像素，加轻微的传感器噪声。读出的文字与值一致才算对；UPC-E 按展开的 UPC-A 比。适配已定，不测：用例全过的只有 zxing-cpp（它的 cgo 形态 Gear 不开）
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
@@ -187,7 +187,7 @@ functions:
         - {name: goqr, project: https://github.com/liyue201/goqr, version: v0.0.0-20200803022322-df443203d4ea, lang: go, license: LGPL-3.0, fit: {extras: none, released: none, commits: 0, license_use: none, deploy: Go 库，进程内，纯 Go, vulns: none}, why: 只读 QR（quirc 的移植），缺其余码制；仓库 2020 年起归档，停止维护}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 214 ms，读对 66/68（zxing-cpp 68/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 214 ms），zxing-cpp 原生（经 cgo）4.2–5.0 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 模糊
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: 同一批值，画好后做高斯模糊，σ 依次为 0.3、0.45、0.6 个模块
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
@@ -225,7 +225,7 @@ functions:
         - {name: goqr, project: https://github.com/liyue201/goqr, version: v0.0.0-20200803022322-df443203d4ea, lang: go, license: LGPL-3.0, fit: {extras: none, released: none, commits: 0, license_use: none, deploy: Go 库，进程内，纯 Go, vulns: none}, why: 只读 QR（quirc 的移植），缺其余码制；仓库 2020 年起归档，停止维护}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 162 ms，读对 58/68（zxing-cpp 56/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 162 ms），zxing-cpp 原生（经 cgo）5.9–6.3 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 倾斜
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: 同一批值，转 10° 至 160°，并按透视把远端缩到近端的 0.85、0.75、0.65
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
@@ -262,7 +262,7 @@ functions:
         - {name: goqr, project: https://github.com/liyue201/goqr, version: v0.0.0-20200803022322-df443203d4ea, lang: go, license: LGPL-3.0, fit: {extras: none, released: none, commits: 0, license_use: none, deploy: Go 库，进程内，纯 Go, vulns: none}, why: 只读 QR（quirc 的移植），缺其余码制；仓库 2020 年起归档，停止维护}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 353 ms，读对 52/68（zxing-cpp 38/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 353 ms），zxing-cpp 原生（经 cgo）6.2 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 反光
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: 同一批值，在码上加一块高斯形的亮斑，中心亮度向白色推 70%、80%、90%
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
@@ -300,7 +300,7 @@ functions:
         - {name: goqr, project: https://github.com/liyue201/goqr, version: v0.0.0-20200803022322-df443203d4ea, lang: go, license: LGPL-3.0, fit: {extras: none, released: none, commits: 0, license_use: none, deploy: Go 库，进程内，纯 Go, vulns: none}, why: 只读 QR（quirc 的移植），缺其余码制；仓库 2020 年起归档，停止维护}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 158 ms，读对 56/68（zxing-cpp 68/68）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 158 ms），zxing-cpp 原生（经 cgo）5.4–5.7 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 一图多码
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: 合成图：1280×960 里四个不同的码（按顺序取自同一批值），各转一个小角度；一张图的全部码都读出、没有多读才算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
@@ -338,7 +338,7 @@ functions:
         - {name: goqr, project: https://github.com/liyue201/goqr, version: v0.0.0-20200803022322-df443203d4ea, lang: go, license: LGPL-3.0, fit: {extras: none, released: none, commits: 0, license_use: none, deploy: Go 库，进程内，纯 Go, vulns: none}, why: 只读 QR（quirc 的移植），缺其余码制；仓库 2020 年起归档，停止维护}
         - {name: anyd, project: https://github.com/KarpelesLab/anydcode, version: 0.3.1, lang: rust, license: MIT, fit: {extras: 60 多种码制的读写（Micro QR、rMQR、MaxiCode、DotCode、Grid Matrix、MicroPDF417、DataBar、邮政码等），视频逐帧的找码, released: "2026-11-13", commits: 327, license_use: project, deploy: Rust crate；进 Go 的 Gear 只能编成 WASM 由 wazero 在进程内跑，或经 cgo 调它的 C ABI 包装（要 Rust 与 C 工具链）；没有运行时依赖, vulns: none}, note: 功能试跑（每部分 1 个样本，别的程序在跑，不是计时的测量）：每张图约 629 ms，读对 1/17（zxing-cpp 13/17）。读码的范围：倾斜与实拍照片读对的比 zxing-cpp 多（52/68、144/148），清晰图像、反光与一图多码少（66/68、56/68、1/17）；Code 128 经 FNC4 的高位字符给出 ISO/IEC 8859-1 的字节而不是 UTF-8；scan_image 每张图每种码制只读一个码。程序在标签 tried/anyd 的 bench/anyd, why: 慢一个量级以上，明显落后（用现成的数字）：功能试跑每张图 156–629 ms（这一部分约 629 ms），zxing-cpp 原生（经 cgo）20.6–21.5 ms，慢 30–70 倍，几成的波动改变不了，编成 WASM 交付只会更慢；不为凑数字做计时的测量}
     - part: 实拍照片
-      status: 已发布
+      status: 已选定
       data: [zxing]
       note: ZXing 的 blackbox 测试里的实拍照片：qrcode-3、datamatrix-2、pdf417-2、aztec-2、ean13-2、itf-2 共 148 张，各带期望的文字；照片里另有别的码时，期望的码读出即算对
       refs: [{title: ZXing 的 blackbox 测试图（实拍照片的来源，Apache-2.0）, url: https://github.com/zxing/zxing/tree/c89b958f4c6efb92bfa033fd4ee8126a5621e5e8/core/src/test/resources/blackbox}, {title: zxing-cpp 3.2.1, url: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.1}]
