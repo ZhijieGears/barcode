@@ -55,8 +55,9 @@ func New(wasm []byte, instances int) (*Reader, error) {
 
 func (r *Reader) Close(ctx context.Context) error { return r.pool.Close(ctx) }
 
-// Read stops when ctx ends, also inside zx_read, and returns ctx's error (README of gearkit/go v0.8.0, section
-// WebAssembly).
+// Read returns ctx's error as soon as ctx ends; a zx_read already running then finishes in the background on its
+// instance, which is closed afterwards (README of gearkit/go v0.9.0, section WebAssembly). The callback therefore
+// writes only out, which is read only when With returned nil, and the instance's State.
 func (r *Reader) Read(ctx context.Context, gray []byte, width, height int, formats string) ([]Symbol, error) {
 	if width < 1 || height < 1 || width > 65535 || height > 65535 || len(gray) != width*height || len(gray)+len(formats) > 1<<30 {
 		return nil, fmt.Errorf("zxing: %d bytes for %d by %d pixels", len(gray), width, height)
@@ -72,7 +73,10 @@ func (r *Reader) Read(ctx context.Context, gray []byte, width, height int, forma
 		out, err = st.readImage(ctx, in.Mod.Memory(), img)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type image struct {

@@ -85,7 +85,7 @@ func TestConcurrentReadsShareTheInstances(t *testing.T) {
 }
 
 // noise is an image of random pixels in which zxing.wasm finds nothing; with every reader on, 1000 by 1000 pixels
-// take about 1.6 s (measured on the development machine, wazero v1.12.0).
+// take about 0.3 s (measured on the development machine, wazero v1.12.0).
 func noise(side int) grey {
 	rng := rand.New(rand.NewPCG(1, 2))
 	pix := make([]byte, side*side)
@@ -95,7 +95,10 @@ func noise(side int) grey {
 	return grey{pix, side, side}
 }
 
-func TestDeadlineStopsARead(t *testing.T) {
+// TestDeadlineEndsAReadAtOnce: a read whose deadline passes returns context.DeadlineExceeded without waiting for
+// zx_read, which finishes in the background on its instance; the next read gets that slot back and works (README of
+// gearkit/go v0.9.0, section WebAssembly).
+func TestDeadlineEndsAReadAtOnce(t *testing.T) {
 	r := reader(t, 1)
 	img := qr(t, "Gear deadline")
 	read := func(ctx context.Context, g grey) ([]zxing.Symbol, error) {
@@ -106,8 +109,8 @@ func TestDeadlineStopsARead(t *testing.T) {
 	}
 	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
-	if _, err := read(expired, img); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("read past the deadline: %v, want context.DeadlineExceeded", err)
+	if got, err := read(expired, img); !errors.Is(err, context.DeadlineExceeded) || got != nil {
+		t.Errorf("read past the deadline: %v %v, want no symbols and context.DeadlineExceeded", got, err)
 	}
 	if got, err := read(context.Background(), img); err != nil || len(got) != 1 || got[0].Text != "Gear deadline" {
 		t.Fatalf("read after an expired deadline: %v %v", got, err)
@@ -122,20 +125,20 @@ func TestDeadlineStopsARead(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), whole/20)
 	defer cancel()
 	start = time.Now()
-	_, err := read(ctx, long)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("read of %v under a deadline of %v: %v, want context.DeadlineExceeded", whole, whole/20, err)
+	got, err := read(ctx, long)
+	if !errors.Is(err, context.DeadlineExceeded) || got != nil {
+		t.Fatalf("read of %v under a deadline of %v: %v %v, want no symbols and context.DeadlineExceeded", whole, whole/20, got, err)
 	}
 	if took := time.Since(start); took > whole/2 {
-		t.Errorf("the read ran %v under a deadline of %v; a whole read takes %v", took, whole/20, whole)
+		t.Errorf("the read returned after %v under a deadline of %v; a whole read takes %v", took, whole/20, whole)
 	}
 	if got, err := read(context.Background(), img); err != nil || len(got) != 1 || got[0].Text != "Gear deadline" {
-		t.Errorf("read after a stopped read: %v %v", got, err)
+		t.Errorf("read after an abandoned read: %v %v", got, err)
 	}
 }
 
 // TestRuntimeComesFromGearkit keeps the Gear's WebAssembly on gearkit's pool, which holds the process's compilation
-// cache and stops calls at their deadline (README of gearkit/go v0.8.0, section WebAssembly).
+// cache and answers calls at their deadline (README of gearkit/go v0.9.0, section WebAssembly).
 func TestRuntimeComesFromGearkit(t *testing.T) {
 	root := ".."
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

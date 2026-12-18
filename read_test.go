@@ -1,10 +1,17 @@
 package barcode
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
+	"io"
+	"math/rand/v2"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	gearkit "github.com/ZhijieGears/gearkit/go"
 )
@@ -83,5 +90,49 @@ func TestReadWithoutTheDataPackage(t *testing.T) {
 		if code, _, body := call(t, s.URL+"/matrix/encode", map[string]any{"symbology": "qr", "values": []string{"A"}}); code != 200 {
 			t.Errorf("%s: encode without the reader %d %s", name, code, body)
 		}
+	}
+}
+
+// TestReadPastTheTimeBudgetIsATimeout: a read that outlasts Gear-Timeout answers 504 gear.timeout at the deadline,
+// not a result or a problem of the image, and the next read works. Random pixels make zxing.wasm search every
+// reader for about 0.3 s (1000 by 1000).
+func TestReadPastTheTimeBudgetIsATimeout(t *testing.T) {
+	s := testServer(t)
+	img := image.NewGray(image.Rect(0, 0, 1000, 1000))
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range img.Pix {
+		img.Pix[i] = byte(rng.Uint32())
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"values": []string{base64.StdEncoding.EncodeToString(buf.Bytes())}})
+	req, err := http.NewRequest(http.MethodPost, s.URL+"/read", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(gearkit.TimeoutHeader, "100")
+	start := time.Now()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	got, _ := io.ReadAll(resp.Body)
+	took := time.Since(start)
+	if resp.StatusCode != http.StatusGatewayTimeout || !strings.Contains(string(got), gearkit.CodeTimeout) {
+		t.Errorf("read past a budget of 100 ms: %d %s", resp.StatusCode, got)
+	}
+	if took > time.Second {
+		t.Errorf("the timeout came after %v under a budget of 100 ms", took)
+	}
+	qr := renderMatrix(t, s, map[string]any{
+		"symbology": "qr", "values": []string{"Gear budget"}, "render": map[string]any{"formats": []string{"png"}},
+	})
+	found := readImages(t, s.URL, map[string]any{"values": []string{base64.StdEncoding.EncodeToString(qr.PNG)}})[0]
+	if len(found) != 1 || found[0].Text != "Gear budget" {
+		t.Errorf("read after a timeout: %v", found)
 	}
 }
