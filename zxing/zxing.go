@@ -1,6 +1,6 @@
-// Package zxing runs zxing.wasm, the zxing-cpp readers built for WebAssembly by build.sh, in wazero v1.12.0
-// (https://github.com/tetratelabs/wazero/tree/v1.12.0), which runs C++ exceptions with its experimental exception
-// handling.
+// Package zxing runs zxing.wasm, the zxing-cpp readers built for WebAssembly by build.sh, on gearkit's
+// WebAssembly pool (wazero v1.12.0, https://github.com/tetratelabs/wazero/tree/v1.12.0), which runs C++ exceptions
+// with wazero's experimental exception handling.
 package zxing
 
 import (
@@ -9,10 +9,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/tetratelabs/wazero"
+	"github.com/ZhijieGears/gearkit/go/wasmpool"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
-	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 type Point struct{ X, Y int }
@@ -24,14 +23,10 @@ type Symbol struct {
 }
 
 type Reader struct {
-	rt       wazero.Runtime
-	compiled wazero.CompiledModule
-	idle     chan *instance
-	slots    chan struct{}
+	pool *wasmpool.Pool
 }
 
-type instance struct {
-	mod               api.Module
+type state struct {
 	alloc, free, read api.Function
 	in, out           uint32
 	inCap, outCap     uint32
@@ -39,86 +34,64 @@ type instance struct {
 }
 
 func New(wasm []byte, instances int) (*Reader, error) {
-	if instances < 1 {
-		return nil, fmt.Errorf("zxing: %d instances", instances)
-	}
-	ctx := context.Background()
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesExceptionHandling))
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
-		return nil, err
-	}
-	compiled, err := rt.CompileModule(ctx, wasm)
+	pool, err := wasmpool.New(wasm, wasmpool.Config{
+		Name:      "zxing.wasm",
+		Exports:   []string{"zx_alloc", "zx_free", "zx_read"},
+		Instances: instances,
+		Features:  experimental.CoreFeaturesExceptionHandling,
+		Init: func(_ context.Context, in *wasmpool.Instance) error {
+			in.State = &state{
+				alloc: in.Func("zx_alloc"), free: in.Func("zx_free"), read: in.Func("zx_read"),
+				stack: make([]uint64, 7),
+			}
+			return nil
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &Reader{rt: rt, compiled: compiled, idle: make(chan *instance, instances), slots: make(chan struct{}, instances)}, nil
+	return &Reader{pool: pool}, nil
 }
 
-func (r *Reader) newInstance() (*instance, error) {
-	mod, err := r.rt.InstantiateModule(context.Background(), r.compiled,
-		wazero.NewModuleConfig().WithName("").WithStartFunctions("_initialize"))
-	if err != nil {
-		return nil, err
-	}
-	in := &instance{
-		mod: mod, alloc: mod.ExportedFunction("zx_alloc"), free: mod.ExportedFunction("zx_free"),
-		read: mod.ExportedFunction("zx_read"), stack: make([]uint64, 7),
-	}
-	if in.alloc == nil || in.free == nil || in.read == nil {
-		_ = mod.Close(context.Background())
-		return nil, errors.New("zxing.wasm lacks zx_alloc, zx_free or zx_read")
-	}
-	return in, nil
-}
+func (r *Reader) Close(ctx context.Context) error { return r.pool.Close(ctx) }
 
-func (r *Reader) get(ctx context.Context) (*instance, error) {
-	select {
-	case in := <-r.idle:
-		return in, nil
-	default:
-	}
-	select {
-	case in := <-r.idle:
-		return in, nil
-	case r.slots <- struct{}{}:
-		in, err := r.newInstance()
-		if err != nil {
-			<-r.slots
-		}
-		return in, err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
+// Read stops when ctx ends, also inside zx_read, and returns ctx's error (README of gearkit/go v0.8.0, section
+// WebAssembly).
 func (r *Reader) Read(ctx context.Context, gray []byte, width, height int, formats string) ([]Symbol, error) {
-	in, err := r.get(ctx)
-	if err != nil {
-		return nil, err
+	if width < 1 || height < 1 || width > 65535 || height > 65535 || len(gray) != width*height || len(gray)+len(formats) > 1<<30 {
+		return nil, fmt.Errorf("zxing: %d bytes for %d by %d pixels", len(gray), width, height)
 	}
-	out, err := in.readImage(gray, width, height, formats)
-	if err != nil {
-		_ = in.mod.Close(context.Background())
-		<-r.slots
-		return nil, err
-	}
-	r.idle <- in
-	return out, nil
+	img := image{gray: gray, width: uint64(width), height: uint64(height), formats: formats}
+	var out []Symbol
+	err := r.pool.With(ctx, nil, func(in *wasmpool.Instance) error {
+		st, ok := in.State.(*state)
+		if !ok {
+			return errors.New("zxing: an instance without its state")
+		}
+		var err error
+		out, err = st.readImage(ctx, in.Mod.Memory(), img)
+		return err
+	})
+	return out, err
 }
 
-func (in *instance) buffer(ptr, capacity *uint32, size uint32) error {
+type image struct {
+	gray          []byte
+	width, height uint64
+	formats       string
+}
+
+func (st *state) buffer(ctx context.Context, ptr, capacity *uint32, size uint32) error {
 	if *capacity >= size {
 		return nil
 	}
-	ctx := context.Background()
 	if *ptr != 0 {
-		if _, err := in.free.Call(ctx, uint64(*ptr)); err != nil {
+		if _, err := st.free.Call(ctx, uint64(*ptr)); err != nil {
 			return err
 		}
 		*ptr, *capacity = 0, 0
 	}
-	res, err := in.alloc.Call(ctx, uint64(size))
+	res, err := st.alloc.Call(ctx, uint64(size))
 	if err != nil {
 		return err
 	}
@@ -129,37 +102,33 @@ func (in *instance) buffer(ptr, capacity *uint32, size uint32) error {
 	return nil
 }
 
-func (in *instance) readImage(gray []byte, width, height int, formats string) ([]Symbol, error) {
-	if width < 1 || height < 1 || width > 65535 || height > 65535 || len(gray) != width*height || len(gray)+len(formats) > 1<<30 {
-		return nil, fmt.Errorf("zxing: %d bytes for %d by %d pixels", len(gray), width, height)
-	}
-	size, extra := uint32(len(gray)), uint32(len(formats)) //nolint:gosec // at most 1 GiB, checked above
-	if err := in.buffer(&in.in, &in.inCap, size+extra); err != nil {
+func (st *state) readImage(ctx context.Context, mem api.Memory, img image) ([]Symbol, error) {
+	size, extra := uint32(len(img.gray)), uint32(len(img.formats)) //nolint:gosec // at most 1 GiB, checked by Read
+	if err := st.buffer(ctx, &st.in, &st.inCap, size+extra); err != nil {
 		return nil, err
 	}
-	if err := in.buffer(&in.out, &in.outCap, 1<<16); err != nil {
+	if err := st.buffer(ctx, &st.out, &st.outCap, 1<<16); err != nil {
 		return nil, err
 	}
-	mem := in.mod.Memory()
-	if !mem.Write(in.in, gray) || !mem.WriteString(in.in+size, formats) {
+	if !mem.Write(st.in, img.gray) || !mem.WriteString(st.in+size, img.formats) {
 		return nil, errors.New("image outside the module's memory")
 	}
 	for {
-		s := in.stack
-		s[0], s[1], s[2] = uint64(in.in), uint64(width), uint64(height)
-		s[3], s[4] = uint64(in.in+size), uint64(extra)
-		s[5], s[6] = uint64(in.out), uint64(in.outCap)
-		if err := in.read.CallWithStack(context.Background(), s); err != nil {
+		s := st.stack
+		s[0], s[1], s[2] = uint64(st.in), img.width, img.height
+		s[3], s[4] = uint64(st.in+size), uint64(extra)
+		s[5], s[6] = uint64(st.out), uint64(st.outCap)
+		if err := st.read.CallWithStack(ctx, s); err != nil {
 			return nil, err
 		}
 		n := int32(uint32(s[0])) //nolint:gosec // zx_read returns an i32
 		if n < 0 {
-			if err := in.buffer(&in.out, &in.outCap, uint32(-n)); err != nil {
+			if err := st.buffer(ctx, &st.out, &st.outCap, uint32(-n)); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		b, ok := mem.Read(in.out, uint32(n))
+		b, ok := mem.Read(st.out, uint32(n))
 		if !ok {
 			return nil, errors.New("result outside the module's memory")
 		}
