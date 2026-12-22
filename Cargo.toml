@@ -1,0 +1,52 @@
+[package]
+name = "barcode"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "Barcodes drawn, labels printed, and what barcodes hold read"
+repository = "https://github.com/ZhijieGears/barcode"
+publish = false
+
+[features]
+# Labels and receipts: text in any language, preview, and what printers understand.
+label = ["dep:cosmic-text", "dep:unicode-script", "dep:zune-jpeg"]
+# Reads barcodes from pictures.
+scan = ["dep:rxing", "dep:zune-jpeg"]
+
+[dependencies]
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"], optional = true }
+datamatrix = "0.4.1"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+png = "0.18"
+rxing = { version = "0.9.4", default-features = false, features = ["datamatrix", "decoders", "encoding_rs", "multi_barcode_readers", "oned", "qrcode"], optional = true }
+unicode-script = { version = "0.5.8", optional = true }
+zune-jpeg = { version = "0.5.17", optional = true }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[[test]]
+name = "all"
+path = "tests/all/main.rs"
+
+# Drawing letters and looking through pictures is slow without it.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 2
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+expect_used = "warn"
+panic = "warn"
+unwrap_used = "warn"
+indexing_slicing = "warn"
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+debug = "line-tables-only"

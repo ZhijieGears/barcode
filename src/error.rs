@@ -1,0 +1,113 @@
+use std::fmt;
+
+/// What is wrong with an element of a GS1 barcode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Wrong {
+    /// Too short or too long.
+    Length,
+    /// A letter it cannot have.
+    Letter,
+    /// Its check digit is another.
+    CheckDigit,
+    /// There is no such day or time.
+    Date,
+    /// Something it cannot say.
+    Value,
+    /// It is there twice, and says two things.
+    Twice,
+}
+
+impl Wrong {
+    /// Its name in small letters.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Length => "length",
+            Self::Letter => "letter",
+            Self::CheckDigit => "check_digit",
+            Self::Date => "date",
+            Self::Value => "value",
+            Self::Twice => "twice",
+        }
+    }
+}
+
+/// Why something could not be done. [`Error::code`] is what programs go by.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// There is nothing to write or read.
+    Empty,
+    /// This sort of barcode cannot have the letter at this place, from 0.
+    BadLetter(usize),
+    /// This sort of barcode has another number of digits.
+    BadLength,
+    /// The check digit should be this one.
+    BadCheckDigit(char),
+    /// It does not fit: into the largest barcode, or into the space there is.
+    TooLong,
+    /// No element of GS1 has this number.
+    UnknownAi(String),
+    /// An element of GS1 that cannot be so.
+    BadPart {
+        /// Its number.
+        ai: String,
+        /// What is wrong with it.
+        wrong: Wrong,
+    },
+    /// No number of a product in it.
+    NoProduct,
+    /// A size or place that is none: nought, less, or beyond reason.
+    BadSize,
+    /// It would stand partly outside the label.
+    Outside,
+    /// Neither a PNG nor a JPEG, a broken one, or one too large.
+    BadPicture,
+    /// The typeface at this place of those given, from 0, is none.
+    BadFont(usize),
+    /// None of the typefaces is of this family.
+    NoFamily(String),
+    /// No typeface has this letter.
+    NoGlyph(char),
+}
+
+impl Error {
+    /// What it is called: never changes once published.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Empty => "empty",
+            Self::BadLetter(_) => "bad_letter",
+            Self::BadLength => "bad_length",
+            Self::BadCheckDigit(_) => "bad_check_digit",
+            Self::TooLong => "too_long",
+            Self::UnknownAi(_) => "unknown_ai",
+            Self::BadPart { .. } => "bad_part",
+            Self::NoProduct => "no_product",
+            Self::BadSize => "bad_size",
+            Self::Outside => "outside",
+            Self::BadPicture => "bad_picture",
+            Self::BadFont(_) => "bad_font",
+            Self::NoFamily(_) => "no_family",
+            Self::NoGlyph(_) => "no_glyph",
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())?;
+        match self {
+            Self::BadLetter(n) | Self::BadFont(n) => write!(f, ": {n}"),
+            Self::BadCheckDigit(c) | Self::NoGlyph(c) => write!(f, ": {c}"),
+            Self::UnknownAi(text) | Self::NoFamily(text) => write!(f, ": {text}"),
+            Self::BadPart { ai, wrong } => write!(f, ": {ai}: {}", wrong.code()),
+            Self::Empty
+            | Self::BadLength
+            | Self::TooLong
+            | Self::NoProduct
+            | Self::BadSize
+            | Self::Outside
+            | Self::BadPicture => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
