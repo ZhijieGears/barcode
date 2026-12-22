@@ -259,6 +259,30 @@ impl Label {
         Ok(dots as usize)
     }
 
+    /// From which dot to which something reaches, by where it begins and how long it is: what ends where another begins touches it, and what is as wide as the label fits. At least one dot.
+    fn span(&self, from: f64, long: f64, most: usize) -> Result<(usize, usize), Error> {
+        let start = self.dot(from)?;
+        if !(0.0..=10_000.0).contains(&long) {
+            return Err(if long.is_finite() {
+                Error::Outside
+            } else {
+                Error::BadSize
+            });
+        }
+        let end = ((from + long) * f64::from(self.dpi) / 25.4).round() as usize;
+        let end = end.max(start + 1);
+        // The label itself is a whole number of dots, half a dot less than asked for.
+        let end = if end == most + 1 && start < most {
+            most
+        } else {
+            end
+        };
+        if end > most {
+            return Err(Error::Outside);
+        }
+        Ok((start, end - start))
+    }
+
     /// Makes the dots of a row black, or white.
     fn run(&mut self, x: usize, y: usize, long: usize, black: bool) {
         let row = self
@@ -283,10 +307,17 @@ impl Label {
     }
 
     fn put(&mut self, block: &Block, x: f64, y: f64, black: bool) -> Result<Area, Error> {
-        let (left, top) = (self.dot(x)?, self.dot(y)?);
-        if left + block.width > self.width || top + block.height > self.height {
-            return Err(Error::Outside);
-        }
+        // What is one dot too far, by rounding, is moved.
+        let near = |at: usize, long: usize, most: usize| {
+            let at = if at + long == most + 1 {
+                at.checked_sub(1)
+            } else {
+                Some(at)
+            };
+            at.filter(|at| at + long <= most).ok_or(Error::Outside)
+        };
+        let left = near(self.dot(x)?, block.width, self.width)?;
+        let top = near(self.dot(y)?, block.height, self.height)?;
         for (n, row) in block.dots.chunks(block.width.max(1)).enumerate() {
             let mut at = left;
             for run in row.chunk_by(|a, b| a == b) {
@@ -324,12 +355,8 @@ impl Label {
 
     /// Fills a rectangle with black: a line, or a bar.
     pub fn bar(&mut self, x: f64, y: f64, width: f64, height: f64) -> Result<Area, Error> {
-        let (left, top) = (self.dot(x)?, self.dot(y)?);
-        // However thin, it is seen.
-        let (wide, high) = (self.dot(width)?.max(1), self.dot(height)?.max(1));
-        if left + wide > self.width || top + high > self.height {
-            return Err(Error::Outside);
-        }
+        let (left, wide) = self.span(x, width, self.width)?;
+        let (top, high) = self.span(y, height, self.height)?;
         for y in top..top + high {
             self.run(left, y, wide, true);
         }
@@ -353,12 +380,9 @@ impl Label {
         if thick * 2.0 > width.min(height) {
             return Err(Error::BadSize);
         }
-        let (left, top) = (self.dot(x)?, self.dot(y)?);
-        let (wide, high) = (self.dot(width)?.max(1), self.dot(height)?.max(1));
+        let (left, wide) = self.span(x, width, self.width)?;
+        let (top, high) = self.span(y, height, self.height)?;
         let thick = self.dot(thick)?.max(1);
-        if left + wide > self.width || top + high > self.height {
-            return Err(Error::Outside);
-        }
         for n in 0..high {
             if n < thick || n >= high - thick.min(high) {
                 self.run(left, top + n, wide, true);
@@ -390,10 +414,11 @@ impl Label {
         height: f64,
         shades: bool,
     ) -> Result<Area, Error> {
-        let (wide, high) = (self.dot(width)?, self.dot(height)?);
-        if wide == 0 || high == 0 {
+        if width <= 0.0 || height <= 0.0 {
             return Err(Error::BadSize);
         }
+        let (_, wide) = self.span(x, width, self.width)?;
+        let (_, high) = self.span(y, height, self.height)?;
         let picture = Grey::open(bytes)?;
         let by = (wide as f64 / picture.width as f64).min(high as f64 / picture.height as f64);
         let long = |n: usize| ((n as f64 * by).round() as usize).max(1);
@@ -416,6 +441,22 @@ impl Label {
 
     /// Writes text. The error is `too_long` if it does not fit into `width` and `lines`, and `no_glyph` if no typeface has a letter.
     pub fn text(&mut self, fonts: &Fonts, words: &str, how: &Text) -> Result<Area, Error> {
+        let block = self.written(fonts, words, how)?;
+        self.put(&block, how.x, how.y, !how.white)
+    }
+
+    /// The place a text would take, without writing it: to put it in the middle of something. What is outside the label is no error here.
+    pub fn measure(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<Area, Error> {
+        let block = self.written(fonts, words, how)?;
+        Ok(Area {
+            x: how.x,
+            y: how.y,
+            width: self.mm(block.width),
+            height: self.mm(block.height),
+        })
+    }
+
+    fn written(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<Block, Error> {
         let fine = |n: f64| n.is_finite() && (1.0..=2000.0).contains(&n);
         if !fine(how.size) || !fine(how.least) || how.lines == 0 {
             return Err(Error::BadSize);
@@ -427,15 +468,21 @@ impl Label {
         if words.len() > 20_000 {
             return Err(Error::TooLong);
         }
-        let width = how.width.map(|w| self.dot(w)).transpose()?;
-        if width == Some(0) {
-            return Err(Error::BadSize);
-        }
+        // Turned by a quarter it goes down or up.
+        let (from, most) = if how.turn % 2 == 0 {
+            (how.x, self.width)
+        } else {
+            (how.y, self.height)
+        };
+        let width = match how.width {
+            None => None,
+            Some(width) if width > 0.0 => Some(self.span(from, width, most)?.1),
+            Some(_) => return Err(Error::BadSize),
+        };
         // Whoever wrote with it before may have failed; what it keeps is whole all the same.
         let mut inner = fonts.inner.lock().unwrap_or_else(|e| e.into_inner());
         let block = inner.write(words, how, width, self.dpi, how.size)?;
-        drop(inner);
-        self.put(&block.turned(how.turn), how.x, how.y, !how.white)
+        Ok(block.turned(how.turn))
     }
 
     /// Cuts it off so far below the last black dot, in millimetres: for receipts, whose length nobody knows before.
@@ -534,7 +581,7 @@ impl Inner {
         size: f64,
     ) -> Result<Option<Buffer>, Error> {
         let dots = (size * f64::from(dpi) / 72.0) as f32;
-        let mut buffer = Buffer::new_empty(Metrics::new(dots, (dots * 1.25).ceil()));
+        let mut buffer = Buffer::new_empty(Metrics::new(dots, (dots * 1.3).ceil()));
         buffer.set_wrap(if width.is_some() {
             Wrap::WordOrGlyph
         } else {
@@ -597,7 +644,10 @@ impl Inner {
         if self.letters.image_cache.len() > LETTERS {
             self.letters.image_cache.clear();
         }
+        // The same for all typefaces, so that what stands side by side is on one line.
+        let base = (buffer.metrics().font_size * 1.04).round();
         for run in buffer.layout_runs() {
+            let down = (run.line_top + base).round();
             for glyph in run.glyphs {
                 let weight = self
                     .system
@@ -609,7 +659,7 @@ impl Inner {
                 } else {
                     0
                 };
-                let place = glyph.physical((0.0, run.line_y), 1.0);
+                let place = glyph.physical((0.0, down), 1.0);
                 let Some(image) = self.letters.get_image(&mut self.system, place.cache_key) else {
                     continue;
                 };

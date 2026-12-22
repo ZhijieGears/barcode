@@ -176,10 +176,28 @@ impl Code {
         &self.text
     }
 
-    /// How wide and how high it is, in millimetres, all included.
+    /// How wide and how high it is, in millimetres, all included: exactly so as SVG. In dots every module becomes a whole number of them; take the look from [`Code::fit`] to have it exact there, too.
     pub fn size(&self, look: &Look) -> Result<(f64, f64), Error> {
         let drawing = self.drawing(look, look.module)?;
         Ok((drawing.width * look.module, drawing.height * look.module))
+    }
+
+    /// The same look with the largest module, a whole number of dots, for which it is not wider than this, in millimetres: to fill a place, and to know exactly how large it becomes on a printer. `TooLong` if it does not fit with one dot a module.
+    pub fn fit(&self, look: &Look, width: f64, dpi: u32) -> Result<Look, Error> {
+        if !(50..=2400).contains(&dpi) || !width.is_finite() || width <= 0.0 {
+            return Err(Error::BadSize);
+        }
+        let dot = 25.4 / f64::from(dpi);
+        let modules = self.drawing(look, dot)?.width;
+        // What misses by less than half a dot fits: so wide is the label itself.
+        let dots = ((width / dot + 0.5) / modules).floor();
+        if dots < 1.0 {
+            return Err(Error::TooLong);
+        }
+        Ok(Look {
+            module: dots * dot,
+            ..look.clone()
+        })
     }
 
     /// Draws it as SVG: for pages, for PDF, and for whatever scales.

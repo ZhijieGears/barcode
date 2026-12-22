@@ -140,3 +140,34 @@ fn every_way_to_say_a_product_is_the_same() {
         Error::NoProduct
     );
 }
+
+#[test]
+fn a_product_alone_is_no_list_of_elements() {
+    for (text, gtin) in [
+        ("4006381333931", "04006381333931"),
+        ("036000291452", "00036000291452"),
+        ("96385074", "00000096385074"),
+        ("15400141288763", "15400141288763"),
+    ] {
+        assert_eq!(Gs1::read(text).unwrap().gtin(), Some(gtin));
+    }
+    // A day whose last digit is by chance a check digit; and what is no day.
+    let read = |text: &str| Gs1::read(text).unwrap().brackets();
+    assert_eq!(read("17271219"), "(17)271219");
+    assert_eq!(read("17271233"), "(01)00000017271233");
+    assert_eq!(barcode::product("HU 4711").unwrap_err(), Error::NoProduct);
+}
+
+#[test]
+fn prices_come_with_their_currency() {
+    let price = |text: &str| Gs1::read(text).unwrap().price();
+    assert_eq!(
+        price("(01)90614141000015(3922)1999"),
+        Some(("19.99".into(), None))
+    );
+    assert_eq!(
+        price("(01)90614141000015(3932)9781999"),
+        Some(("19.99".into(), Some("978".into())))
+    );
+    assert_eq!(price("(01)90614141000015"), None);
+}

@@ -123,13 +123,13 @@ pub(crate) fn right(digits: &str) -> bool {
 /// The number of the product behind anything a scanner reads: EAN-13, EAN-8, UPC-A, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front.
 pub fn product(scanned: &str) -> Result<String, Error> {
     let plain = without_sort(scanned.trim());
-    if plain.bytes().all(|b| b.is_ascii_digit())
-        && matches!(plain.len(), 8 | 12 | 13 | 14)
-        && right(plain)
-    {
+    if matches!(plain.len(), 8 | 12 | 13 | 14) && right(plain) {
         return Ok(format!("{plain:0>14}"));
     }
-    let read = Gs1::read(scanned)?;
+    let read = Gs1::read(scanned).map_err(|error| match error {
+        Error::UnknownAi(_) => Error::NoProduct,
+        error => error,
+    })?;
     let gtin = read.get("01").or_else(|| read.get("02"));
     gtin.map(str::to_owned).ok_or(Error::NoProduct)
 }
@@ -161,6 +161,16 @@ impl Gs1 {
         if scheme.is_some_and(|s| s == "http" || s == "https") {
             return Self::from_link(text);
         }
+        let read = Self::from_raw(text);
+        // The number of a product alone, as shops scan it. Of 8 digits those that begin with 1 may be a day or a batch, too: `17271219`.
+        let goods = right(text) && matches!(text.len(), 8 | 12 | 13 | 14);
+        if goods && !(text.len() == 8 && text.starts_with('1') && read.is_ok()) {
+            return Self::new([("01", format!("{text:0>14}"))]);
+        }
+        read
+    }
+
+    fn from_raw(text: &str) -> Result<Self, Error> {
         let mut rest = text.trim_start_matches(GS);
         let mut parts = Vec::new();
         while !rest.is_empty() {
@@ -311,6 +321,11 @@ impl Gs1 {
         self.date("17", today)
     }
 
+    /// Until when it is best (15).
+    pub fn best_before(&self, today: Date) -> Option<Date> {
+        self.date("15", today)
+    }
+
     /// Any day: 11 made, 13 packed, 15 best before, 16 sell by, 17 use by. Without a day in the month it is the last.
     pub fn date(&self, ai: &str, today: Date) -> Option<Date> {
         let value = self.get(ai)?;
@@ -328,6 +343,15 @@ impl Gs1 {
             return Some(first.last_of_month());
         }
         Date::new(year, month, day).ok()
+    }
+
+    /// What it costs (392, 393): a decimal, and the currency by its number in ISO 4217, `978` for EUR, if it is said. What is to be paid in all is 390 and 391: see [`Gs1::decimal`].
+    pub fn price(&self) -> Option<(String, Option<String>)> {
+        if let Some(price) = self.decimal("393") {
+            let part = self.parts.iter().find(|p| p.ai.starts_with("393"))?;
+            return Some((price, part.value.get(..3).map(str::to_owned)));
+        }
+        Some((self.decimal("392")?, None))
     }
 
     /// A weight, a length, an amount, by the first three digits of its number: `310` is the net weight in kilograms. The fourth says how many places it has; here it is a decimal, `1.250`.

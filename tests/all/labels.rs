@@ -120,7 +120,7 @@ fn bars_and_frames_stand_where_they_were_put() {
     label.bar(mm(99), mm(99), mm(1), mm(1)).unwrap();
     assert!(black(&label)[99][99]);
     assert_eq!(
-        label.bar(mm(99), mm(99), mm(2), mm(1)).unwrap_err(),
+        label.bar(mm(99), mm(99), mm(3), mm(1)).unwrap_err(),
         Error::Outside
     );
     assert_eq!(label.bar(-1.0, 0.0, 1.0, 1.0).unwrap_err(), Error::Outside);
@@ -532,4 +532,93 @@ fn the_same_label_is_the_same_bytes() {
         .0 % 29,
         0
     );
+}
+
+#[test]
+fn what_is_as_wide_as_the_label_fits() {
+    // 72 mm are 575.4 dots: whatever ends there fits, wherever it begins.
+    for tenth in 0..719 {
+        let x = f64::from(tenth) / 10.0;
+        let mut label = Label::new(72.0, 30.0, 203).unwrap();
+        let area = label.bar(x, 0.0, 72.0 - x, 30.0).unwrap();
+        assert!((area.x + area.width - label.size().0).abs() < 1e-9, "{x}");
+        label.frame(x, 0.0, 72.0 - x, 30.0, 0.1).unwrap();
+        let how = Text {
+            x,
+            width: Some(72.0 - x),
+            align: Align::Right,
+            ..Text::default()
+        };
+        if x < 60.0 {
+            label.text(&FONTS, "12.50", &how).unwrap();
+        }
+    }
+    let mut label = Label::new(72.0, 30.0, 203).unwrap();
+    assert_eq!(label.bar(40.0, 0.0, 32.3, 5.0).unwrap_err(), Error::Outside);
+}
+
+/// Left in Chinese, right in digits: on one line all the same.
+#[test]
+fn all_typefaces_stand_on_one_line() {
+    let lowest = |words: &str| {
+        let mut label = Label::new(60.0, 20.0, 300).unwrap();
+        label
+            .text(
+                &FONTS,
+                words,
+                &Text {
+                    size: 20.0,
+                    ..Text::default()
+                },
+            )
+            .unwrap();
+        let (wide, _, dots) = crate::dots(&label.png());
+        dots.iter().rposition(|d| *d == 0).unwrap() / wide
+    };
+    let alone = lowest("12");
+    // The same digits beside a letter of another typeface, white over all that is not theirs.
+    let mut label = Label::new(60.0, 20.0, 300).unwrap();
+    label
+        .text(
+            &FONTS,
+            "12收",
+            &Text {
+                size: 20.0,
+                ..Text::default()
+            },
+        )
+        .unwrap();
+    let digits = label
+        .measure(
+            &FONTS,
+            "12",
+            &Text {
+                size: 20.0,
+                ..Text::default()
+            },
+        )
+        .unwrap();
+    let (wide, _, dots) = crate::dots(&label.png());
+    let columns = (digits.width / 25.4 * 300.0) as usize - 2;
+    let last = dots
+        .chunks(wide)
+        .rposition(|row| row[..columns].contains(&0))
+        .unwrap();
+    assert_eq!(last, alone);
+}
+
+#[test]
+fn a_code_can_fill_a_place() {
+    let code = Code::new(Kind::Code128, "HU 4711").unwrap();
+    let look = code.fit(&Look::default(), 60.0, 203).unwrap();
+    let size = code.size(&look).unwrap();
+    let mut label = Label::new(60.0, 30.0, 203).unwrap();
+    let x = (60.0 - size.0) / 2.0;
+    let area = label.code(&code, &look, x, 0.0, 0).unwrap();
+    assert!(
+        (area.width - size.0).abs() < 1e-9 && size.0 > 40.0,
+        "{size:?}"
+    );
+    assert_eq!(code.fit(&look, 10.0, 203).unwrap_err(), Error::TooLong);
+    assert_eq!(code.fit(&look, f64::NAN, 203).unwrap_err(), Error::BadSize);
 }

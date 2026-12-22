@@ -14,6 +14,7 @@ What it does **not** do: PDF417, Aztec, MaxiCode, Han Xin and postal codes; the 
 ```toml
 [dependencies]
 barcode = { git = "https://github.com/ZhijieGears/barcode", tag = "v0.1.0", features = ["label", "scan"] }
+jiff = "1.1" # for the days in GS1 barcodes
 ```
 
 Lengths are millimetres as `f64`, the size of letters is in points, places in a text are counted from 0.
@@ -38,7 +39,7 @@ assert_eq!(wrong.unwrap_err(), Error::BadCheckDigit('1'));
 | `Kind` | Takes | For |
 | --- | --- | --- |
 | `Code128` | ASCII, up to 200 letters | Whatever stays in the company: places in a warehouse, orders |
-| `Gs1_128` | Elements of GS1, up to 48 letters | Boxes and pallets between companies |
+| `Gs1_128` | Elements of GS1, up to 48 letters with their numbers and one between elements of open length: more goes into a second barcode | Boxes and pallets between companies |
 | `Ean13`, `Ean8` | 12 or 7 digits, and the check digit | Goods in shops |
 | `UpcA`, `UpcE` | 11 digits; 6 or 7 digits; and the check digit | Goods in shops in North America |
 | `Itf14` | 13 digits, and the check digit | Boxes of goods, on cardboard |
@@ -57,7 +58,9 @@ assert_eq!(wrong.unwrap_err(), Error::BadCheckDigit('1'));
 | `words: bool` | `true` | Writes below what it says |
 | `quiet: bool` | `true` | Leaves the empty space around it without which scanners do not find it |
 
-`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is.
+`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is. `size` is exact for `svg`. In dots modules are rounded, 0.33 mm to 0.339 at 300 dots an inch: `code.fit(&look, width, dpi)?` gives the `Look` with the largest module that fits so many millimetres, a whole number of dots, for which `size` is exact there, too.
+
+All types here are `Clone` and `Debug`; all options have `Default`.
 
 ## What GS1 barcodes hold
 
@@ -85,12 +88,12 @@ let code = Code::of_gs1(Kind::Gs1DataMatrix, &made)?;        // the same as Code
 // Whatever was scanned, which product is it? Always 14 digits.
 assert_eq!(product("4006381333931")?, "04006381333931");
 assert_eq!(product("]d20104006381333931")?, "04006381333931");
-assert_eq!(check_digit("400638133393"), Some('1'));
+assert_eq!(check_digit("400638133393"), Some('1'));          // of any of these numbers: for an SSCC of 17 digits, too
 assert_eq!(title("17"), Some("USE BY or EXPIRY"));
 # Ok::<(), barcode::Error>(())
 ```
 
-`Gs1::read` takes the raw text of a scanner, with the name of the sort in front (`]C1`, `]d2`, `]Q3`, `]E0`) or not, with http links as well, also those with a path of the shop in front and other questions behind.
+`Gs1::read` takes the raw text of a scanner, with the name of the sort in front (`]C1`, `]d2`, `]Q3`, `]E0`) or not, with http links as well, also those with a path of the shop in front and other questions behind. The number of a product alone, 8, 12, 13 or 14 digits with a right check digit, is read as `(01)`. What is no GS1 barcode at all is an error, mostly `unknown_ai`.
 
 Of a `Gs1`:
 
@@ -100,8 +103,9 @@ Of a `Gs1`:
 | `get(ai) -> Option<&str>` | What one says, by its number |
 | `gtin()`, `sscc()`, `batch()`, `serial()` | `Option<&str>` of 01, 00, 10, 21 |
 | `count() -> Option<u64>` | 30, or 37 |
-| `expiry(today)`, `date(ai, today)` | `Option<jiff::civil::Date>` of 17; of 11 made, 12 due, 13 packed, 15 best before, 16 sell by. Day 00 is the last of the month |
-| `decimal(three digits) -> Option<String>` | A decimal in text: weights and lengths (`310` net kilograms, `320` net pounds, `311` metres), amounts (`392`, `390`; `393` and `391` after their currency, which `get` shows) |
+| `price() -> Option<(String, Option<String>)>` | 392 or 393: a decimal, and the currency by its number, `978` for EUR, if it is said |
+| `expiry(today)`, `best_before(today)`, `date(ai, today)` | `Option<jiff::civil::Date>` of 17; of 15, which most food has instead; of any: 11 made, 12 due, 13 packed, 16 sell by. Day 00 is the last of the month |
+| `decimal(three digits) -> Option<String>` | A decimal in text: weights and lengths (`310` net kilograms, `320` net pounds, `311` metres), amounts to be paid (`390`, `391`). `get` wants all four digits, `3103` |
 | `brackets()`, `raw()`, `link(site)` | The three forms. `link` is `None` if no element can lead one |
 
 All numbers of the GS1 General Specifications of January 2026 are known. Each is checked by itself: letters, length, check digit, date, time. Not checked: whether elements go together (a batch without a product), and what other lists hold (countries, currencies, sorts of packages, coupons). An element said twice alike is there once.
@@ -135,13 +139,17 @@ let printed: Vec<u8> = label.zpl(2);           // two copies; send it to the pri
 # Ok::<(), Error>(())
 ```
 
-Places are those of the upper left corner, also of what is turned. Each call draws at once, and all but `trim`, `size`, `png` and the printers' languages return `Result<Area, Error>`. What would stand partly outside the label is an error, and nothing of it is drawn. What stands over something else is not noticed.
+Places are those of the upper left corner, also of what is turned. Each call draws at once and returns `Result<Area, Error>`: the place it took, for text the whole `width` it was given. What would stand partly outside the label is an error, and nothing of it is drawn; edges are rounded to dots, and one dot too far is forgiven. What stands over something else is not noticed. A `Label` can be cloned: draw what is the same on all once.
+
+- `label.measure(&fonts, words, &text)?` is the `Area` a text would take, not drawn: to put it in the middle of something.
+- To put a barcode in the middle: `let look = code.fit(&look, 60.0, 203)?; let x = (100.0 - code.size(&look)?.0) / 2.0;`
+- `label.size()` is `(width, height)` in millimetres, in whole dots: 71.95 for 72.
 
 | Printer | Call | |
 | --- | --- | --- |
 | Label printers: Zebra, and most others in one of their modes | `zpl(copies)` | |
 | TSC and many made in China | `tspl(copies, gap)` | `gap`: the space between two labels in millimetres, 0 for paper without |
-| Receipt printers | `escpos(cut)` | Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `trim(below)` before: it ends so many millimetres below the last dot |
+| Receipt printers | `escpos(cut)` | Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `trim(below)?` before: it ends so many millimetres below the last black dot; leave 3 or more below a QR code. `cut`: feeds and cuts, but for a thin bridge |
 
 All send the whole label as one picture of dots, not text and barcodes for the printer to draw. So any language works on any printer, whatever typefaces and version it has, and the preview is right by itself. A full label of 100 × 150 mm at 203 dots an inch is some 40 KB as `zpl`, which is packed, and 110 to 120 KB as `tspl` and `escpos`, which are not: nothing on USB or a network, many seconds on a serial line. How dark and how fast it prints is left as the printer has it.
 
@@ -160,6 +168,7 @@ All send the whole label as one picture of dots, not text and barcodes for the p
 | `turn: i32` | 0 | Quarters to the right; -1 is one to the left |
 
 - Chinese, Japanese and Korean have different forms of the same character: name the family you want (`Noto Sans CJK SC`), since a TTC holds all of them, and `&[]` takes the first in the file.
+- Two columns, as on a receipt: write twice at the same `y`, once with `Align::Right`, and go on below the higher of both. Lines of the same `size` stand on one line, whatever typefaces their letters come from.
 - Below 6 points letters break at 203 dots an inch: print them at 300.
 - The last value of `picture`: `true` makes greys of more or fewer dots, for photographs; `false` makes what is darker than the middle black, for logos.
 
@@ -182,7 +191,7 @@ assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
 
 ## Errors
 
-`Error::code()` never changes once published; `to_string()` adds what it holds. The variants are called as the codes are: `bad_length` is `Error::BadLength`.
+`Error::code()` never changes once published; `to_string()` adds what it holds. The variants are called as the codes are: `bad_length` is `Error::BadLength`. A `match` may name them all: a new one comes only with a new version 0.x.
 
 | Code | Holds | When | What to do |
 | --- | --- | --- | --- |
@@ -190,10 +199,10 @@ assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
 | `bad_letter` | `(usize)` | This sort of barcode cannot have the letter at this place | Show the place, or take `Qr` |
 | `bad_length` | | Another number of digits is needed | Show it |
 | `bad_check_digit` | `(char)` | The check digit should be this one | Typed wrong: ask again |
-| `too_long` | | Too long for this sort, or text that does not fit its place even at `least` | Shorten it, or give more room |
+| `too_long` | | Too long for this sort, text that does not fit its place even at `least`, or `fit` with too little room | Shorten it, or give more room |
 | `unknown_ai` | `(String)` | No element of GS1 has this number: mostly it is no GS1 barcode at all | Treat it as plain text |
-| `bad_part` | `{ ai: String, wrong: Wrong }` | An element of GS1 that cannot be so | Show both |
-| `no_product` | | `product` of something without one; a link without a GS1 number in it | Say so |
+| `bad_part` | `{ ai: String, wrong: Wrong }` | An element of GS1 that cannot be so | Show both; `title(ai)` says what it is |
+| `no_product` | | `product` of what is no GS1 barcode or names none; a link without a GS1 number in it | Say so |
 | `bad_size` | | A size, height, `dpi` or number of lines that is nought, less, no number or beyond reason; modules below one dot | Fix the call |
 | `outside` | | It would stand partly outside the label | Fix the layout, or take a smaller `module` |
 | `bad_picture` | | Neither PNG nor JPEG, broken, or above 50 million dots | Ask for another |
