@@ -40,6 +40,10 @@ pub enum Error {
     BadLetter(usize),
     /// This sort of barcode has another number of digits.
     BadLength,
+    /// This sort of barcode holds no elements of GS1.
+    NotGs1,
+    /// This sort of barcode holds text only, no other bytes.
+    NotBytes,
     /// The check digit should be this one.
     BadCheckDigit(char),
     /// It does not fit: into the largest barcode, or into the space there is.
@@ -57,6 +61,10 @@ pub enum Error {
     NoProduct,
     /// A size or place that is none: nought, less, or beyond reason.
     BadSize,
+    /// Scanners cannot tell these colours from each other: the dark one is too light, the light one too dark, or bars are light on dark.
+    BadColours,
+    /// There is no room in the middle: another sort than a QR code, or one that is too small or corrects too little.
+    NoRoom,
     /// It would stand partly outside the label.
     Outside,
     /// Neither a PNG nor a JPEG, a broken one, or one too large.
@@ -76,12 +84,16 @@ impl Error {
             Self::Empty => "empty",
             Self::BadLetter(_) => "bad_letter",
             Self::BadLength => "bad_length",
+            Self::NotGs1 => "not_gs1",
+            Self::NotBytes => "not_bytes",
             Self::BadCheckDigit(_) => "bad_check_digit",
             Self::TooLong => "too_long",
             Self::UnknownAi(_) => "unknown_ai",
             Self::BadPart { .. } => "bad_part",
             Self::NoProduct => "no_product",
             Self::BadSize => "bad_size",
+            Self::BadColours => "bad_colours",
+            Self::NoRoom => "no_room",
             Self::Outside => "outside",
             Self::BadPicture => "bad_picture",
             Self::BadFont(_) => "bad_font",
@@ -101,9 +113,13 @@ impl fmt::Display for Error {
             Self::BadPart { ai, wrong } => write!(f, ": {ai}: {}", wrong.code()),
             Self::Empty
             | Self::BadLength
+            | Self::NotGs1
+            | Self::NotBytes
             | Self::TooLong
             | Self::NoProduct
             | Self::BadSize
+            | Self::BadColours
+            | Self::NoRoom
             | Self::Outside
             | Self::BadPicture => Ok(()),
         }

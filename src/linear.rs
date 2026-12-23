@@ -22,6 +22,8 @@ pub(crate) struct Linear {
     pub frame: u32,
     /// What is written below.
     pub text: String,
+    /// From this module on there is a small barcode of its own, whose digits stand above it.
+    pub beside: Option<usize>,
 }
 
 /// Bars and spaces by turns, by their widths.
@@ -322,6 +324,61 @@ pub(crate) fn wide(short: &str) -> Option<String> {
     })
 }
 
+/// Puts the two or five digits of a magazine or a book beside a barcode of goods.
+fn with_more(mut linear: Linear, more: &str, after: usize) -> Result<Linear, Error> {
+    if let Some(n) = more.chars().position(|c| !c.is_ascii_digit()) {
+        return Err(Error::BadLetter(after + 1 + n));
+    }
+    let digits = values(more);
+    let turned = match digits.as_slice() {
+        [a, b] => [0b00, 0b01, 0b10, 0b11].get(usize::from((a * 10 + b) % 4)),
+        [a, b, c, d, e] => {
+            let sum = (a + c + e) * 3 + (b + d) % 10 * 9;
+            FIVE.get(usize::from(sum % 10))
+        }
+        _ => return Err(Error::BadLength),
+    };
+    let turned = turned.copied().unwrap_or(0);
+    let from = linear.bars.len() + MORE_APART;
+    linear.bars.resize(from, false);
+    linear.bars.extend([true, false, true, true]);
+    for (n, digit) in digits.iter().enumerate() {
+        if n > 0 {
+            linear.bars.extend([false, true]);
+        }
+        let place = linear.bars.len() as f64 + 3.5;
+        left(
+            &mut linear.bars,
+            *digit,
+            turned >> (digits.len() - 1 - n) & 1 == 1,
+        );
+        linear.digits.push((char::from(b'0' + digit), place));
+    }
+    linear.beside = Some(from);
+    linear.quiet.1 = 5;
+    linear.text = format!("{}+{more}", linear.text);
+    Ok(linear)
+}
+
+/// The space between a barcode of goods and the digits beside it, in modules.
+const MORE_APART: usize = 9;
+
+/// Which of five digits beside a barcode are turned round, by their check.
+pub(crate) const FIVE: [u8; 10] = [
+    0b11000, 0b10100, 0b10010, 0b10001, 0b01100, 0b00110, 0b00011, 0b01010, 0b01001, 0b00101,
+];
+
+/// A barcode of goods, with the digits beside it if there is a plus.
+pub(crate) fn goods(
+    text: &str,
+    made: impl Fn(&str) -> Result<Linear, Error>,
+) -> Result<Linear, Error> {
+    match text.split_once('+') {
+        Some((main, more)) => with_more(made(main)?, more, main.chars().count()),
+        None => made(text),
+    }
+}
+
 pub(crate) fn upc_e(text: &str) -> Result<Linear, Error> {
     if let Some(n) = text.chars().position(|c| !c.is_ascii_digit()) {
         return Err(Error::BadLetter(n));
@@ -445,6 +502,197 @@ pub(crate) fn code_39(text: &str) -> Result<Linear, Error> {
     Ok(Linear {
         bars,
         quiet: (10, 10),
+        text: text.to_owned(),
+        ..Linear::default()
+    })
+}
+
+/// The letters of Code 93, and their widths as nine modules. Behind the letters of Code 39 four that make others, and the mark at both ends.
+pub(crate) const CODE_93: [u16; 48] = [
+    0x114, 0x148, 0x144, 0x142, 0x128, 0x124, 0x122, 0x150, 0x112, 0x10A, 0x1A8, 0x1A4, 0x1A2,
+    0x194, 0x192, 0x18A, 0x168, 0x164, 0x162, 0x134, 0x11A, 0x158, 0x14C, 0x146, 0x12C, 0x116,
+    0x1B4, 0x1B2, 0x1AC, 0x1A6, 0x196, 0x19A, 0x16C, 0x166, 0x136, 0x13A, 0x12E, 0x1D4, 0x1D2,
+    0x1CA, 0x16E, 0x176, 0x1AE, 0x126, 0x1DA, 0x1D6, 0x132, 0x15E,
+];
+
+/// The four signs before a letter that make another: ($) (%) (/) (+).
+const DOLLAR: u8 = 43;
+const PERCENT: u8 = 44;
+const SLASH: u8 = 45;
+const PLUS: u8 = 46;
+
+/// Any ASCII letter in Code 93: one character or two.
+fn in_93(letter: u8) -> (Option<u8>, u8) {
+    let place = |b: u8| LETTERS_39.iter().position(|l| *l == b).unwrap_or(0) as u8;
+    let with = |sign: u8, first: u8, at: u8| (Some(sign), place(first + letter - at));
+    match letter {
+        _ if LETTERS_39.contains(&letter) => (None, place(letter)),
+        0 => (Some(PERCENT), place(b'U')),
+        1..27 => with(DOLLAR, b'A', 1),
+        27..=31 => with(PERCENT, b'A', 27),
+        b'!'..=b',' => with(SLASH, b'A', b'!'),
+        b':' => (Some(SLASH), place(b'Z')),
+        b';'..=b'?' => with(PERCENT, b'F', b';'),
+        b'@' => (Some(PERCENT), place(b'V')),
+        b'['..=b'_' => with(PERCENT, b'K', b'['),
+        b'`' => (Some(PERCENT), place(b'W')),
+        b'a'..=b'z' => with(PLUS, b'A', b'a'),
+        _ => with(PERCENT, b'P', b'{'),
+    }
+}
+
+/// The two characters that check the others: weights from the end, up to 20 and up to 15.
+pub(crate) fn checks_93(values: &[u8]) -> (u8, u8) {
+    let sum = |values: &mut dyn Iterator<Item = &u8>, most: usize| {
+        let all = values
+            .enumerate()
+            .map(|(n, v)| (n % most + 1) * usize::from(*v));
+        (all.sum::<usize>() % 47) as u8
+    };
+    let first = sum(&mut values.iter().rev(), 20);
+    let second = sum(&mut std::iter::once(&first).chain(values.iter().rev()), 15);
+    (first, second)
+}
+
+/// What values say; none if a sign stands before a letter it does not go with.
+#[cfg(feature = "scan")]
+pub(crate) fn said_93(values: &[u8]) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = values.iter();
+    while let Some(value) = rest.next() {
+        let letter = if *value < DOLLAR {
+            *LETTERS_39.get(usize::from(*value))?
+        } else {
+            let second = *rest.next()?;
+            // Few letters are said with two: what is written so is looked up.
+            (0..128).find(|letter| in_93(*letter) == (Some(*value), second))?
+        };
+        out.push(char::from(letter));
+    }
+    Some(out)
+}
+
+pub(crate) fn code_93(text: &str) -> Result<Linear, Error> {
+    if let Some(n) = text.chars().position(|c| !c.is_ascii()) {
+        return Err(Error::BadLetter(n));
+    }
+    let mut values: Vec<u8> = Vec::new();
+    for letter in text.bytes() {
+        let (sign, letter) = in_93(letter);
+        values.extend(sign);
+        values.push(letter);
+    }
+    let (first, second) = checks_93(&values);
+    values.extend([first, second]);
+    let mut bars = Vec::new();
+    for value in std::iter::once(47).chain(values).chain([47]) {
+        let modules = CODE_93.get(usize::from(value)).copied().unwrap_or(0);
+        bars.extend((0..9).rev().map(|n| modules >> n & 1 == 1));
+    }
+    bars.push(true);
+    Ok(Linear {
+        bars,
+        quiet: (10, 10),
+        text: text.to_owned(),
+        ..Linear::default()
+    })
+}
+
+/// Codabar: its letters, and which of their seven elements are wide. The last four begin and end it.
+pub(crate) const LETTERS_CODABAR: &[u8] = b"0123456789-$:/.+ABCD";
+pub(crate) const CODABAR: [u8; 20] = [
+    0x03, 0x06, 0x09, 0x60, 0x12, 0x42, 0x21, 0x24, 0x30, 0x48, 0x0C, 0x18, 0x45, 0x51, 0x54, 0x15,
+    0x1A, 0x29, 0x0B, 0x0E,
+];
+
+pub(crate) fn codabar(text: &str) -> Result<Linear, Error> {
+    let ends = |b: Option<u8>| b.is_some_and(|b| (b'A'..=b'D').contains(&b));
+    let (first, last) = (text.bytes().next(), text.bytes().next_back());
+    // Both ends are said, or neither.
+    let text = if text.len() > 1 && ends(first) && ends(last) {
+        text.to_owned()
+    } else {
+        format!("A{text}A")
+    };
+    let added = usize::from(
+        !text.starts_with(|c| first.is_some_and(|f| char::from(f) == c))
+            || !(ends(first) && ends(last)),
+    );
+    let long = text.chars().count();
+    let mut bars = Vec::new();
+    for (n, letter) in text.chars().enumerate() {
+        let place = LETTERS_CODABAR
+            .iter()
+            .position(|b| char::from(*b) == letter);
+        let place = place.filter(|p| (*p < 16) != (n == 0 || n + 1 == long));
+        let place = place.ok_or(Error::BadLetter(n.saturating_sub(added)))?;
+        let wide = CODABAR.get(place).copied().unwrap_or(0);
+        let one = (0..7).rev().map(|n| if wide >> n & 1 == 1 { 3 } else { 1 });
+        widths(&mut bars, one, true);
+        bars.push(false);
+    }
+    bars.pop();
+    Ok(Linear {
+        bars,
+        quiet: (10, 10),
+        text,
+        ..Linear::default()
+    })
+}
+
+/// MSI, with one check digit as credit cards have it.
+pub(crate) fn msi(text: &str) -> Result<Linear, Error> {
+    if let Some(n) = text.chars().position(|c| !c.is_ascii_digit()) {
+        return Err(Error::BadLetter(n));
+    }
+    let mut digits = values(text);
+    let twice = |(n, d): (usize, &u8)| {
+        let d = u32::from(*d) * if n % 2 == 0 { 2 } else { 1 };
+        d / 10 + d % 10
+    };
+    let sum: u32 = digits.iter().rev().enumerate().map(twice).sum();
+    let check = ((10 - sum % 10) % 10) as u8;
+    digits.push(check);
+    let mut bars = vec![true, true, false];
+    for digit in digits {
+        for n in (0..4).rev() {
+            bars.extend([true, digit >> n & 1 == 1, false]);
+        }
+    }
+    bars.extend([true, false, false, true]);
+    Ok(Linear {
+        bars,
+        quiet: (12, 12),
+        text: format!("{text}{check}"),
+        ..Linear::default()
+    })
+}
+
+/// Pharmacode: a number from 3 to 131070, for packages of medicines.
+pub(crate) fn pharmacode(text: &str) -> Result<Linear, Error> {
+    if let Some(n) = text.chars().position(|c| !c.is_ascii_digit()) {
+        return Err(Error::BadLetter(n));
+    }
+    let mut number: u32 = text.parse().map_err(|_| Error::TooLong)?;
+    if number > 131_070 {
+        return Err(Error::TooLong);
+    }
+    if number < 3 {
+        return Err(Error::BadLength);
+    }
+    let mut bars = Vec::new();
+    while number > 0 {
+        let wide = number.is_multiple_of(2);
+        bars.extend(std::iter::repeat_n(true, if wide { 3 } else { 1 }));
+        bars.extend([false, false]);
+        number = (number - if wide { 2 } else { 1 }) / 2;
+    }
+    bars.truncate(bars.len() - 2);
+    bars.reverse();
+    Ok(Linear {
+        bars,
+        quiet: (12, 12),
+        height: Some(16),
         text: text.to_owned(),
         ..Linear::default()
     })

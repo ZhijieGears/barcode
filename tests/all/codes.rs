@@ -2,7 +2,7 @@ use barcode::{Code, Error, Kind, Look};
 
 use crate::{cases, dots};
 
-fn kind(name: &str) -> Kind {
+pub fn kind(name: &str) -> Kind {
     let all = [
         Kind::Code128,
         Kind::Gs1_128,
@@ -13,10 +13,29 @@ fn kind(name: &str) -> Kind {
         Kind::Itf14,
         Kind::Itf,
         Kind::Code39,
+        Kind::Code93,
+        Kind::Codabar,
+        Kind::Msi,
+        Kind::Pharmacode,
+        Kind::DataBar,
+        Kind::DataBarStacked,
+        Kind::DataBarStackedOmni,
+        Kind::DataBarLimited,
+        Kind::DataBarExpanded,
+        Kind::DataBarExpandedStacked,
         Kind::Qr,
         Kind::Gs1Qr,
+        Kind::MicroQr,
+        Kind::Rmqr,
         Kind::DataMatrix,
         Kind::Gs1DataMatrix,
+        Kind::Aztec,
+        Kind::Pdf417,
+        Kind::UspsImb,
+        Kind::RoyalMail,
+        Kind::Kix,
+        Kind::JapanPost,
+        Kind::AustraliaPost,
     ];
     all.into_iter().find(|k| format!("{k:?}") == name).unwrap()
 }
@@ -24,10 +43,11 @@ fn kind(name: &str) -> Kind {
 /// The modules of a code, as text: one dot each.
 fn modules(code: &Code) -> Vec<String> {
     let look = Look {
-        module: 0.254,
+        module: Some(0.254),
         height: Some(0.254),
         words: false,
         quiet: false,
+        ..Look::default()
     };
     let (width, _, dots) = dots(&code.png(&look, 100).unwrap());
     let one = |d: &u8| if *d == 0 { '1' } else { '0' };
@@ -168,11 +188,11 @@ fn sizes_are_those_asked_for() {
     );
     for look in [
         Look {
-            module: 0.0,
+            module: Some(0.0),
             ..Look::default()
         },
         Look {
-            module: f64::NAN,
+            module: Some(f64::NAN),
             ..Look::default()
         },
         Look {
@@ -187,7 +207,7 @@ fn sizes_are_those_asked_for() {
     assert_eq!(
         code.png(
             &Look {
-                module: 0.05,
+                module: Some(0.05),
                 ..Look::default()
             },
             203
@@ -199,7 +219,7 @@ fn sizes_are_those_asked_for() {
     assert_eq!(
         code.png(
             &Look {
-                module: 100.0,
+                module: Some(100.0),
                 ..Look::default()
             },
             2400
@@ -217,16 +237,16 @@ fn the_space_around_can_be_left_out() {
         words: false,
         ..Look::default()
     };
-    for (kind, text, wide) in [
-        (Kind::Qr, "HU 4711", 21.0),
-        (Kind::Code128, "HU 4711", 101.0),
-        (Kind::Ean8, "9638507", 67.0),
+    for (kind, text, wide, module) in [
+        (Kind::Qr, "HU 4711", 21.0, 0.5),
+        (Kind::Code128, "HU 4711", 101.0, 0.33),
+        (Kind::Ean8, "9638507", 67.0, 0.33),
     ] {
         let size = Code::new(kind, text).unwrap().size(&look).unwrap();
         assert!(
-            (size.0 - wide * 0.33).abs() < 1e-9,
+            (size.0 - wide * module).abs() < 1e-9,
             "{kind:?} {size:?} {}",
-            size.0 / 0.33
+            size.0 / module
         );
     }
 }

@@ -1,13 +1,9 @@
-//! QR codes, ISO/IEC 18004, with medium correction: 15 % of it may be lost.
+//! QR codes, ISO/IEC 18004.
 
+use std::sync::LazyLock;
+
+use crate::correct::Field;
 use crate::error::Error;
-
-/// Bytes of data by version, table 7, level M.
-const DATA: [usize; 40] = [
-    16, 28, 44, 64, 86, 108, 124, 154, 182, 216, 254, 290, 334, 365, 415, 453, 507, 563, 627, 669,
-    714, 782, 860, 914, 1000, 1062, 1128, 1193, 1267, 1373, 1455, 1541, 1631, 1725, 1812, 1914,
-    1992, 2102, 2216, 2334,
-];
 
 /// Bytes in all by version, table 1.
 const TOTAL: [usize; 40] = [
@@ -16,10 +12,44 @@ const TOTAL: [usize; 40] = [
     3034, 3196, 3362, 3532, 3706,
 ];
 
-/// Into how many blocks they are divided, table 9, level M.
-const BLOCKS: [usize; 40] = [
-    1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25,
-    26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
+/// Bytes that correct each block, table 9: by level, by version.
+const CHECKS: [[usize; 40]; 4] = [
+    [
+        7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30,
+        30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+    [
+        10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28,
+        28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+    ],
+    [
+        13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30,
+        30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+    [
+        17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30,
+        30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+];
+
+/// Into how many blocks the bytes are divided, table 9.
+const BLOCKS: [[usize; 40]; 4] = [
+    [
+        1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13,
+        14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25,
+    ],
+    [
+        1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23,
+        25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
+    ],
+    [
+        1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29,
+        34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68,
+    ],
+    [
+        1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35,
+        37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81,
+    ],
 ];
 
 /// Where the small squares stand, table E.1: the second place; the last is 7 from the edge, the steps between are equal.
@@ -30,14 +60,15 @@ const SECOND: [usize; 40] = [
 
 const LETTERS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
-#[derive(Default)]
-struct Bits {
-    bytes: Vec<u8>,
-    len: usize,
+/// Bits, eight a byte.
+#[derive(Debug, Default)]
+pub(crate) struct Bits {
+    pub bytes: Vec<u8>,
+    pub len: usize,
 }
 
 impl Bits {
-    fn put(&mut self, value: usize, bits: usize) {
+    pub fn put(&mut self, value: usize, bits: usize) {
         for n in (0..bits).rev() {
             if self.len.is_multiple_of(8) {
                 self.bytes.push(0);
@@ -59,31 +90,45 @@ enum Mode {
     Bytes,
 }
 
+/// How the sizes of a sort say what follows: which sign each mode has, in how many bits, and how many bits the count has. A count of 0 bits: this size has not the mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Heads {
+    pub bits: usize,
+    pub signs: [usize; 3],
+    pub counts: [usize; 3],
+}
+
+impl Heads {
+    /// Table 3, by version.
+    fn of(version: usize) -> Self {
+        Self {
+            bits: 4,
+            signs: [1, 2, 4],
+            counts: match version {
+                ..10 => [10, 9, 8],
+                10..27 => [12, 11, 16],
+                _ => [14, 13, 16],
+            },
+        }
+    }
+
+    /// The bits before a part.
+    fn head(&self, mode: usize) -> Option<u32> {
+        let count = self.counts.get(mode).copied().filter(|c| *c > 0)?;
+        Some((self.bits + count) as u32)
+    }
+
+    /// The sign and how many bits the count has.
+    fn get(&self, mode: Mode) -> (usize, usize) {
+        let mode = mode as usize;
+        let of = |table: &[usize; 3]| table.get(mode).copied().unwrap_or(0);
+        (of(&self.signs), of(&self.counts))
+    }
+}
+
 const MODES: [Mode; 3] = [Mode::Digits, Mode::Letters, Mode::Bytes];
 
 impl Mode {
-    fn sign(self) -> usize {
-        match self {
-            Self::Digits => 1,
-            Self::Letters => 2,
-            Self::Bytes => 4,
-        }
-    }
-
-    /// Bits of the count, table 3.
-    fn count(self, version: usize) -> usize {
-        let of = |a, b, c| match version {
-            ..10 => a,
-            10..27 => b,
-            _ => c,
-        };
-        match self {
-            Self::Digits => of(10, 12, 14),
-            Self::Letters => of(9, 11, 13),
-            Self::Bytes => of(8, 16, 16),
-        }
-    }
-
     /// Sixths of a bit a byte takes; none if it cannot be said so.
     fn cost(self, byte: u8, gs1: bool) -> Option<u32> {
         match self {
@@ -97,10 +142,9 @@ impl Mode {
     }
 }
 
-/// Divides the data so that it takes the fewest bits.
-fn divide(data: &[u8], version: usize, gs1: bool) -> Vec<(Mode, usize, usize)> {
+/// Divides the data so that it takes the fewest bits; none if a letter can be said in no mode there is.
+fn divide(data: &[u8], heads: &Heads, gs1: bool) -> Option<Vec<(Mode, usize, usize)>> {
     const NONE: u32 = u32::MAX / 2;
-    let head = |mode: Mode| (4 + mode.count(version) as u32) * 6;
     // By byte and mode: from which mode it was come to.
     let mut came = Vec::with_capacity(data.len());
     let mut costs = [NONE; 3];
@@ -116,12 +160,12 @@ fn divide(data: &[u8], version: usize, gs1: bool) -> Vec<(Mode, usize, usize)> {
         let mut now = [NONE; 3];
         let mut from = [0_u8; 3];
         for (m, mode) in MODES.iter().enumerate() {
-            let Some(cost) = mode.cost(*byte, gs1) else {
+            let (Some(cost), Some(head)) = (mode.cost(*byte, gs1), heads.head(m)) else {
                 continue;
             };
             let stay = costs.get(m).copied().unwrap_or(NONE);
             // A new part costs its head, in whole bits.
-            let fresh = least.div_ceil(6) * 6 + head(*mode);
+            let fresh = least.div_ceil(6) * 6 + head * 6;
             let (cost, before) = if stay <= fresh {
                 (stay + cost, m)
             } else {
@@ -131,6 +175,9 @@ fn divide(data: &[u8], version: usize, gs1: bool) -> Vec<(Mode, usize, usize)> {
                 *now = cost;
                 *from = before as u8 | if stay <= fresh { 0 } else { 0x80 };
             }
+        }
+        if now.iter().all(|c| *c >= NONE) {
+            return None;
         }
         costs = now;
         came.push(from);
@@ -149,20 +196,18 @@ fn divide(data: &[u8], version: usize, gs1: bool) -> Vec<(Mode, usize, usize)> {
         }
     }
     parts.reverse();
-    parts
+    Some(parts)
 }
 
-fn say(data: &[u8], version: usize, gs1: bool) -> Bits {
-    let mut out = Bits::default();
-    if gs1 {
-        out.put(5, 4);
-    }
-    for (mode, from, to) in divide(data, version, gs1) {
+/// The data in bits, behind those that are there already.
+pub(crate) fn say(out: &mut Bits, data: &[u8], heads: &Heads, gs1: bool) -> Option<()> {
+    for (mode, from, to) in divide(data, heads, gs1)? {
+        let (sign, count) = heads.get(mode);
         let part = data.get(from..to).unwrap_or_default();
-        out.put(mode.sign(), 4);
+        out.put(sign, heads.bits);
         match mode {
             Mode::Digits => {
-                out.put(part.len(), mode.count(version));
+                out.put(part.len(), count);
                 for three in part.chunks(3) {
                     let value = three.iter().fold(0, |n, d| n * 10 + usize::from(d - b'0'));
                     out.put(value, three.len() * 3 + 1);
@@ -176,92 +221,45 @@ fn say(data: &[u8], version: usize, gs1: bool) -> Bits {
                         std::iter::repeat_n(place(*b), if gs1 && *b == b'%' { 2 } else { 1 })
                     })
                     .collect();
-                out.put(values.len(), mode.count(version));
+                out.put(values.len(), count);
                 for two in values.chunks(2) {
                     let value = two.iter().fold(0, |n, v| n * 45 + v);
                     out.put(value, two.len() * 5 + 1);
                 }
             }
             Mode::Bytes => {
-                out.put(part.len(), mode.count(version));
+                out.put(part.len(), count);
                 part.iter().for_each(|b| out.put(usize::from(*b), 8));
             }
         }
     }
-    out
+    Some(())
 }
 
-/// Reckoning with 256 numbers, as Reed and Solomon do.
-struct Field {
-    power: [u8; 512],
-    log: [u8; 256],
-}
+/// Reckoning as all sorts of QR codes do.
+pub(crate) static FIELD: LazyLock<Field> = LazyLock::new(|| Field::new(8, 0x11D, 0));
 
-const fn field() -> Field {
-    let (mut power, mut log) = ([0; 512], [0; 256]);
-    let mut value = 1_usize;
-    let mut n = 0;
-    while n < 255 {
-        #[allow(clippy::indexing_slicing, reason = "reckoned while compiling")]
-        {
-            power[n] = value as u8;
-            power[n + 255] = value as u8;
-            log[value] = n as u8;
-        }
-        value <<= 1;
-        if value > 255 {
-            value ^= 0x11D;
-        }
-        n += 1;
+/// Divides bytes into so many blocks, corrects each with so many, and takes one of each by turns.
+pub(crate) fn woven(bytes: &[u8], blocks: usize, checks: usize) -> Vec<u8> {
+    let by = FIELD.by(checks);
+    let short = bytes.len() / blocks;
+    let (small, large) = bytes.split_at((blocks - bytes.len() % blocks) * short);
+    let parts: Vec<&[u8]> = small.chunks(short).chain(large.chunks(short + 1)).collect();
+    let correction = |part: &&[u8]| FIELD.correction(part.iter().map(|b| u16::from(*b)), &by);
+    let corrections: Vec<Vec<u16>> = parts.iter().map(correction).collect();
+    let mut all: Vec<u8> = Vec::with_capacity(bytes.len() + blocks * checks);
+    for n in 0..=short {
+        all.extend(parts.iter().filter_map(|part| part.get(n)));
     }
-    Field { power, log }
-}
-
-static FIELD: Field = field();
-
-fn times(a: u8, b: u8) -> u8 {
-    if a == 0 || b == 0 {
-        return 0;
+    for n in 0..checks {
+        all.extend(
+            corrections
+                .iter()
+                .filter_map(|c| c.get(n))
+                .map(|c| *c as u8),
+        );
     }
-    let log = |n: u8| {
-        FIELD
-            .log
-            .get(usize::from(n))
-            .copied()
-            .map_or(0, usize::from)
-    };
-    FIELD.power.get(log(a) + log(b)).copied().unwrap_or(0)
-}
-
-/// The bytes that correct a block.
-fn correction(data: &[u8], by: &[u8]) -> Vec<u8> {
-    let mut rest = vec![0; by.len()];
-    for byte in data {
-        let first = byte ^ rest.first().copied().unwrap_or(0);
-        rest.rotate_left(1);
-        if let Some(last) = rest.last_mut() {
-            *last = 0;
-        }
-        for (rest, by) in rest.iter_mut().zip(by) {
-            *rest ^= times(first, *by);
-        }
-    }
-    rest
-}
-
-/// The polynomial for so many correcting bytes, without its first, which is 1.
-fn polynomial(count: usize) -> Vec<u8> {
-    let mut all = vec![1];
-    for n in 0..count {
-        let root = FIELD.power.get(n).copied().unwrap_or(0);
-        let mut next = all.clone();
-        next.push(0);
-        for (next, coefficient) in next.iter_mut().skip(1).zip(&all) {
-            *next ^= times(*coefficient, root);
-        }
-        all = next;
-    }
-    all.split_off(1)
+    all
 }
 
 /// A row or column of up to 192 modules, the first in the lowest bit.
@@ -386,7 +384,7 @@ impl Square {
     }
 }
 
-fn mask(which: usize, row: usize, column: usize) -> bool {
+pub(crate) fn mask(which: usize, row: usize, column: usize) -> bool {
     let product = row * column;
     match which {
         0 => (row + column).is_multiple_of(2),
@@ -401,7 +399,7 @@ fn mask(which: usize, row: usize, column: usize) -> bool {
 }
 
 /// What is left when it is divided by a polynomial.
-fn rest(value: usize, polynomial: usize, bits: u32) -> usize {
+pub(crate) fn rest(value: usize, polynomial: usize, bits: u32) -> usize {
     let mut rest = value << bits;
     while rest >> bits != 0 {
         rest ^= polynomial << (rest.ilog2() - bits);
@@ -410,9 +408,9 @@ fn rest(value: usize, polynomial: usize, bits: u32) -> usize {
 }
 
 /// Says which mask it is, and how much is corrected.
-fn format(square: &mut Square, which: usize) {
-    // Level M is 00.
-    let bits = (which << 10 | rest(which, 0x537, 10)) ^ 0x5412;
+fn format(square: &mut Square, which: usize, level: usize) {
+    let sign = [1, 0, 3, 2].get(level).copied().unwrap_or(0) << 3 | which;
+    let bits = (sign << 10 | rest(sign, 0x537, 10)) ^ 0x5412;
     let last = square.size - 1;
     for n in 0..15 {
         let dark = bits >> n & 1 == 1;
@@ -432,56 +430,85 @@ fn format(square: &mut Square, which: usize) {
     }
 }
 
-/// Encodes bytes: how many modules a side has, and whether each is dark.
-pub(crate) fn encode(data: &[u8], gs1: bool) -> Result<(usize, Vec<bool>), Error> {
-    let mut bits = Bits::default();
-    let mut version = 0;
-    for (n, most) in DATA.iter().enumerate() {
-        // The counts grow with the version.
-        if matches!(n, 0 | 9 | 26) {
-            bits = say(data, n + 1, gs1);
-        }
-        if bits.len <= most * 8 {
-            version = n + 1;
-            break;
-        }
+/// One of several codes that belong together: which, from 0, of how many, and what all of them say.
+pub(crate) type Joined = (usize, usize, u8);
+
+/// A size of QR codes that is large enough.
+struct Size {
+    version: usize,
+    /// Bytes of data.
+    data: usize,
+    /// Bytes that correct each block, and how many blocks there are.
+    checks: usize,
+    blocks: usize,
+}
+
+impl Size {
+    fn of(version: usize, level: usize) -> Option<Self> {
+        let of = |table: &[usize; 40]| version.checked_sub(1).and_then(|n| table.get(n)).copied();
+        let (checks, blocks) = (of(CHECKS.get(level)?)?, of(BLOCKS.get(level)?)?);
+        let data = of(&TOTAL)? - checks * blocks;
+        Some(Self {
+            version,
+            data,
+            checks,
+            blocks,
+        })
     }
-    let of = |table: &[usize; 40]| version.checked_sub(1).and_then(|n| table.get(n)).copied();
-    let (Some(most), Some(total), Some(blocks)) = (of(&DATA), of(&TOTAL), of(&BLOCKS)) else {
-        return Err(Error::TooLong);
+}
+
+/// Encodes bytes with a level from 0 to 3, in the smallest size or in that with so many rows: how many modules a side has, and whether each is dark.
+pub(crate) fn encode(
+    data: &[u8],
+    gs1: bool,
+    level: usize,
+    rows: Option<usize>,
+    joined: Option<Joined>,
+) -> Result<(usize, Vec<bool>), Error> {
+    let versions = match rows {
+        None => 1..=40,
+        Some(rows) if (21..=177).contains(&rows) && rows % 4 == 1 => {
+            let version = (rows - 17) / 4;
+            version..=version
+        }
+        Some(_) => return Err(Error::BadSize),
     };
+    let mut bits = Bits::default();
+    let mut heads = None;
+    let fits = |version: usize| {
+        let now = Some(Heads::of(version));
+        // The counts grow with the version.
+        if heads != now {
+            heads = now;
+            bits = Bits::default();
+            if let Some((which, count, all)) = joined {
+                bits.put(3, 4);
+                bits.put(which, 4);
+                bits.put(count - 1, 4);
+                bits.put(usize::from(all), 8);
+            }
+            if gs1 {
+                bits.put(5, 4);
+            }
+            say(&mut bits, data, &Heads::of(version), gs1)?;
+        }
+        Size::of(version, level).filter(|size| bits.len <= size.data * 8)
+    };
+    let size = versions.into_iter().find_map(fits).ok_or(Error::TooLong)?;
+    let version = size.version;
+    let most = size.data;
     bits.put(0, 4.min(most * 8 - bits.len));
     let mut bytes = bits.bytes;
     let fill = [0xEC, 0x11].into_iter().cycle().take(most - bytes.len());
     bytes.extend(fill);
-
-    let by = polynomial((total - most) / blocks);
-    let short = most / blocks;
-    let (small, large) = bytes.split_at((blocks - most % blocks) * short);
-    let parts: Vec<&[u8]> = small.chunks(short).chain(large.chunks(short + 1)).collect();
-    let checks: Vec<Vec<u8>> = parts.iter().map(|part| correction(part, &by)).collect();
-    let mut all: Vec<u8> = Vec::with_capacity(total);
-    for n in 0..=short {
-        all.extend(parts.iter().filter_map(|part| part.get(n)));
-    }
-    for n in 0..by.len() {
-        all.extend(checks.iter().filter_map(|check| check.get(n)));
-    }
+    let all = woven(&bytes, size.blocks, size.checks);
 
     let size = 17 + 4 * version;
     let mut square = Square::new(size);
     // Modules that are not data.
     let mut fixed = Square::new(size);
     patterns(&mut square, &mut fixed, version);
-    let mut places = (0..size / 2).flat_map(|pair| {
-        // From the right, two columns at a time, up and down by turns; the sixth column is left out.
-        let right = size - 1 - 2 * pair;
-        let right = if right <= 6 { right - 1 } else { right };
-        (0..size).flat_map(move |n| {
-            let row = if pair % 2 == 0 { size - 1 - n } else { n };
-            [(row, right), (row, right - 1)]
-        })
-    });
+    let mut places = places(size);
     'all: for byte in &all {
         for n in (0..8).rev() {
             let Some((row, column)) = places.find(|(row, column)| !fixed.get(*row, *column)) else {
@@ -525,7 +552,7 @@ pub(crate) fn encode(data: &[u8], gs1: bool) -> Result<(usize, Vec<bool>), Error
                 *new = each(*new, by, |a, b| a ^ b);
             }
         }
-        format(&mut new, which);
+        format(&mut new, which, level);
         new
     };
     let best = (0..8)
@@ -536,6 +563,62 @@ pub(crate) fn encode(data: &[u8], gs1: bool) -> Result<(usize, Vec<bool>), Error
         .map(|n| best.get(n / size, n % size))
         .collect();
     Ok((size, dark))
+}
+
+/// Where the bits stand, one after the other: from the right, two columns at a time, up and down by turns; the sixth column is left out.
+fn places(size: usize) -> impl Iterator<Item = (usize, usize)> {
+    (0..size / 2).flat_map(move |pair| {
+        let right = size - 1 - 2 * pair;
+        let right = if right <= 6 { right - 1 } else { right };
+        (0..size).flat_map(move |n| {
+            let row = if pair % 2 == 0 { size - 1 - n } else { n };
+            [(row, right), (row, right - 1)]
+        })
+    })
+}
+
+/// How large a square in the middle may be covered, in modules, so that only so many parts of what can be corrected are needed for it, 1 all of it, 2 half: 0 if nothing may.
+pub(crate) fn room(size: usize, level: usize, part: usize) -> usize {
+    let version = (size - 17) / 4;
+    let Some(sort) = Size::of(version, level) else {
+        return 0;
+    };
+    let (mut square, mut fixed) = (Square::new(size), Square::new(size));
+    patterns(&mut square, &mut fixed, version);
+    let free = places(size).filter(|(row, column)| !fixed.get(*row, *column));
+    // How far from the middle each module is, and the block of its byte.
+    let short = sort.data / sort.blocks;
+    let long = sort.data % sort.blocks;
+    let block = |byte: usize| {
+        if byte < short * sort.blocks {
+            byte % sort.blocks
+        } else if byte < sort.data {
+            sort.blocks - long + byte - short * sort.blocks
+        } else {
+            (byte - sort.data) % sort.blocks
+        }
+    };
+    let middle = size / 2;
+    // For each byte how near its nearest module is.
+    let mut nearest = vec![usize::MAX; sort.data + sort.checks * sort.blocks];
+    for (n, (row, column)) in free.enumerate() {
+        if let Some(near) = nearest.get_mut(n / 8) {
+            *near = (*near).min(row.abs_diff(middle).max(column.abs_diff(middle)));
+        }
+    }
+    let good = |far: &usize| {
+        let mut lost = vec![0; sort.blocks];
+        for (n, _) in nearest.iter().enumerate().filter(|(_, near)| *near <= far) {
+            if let Some(lost) = lost.get_mut(block(n)) {
+                *lost += 1;
+            }
+        }
+        lost.iter().all(|lost| lost * 2 * part <= sort.checks)
+    };
+    // Not over the corners.
+    let most = middle.saturating_sub(9);
+    let far = (0..=most).take_while(good).count();
+    if far == 0 { 0 } else { far * 2 - 1 }
 }
 
 /// The corners, the small squares, the lines between and what says the version.

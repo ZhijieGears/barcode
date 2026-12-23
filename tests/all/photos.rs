@@ -1,4 +1,4 @@
-use barcode::{Code, Found, Gs1, Kind, Label, Look, scan};
+use barcode::{Code, Found, Gs1, Kind, Label, Look, Search, scan};
 
 /// Seven codes on one label.
 fn many() -> (Label, Vec<(Kind, String)>) {
@@ -25,11 +25,11 @@ fn many() -> (Label, Vec<(Kind, String)>) {
             height: Some(14.0),
             words: false,
             // Three dots, and five for the squares.
-            module: if kind == Kind::Gs1DataMatrix {
+            module: Some(if kind == Kind::Gs1DataMatrix {
                 0.42
             } else {
                 0.25
-            },
+            }),
             ..Look::default()
         };
         label.code(&code, &look, x, y, 0).unwrap();
@@ -82,7 +82,7 @@ fn all_codes_are_found_in_any_direction_and_nothing_else() {
     let (label, mut wanted) = many();
     wanted.sort_by(|a, b| a.1.cmp(&b.1));
     for degrees in [0.0, 8.0, 21.0, 45.0, 90.0, 133.0, 180.0, 275.0] {
-        let found = scan(&photo(&label.png(), degrees)).unwrap();
+        let found = scan(&photo(&label.png(), degrees), &Search::default()).unwrap();
         let mut found: Vec<_> = found.into_iter().map(|f| (f.kind, f.text)).collect();
         found.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(found, wanted, "{degrees}");
@@ -110,6 +110,9 @@ fn stripes_are_nothing() {
             label.bar(x + space, 5.0, bar, 30.0).unwrap();
             x += space + bar;
         }
-        assert_eq!(scan(&label.png()).unwrap(), [] as [Found; 0]);
+        assert_eq!(
+            scan(&label.png(), &Search::default()).unwrap(),
+            [] as [Found; 0]
+        );
     }
 }

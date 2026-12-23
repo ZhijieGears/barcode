@@ -1,170 +1,174 @@
 //! Barcodes found in pictures.
 
-use rxing::multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader as _};
-use rxing::{
-    BarcodeFormat, BinaryBitmap, DecodeHints, Luma8LuminanceSource, MultiUseMultiFormatReader,
-};
-use rxing::{RXingResultMetadataType, RXingResultMetadataValue, common::HybridBinarizer};
-
+use crate::bars::Sorts;
 use crate::code::Kind;
 use crate::error::Error;
 use crate::lines::Lines;
 use crate::picture::Grey;
+use crate::squares::{Formats, Square, squares};
+
+/// What to look for. `Search::default()` finds every sort that can be found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Search {
+    /// Only these sorts, which takes less time; empty for all. A sort of GS1 comes only if it is among them, `Gs1Qr` beside `Qr`.
+    pub kinds: Vec<Kind>,
+    /// Stops at the first one: for a picture that shows one barcode.
+    pub first: bool,
+}
+
+/// Where something is in a picture: a rectangle around it, in dots from the upper left corner.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[allow(missing_docs, reason = "their names say it")]
+pub struct Spot {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Which of several QR codes that belong together one is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Joined {
+    /// From 0.
+    pub number: usize,
+    /// How many there are.
+    pub count: usize,
+    /// The same in all of them.
+    pub check: u8,
+}
 
 /// A barcode found in a picture.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Found {
     /// Its sort.
     pub kind: Kind,
-    /// What it says. For the sorts of GS1 as [`crate::Gs1::read`] takes it.
+    /// What it says. For the sorts of GS1 as [`crate::Gs1::read`] takes it; with a plus before the digits beside goods.
     pub text: String,
+    /// The same as it was written, before it became text: of a QR code, a Data Matrix, an Aztec or a PDF417 that holds no text.
+    pub bytes: Vec<u8>,
+    /// About where it is; after a photograph was held on its side, in the upright picture.
+    pub spot: Spot,
+    /// Of one of several QR codes that hold a text together.
+    pub joined: Option<Joined>,
 }
 
-/// Finds the barcodes in a photograph or a scan, PNG or JPEG: Code 128, EAN, UPC, ITF of 6 digits and more, Code 39, QR, Data Matrix, and those of GS1. They may stand in any direction. Nothing found is an empty list.
-pub fn scan(picture: &[u8]) -> Result<Vec<Found>, Error> {
-    let mut picture = Grey::open(picture)?;
-    let mut lines = Lines::default();
-    let mut squares: Vec<Square> = Vec::new();
+/// Finds the barcodes in a photograph or a scan, PNG or JPEG. They may stand in any direction. Nothing found is an empty list.
+pub fn scan(picture: &[u8], search: &Search) -> Result<Vec<Found>, Error> {
+    Ok(look(Grey::open(picture)?, search))
+}
+
+/// The same in dots as a camera gives them, row by row, from 0, black, to 255, white; there have to be as many as `width` times a whole number.
+pub fn scan_dots(dots: &[u8], width: usize, search: &Search) -> Result<Vec<Found>, Error> {
+    let rows = dots.len().checked_div(width).unwrap_or(0);
+    if rows == 0 || rows * width != dots.len() || dots.len() > 50_000_000 {
+        return Err(Error::BadPicture);
+    }
+    let picture = Grey {
+        width,
+        height: rows,
+        dots: dots.to_vec(),
+    };
+    Ok(look(picture, search))
+}
+
+/// Puts together what several QR codes say, in whatever order they were found: `None` while one is missing or does not belong to the others.
+pub fn join(found: &[Found]) -> Option<String> {
+    let first = found.iter().find_map(|f| f.joined)?;
+    let one = |n: usize| {
+        let mut all = found.iter();
+        all.find(|f| {
+            f.joined
+                .is_some_and(|j| (j.number, j.count, j.check) == (n, first.count, first.check))
+        })
+    };
+    let parts: Option<Vec<&Found>> = (0..first.count).map(one).collect();
+    let bytes: Vec<u8> = parts?
+        .iter()
+        .flat_map(|f| f.bytes.iter().copied())
+        .collect();
+    // All bytes together tell whether they are those that were written.
+    if bytes.iter().fold(0, |all, b| all ^ b) != first.check {
+        return None;
+    }
+    Some(crate::squares::text(Kind::Qr, &bytes))
+}
+
+fn look(mut picture: Grey, search: &Search) -> Vec<Found> {
+    let wanted = |kind: Kind| search.kinds.is_empty() || search.kinds.contains(&kind);
+    let sorts = Sorts::of(wanted);
+    let formats = Formats::of(wanted);
+    let (width, height) = (picture.width as f32, picture.height as f32);
+    let mut lines = Lines::new(sorts);
+    let mut found: Vec<Square> = Vec::new();
     let mut times = 1.0;
     loop {
-        lines.look(&picture, times);
+        if sorts.any() {
+            lines.look(&picture, times);
+        }
         let last = picture.width.max(picture.height) < 1000;
-        let mut found = once(&picture, times);
-        if found.is_empty() && squares.is_empty() {
-            found = parts(&picture, times);
-        }
-        if last && found.is_empty() && squares.is_empty() {
-            found = once(&picture.smooth(), times);
-        }
-        for square in found {
-            if !squares.iter().any(|s| s.found == square.found) {
-                squares.push(square);
+        if !(search.first && lines.any()) {
+            let squares = squares(&picture, times, &formats, last, found.is_empty());
+            for square in squares.into_iter().filter(|s| wanted(s.kind)) {
+                let same = |s: &Square| {
+                    (s.kind, &s.bytes, s.joined) == (square.kind, &square.bytes, square.joined)
+                };
+                if !found.iter().any(same) {
+                    found.push(square);
+                }
             }
         }
-        if last {
+        if last || search.first && (lines.any() || !found.is_empty()) {
             break;
         }
         // Once more smaller: what is blurred is sharp again, and spots are gone.
         times *= 2.0;
         picture = picture.sized(picture.width.div_ceil(2), picture.height.div_ceil(2));
     }
+    let spot = |points: &[(f32, f32)]| {
+        let mut sides = [f32::MAX, f32::MAX, 0.0_f32, 0.0_f32];
+        for (x, y) in points {
+            let (x, y) = (x.clamp(0.0, width), y.clamp(0.0, height));
+            sides = [
+                sides[0].min(x),
+                sides[1].min(y),
+                sides[2].max(x),
+                sides[3].max(y),
+            ];
+        }
+        let [left, top, right, bottom] = sides.map(|s| s.round() as u32);
+        Spot {
+            x: left.min(right),
+            y: top.min(bottom),
+            width: right.saturating_sub(left),
+            height: bottom.saturating_sub(top),
+        }
+    };
     let mut all: Vec<Found> = Vec::new();
     for bars in lines.done() {
-        let found = Found {
-            kind: bars.kind,
-            text: bars.text.clone(),
-        };
         // Squares have rows that look like bars.
-        let inside = squares.iter().any(|s| s.holds(bars.middle()));
-        if !inside && !all.contains(&found) {
-            all.push(found);
-        }
-    }
-    all.extend(squares.into_iter().map(|s| s.found));
-    Ok(all)
-}
-
-/// A QR code or a Data Matrix, and where it is: from left, top to right, bottom.
-struct Square {
-    found: Found,
-    area: [f32; 4],
-}
-
-impl Square {
-    fn holds(&self, (x, y): (f32, f32)) -> bool {
-        let [left, top, right, bottom] = self.area;
-        left <= x && x <= right && top <= y && y <= bottom
-    }
-}
-
-/// Looks at nine parts, each half as wide and high: whatever looks for squares begins in the middle, and may never come to one in a corner.
-fn parts(picture: &Grey, times: f32) -> Vec<Square> {
-    let (width, height) = (picture.width / 2, picture.height / 2);
-    let mut all = Vec::new();
-    if width.min(height) < 100 {
-        return all;
-    }
-    for n in 0..9 {
-        let (left, top) = (n % 3 * width / 2, n / 3 * height / 2);
-        let rows = picture.dots.chunks(picture.width).skip(top).take(height);
-        let dots: Vec<u8> = rows
-            .flat_map(|row| row.get(left..left + width).unwrap_or_default())
-            .copied()
-            .collect();
-        // Nothing but paper or table.
-        let (least, most) = (dots.iter().min(), dots.iter().max());
-        if least.zip(most).is_none_or(|(a, b)| b - a < 40) {
+        if found.iter().any(|s| s.holds(bars.middle())) {
             continue;
         }
-        let part = Grey {
-            width,
-            height,
-            dots,
-        };
-        for mut square in once(&part, times) {
-            let (x, y) = (left as f32 * times, top as f32 * times);
-            for (side, more) in square.area.iter_mut().zip([x, y, x, y]) {
-                *side += more;
-            }
-            all.push(square);
+        if wanted(bars.kind)
+            && !all
+                .iter()
+                .any(|f| (f.kind, &f.text) == (bars.kind, &bars.text))
+        {
+            all.push(Found {
+                kind: bars.kind,
+                bytes: bars.text.clone().into_bytes(),
+                spot: spot(&bars.corners()),
+                text: bars.text,
+                joined: None,
+            });
         }
     }
+    all.extend(found.into_iter().map(|s| Found {
+        kind: s.kind,
+        spot: spot(&s.points),
+        text: s.text,
+        bytes: s.bytes,
+        joined: s.joined,
+    }));
     all
-}
-
-fn once(picture: &Grey, times: f32) -> Vec<Square> {
-    let (width, height) = (picture.width as u32, picture.height as u32);
-    let Ok(source) = Luma8LuminanceSource::new(picture.dots.clone(), width, height) else {
-        return Vec::new();
-    };
-    let formats = [BarcodeFormat::QR_CODE, BarcodeFormat::DATA_MATRIX];
-    let hints = DecodeHints {
-        PossibleFormats: Some(formats.into_iter().collect()),
-        TryHarder: Some(true),
-        ..DecodeHints::default()
-    };
-    let mut reader = GenericMultipleBarcodeReader::new(MultiUseMultiFormatReader::default());
-    let mut dots = BinaryBitmap::new(HybridBinarizer::new(source));
-    let found = reader
-        .decode_multiple_with_hints(&mut dots, &hints)
-        .unwrap_or_default();
-    let square = |one: &rxing::RXingResult| {
-        let mut area = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for point in one.getPoints() {
-            let (x, y) = (point.x * times, point.y * times);
-            let [left, top, right, bottom] = area;
-            area = [left.min(x), top.min(y), right.max(x), bottom.max(y)];
-        }
-        Some(Square {
-            found: read(one)?,
-            area,
-        })
-    };
-    found.iter().filter_map(square).collect()
-}
-
-fn read(found: &rxing::RXingResult) -> Option<Found> {
-    let sort = found
-        .getRXingResultMetadata()
-        .get(&RXingResultMetadataType::SYMBOLOGY_IDENTIFIER);
-    let sort = match sort {
-        Some(RXingResultMetadataValue::SymbologyIdentifier(sort)) => sort.as_str(),
-        _ => "",
-    };
-    let text = found.getText();
-    let kind = match found.getBarcodeFormat() {
-        BarcodeFormat::QR_CODE if matches!(sort, "]Q3" | "]Q4") => Kind::Gs1Qr,
-        BarcodeFormat::QR_CODE => Kind::Qr,
-        BarcodeFormat::DATA_MATRIX if sort == "]d2" => Kind::Gs1DataMatrix,
-        BarcodeFormat::DATA_MATRIX => Kind::DataMatrix,
-        _ => return None,
-    };
-    let text = match kind {
-        Kind::Gs1Qr | Kind::Gs1DataMatrix => text.trim_start_matches(crate::gs1::GS),
-        _ => text,
-    };
-    Some(Found {
-        kind,
-        text: text.to_owned(),
-    })
 }

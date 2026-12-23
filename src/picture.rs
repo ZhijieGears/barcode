@@ -1,4 +1,4 @@
-//! Pictures as grey dots.
+//! Pictures as dots.
 
 use crate::error::Error;
 
@@ -10,13 +10,93 @@ pub(crate) struct Grey {
     pub dots: Vec<u8>,
 }
 
+/// Dots in colour: red, green, blue, and how much is seen of it.
+#[derive(Clone, Debug)]
+pub(crate) struct Colours {
+    pub width: usize,
+    pub height: usize,
+    pub dots: Vec<[u8; 4]>,
+    /// The file it comes from.
+    pub bytes: Vec<u8>,
+}
+
+impl Colours {
+    /// Reads a PNG.
+    pub fn open(bytes: &[u8]) -> Result<Self, Error> {
+        let read = || {
+            let (width, height, sort, data) = unpack(bytes, MOST / 4)?;
+            let dots: Vec<[u8; 4]> = match sort {
+                png::ColorType::Grayscale => data.iter().map(|g| [*g, *g, *g, 255]).collect(),
+                png::ColorType::GrayscaleAlpha => {
+                    let two = data.as_chunks::<2>().0.iter();
+                    two.map(|[g, a]| [*g, *g, *g, *a]).collect()
+                }
+                png::ColorType::Rgb => {
+                    let three = data.as_chunks::<3>().0.iter();
+                    three.map(|[r, g, b]| [*r, *g, *b, 255]).collect()
+                }
+                png::ColorType::Rgba => data.as_chunks::<4>().0.to_vec(),
+                png::ColorType::Indexed => return None,
+            };
+            (width > 0 && dots.len() == width * height).then(|| Self {
+                width,
+                height,
+                dots,
+                bytes: bytes.to_vec(),
+            })
+        };
+        read().ok_or(Error::BadPicture)
+    }
+
+    /// Made this large, each dot the middle of those it covers.
+    pub fn sized(&self, width: usize, height: usize) -> Vec<[u8; 4]> {
+        // What is seen less counts less.
+        let one = |n: usize| {
+            let value = |dot: &[u8; 4]| {
+                let value = u32::from(dot.get(n).copied().unwrap_or(0));
+                let seen = if n == 3 { 255 } else { u32::from(dot[3]) };
+                (value * seen / 255) as u8
+            };
+            let grey = Grey {
+                width: self.width,
+                height: self.height,
+                dots: self.dots.iter().map(value).collect(),
+            };
+            grey.sized(width, height).dots
+        };
+        let [r, g, b, a] = [0, 1, 2, 3].map(one);
+        r.iter()
+            .zip(&g)
+            .zip(b.iter().zip(&a))
+            .map(|((r, g), (b, a))| [*r, *g, *b, *a])
+            .collect()
+    }
+}
+
+/// How wide a PNG is, how high, what each dot is, and all of them.
+fn unpack(bytes: &[u8], most: u64) -> Option<(usize, usize, png::ColorType, Vec<u8>)> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let (width, height) = (reader.info().width, reader.info().height);
+    if u64::from(width) * u64::from(height) > most {
+        return None;
+    }
+    let mut data = vec![0; reader.output_buffer_size()?];
+    let frame = reader.next_frame(&mut data).ok()?;
+    data.truncate(frame.buffer_size());
+    Some((width as usize, height as usize, frame.color_type, data))
+}
+
 /// Dots at most: what they unpack to stays below 200 MB.
 const MOST: u64 = 50_000_000;
 
-fn grey(red: u8, green: u8, blue: u8) -> u8 {
+#[cfg(any(feature = "label", feature = "scan"))]
+pub(crate) fn grey(red: u8, green: u8, blue: u8) -> u8 {
     ((u32::from(red) * 299 + u32::from(green) * 587 + u32::from(blue) * 114) / 1000) as u8
 }
 
+#[cfg(any(feature = "label", feature = "scan"))]
 impl Grey {
     /// Reads a PNG or a JPEG.
     pub fn open(bytes: &[u8]) -> Result<Self, Error> {
@@ -32,18 +112,9 @@ impl Grey {
     }
 
     fn png(bytes: &[u8]) -> Option<Self> {
-        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-        decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-        let mut reader = decoder.read_info().ok()?;
-        let (width, height) = (reader.info().width, reader.info().height);
-        if u64::from(width) * u64::from(height) > MOST {
-            return None;
-        }
-        let mut data = vec![0; reader.output_buffer_size()?];
-        let frame = reader.next_frame(&mut data).ok()?;
-        data.truncate(frame.buffer_size());
+        let (width, height, sort, data) = unpack(bytes, MOST)?;
         let over = |dot: u8, seen: u8| 255 - ((255 - u32::from(dot)) * u32::from(seen) / 255) as u8;
-        let dots = match frame.color_type {
+        let dots = match sort {
             png::ColorType::Grayscale => data,
             png::ColorType::GrayscaleAlpha => data
                 .as_chunks::<2>()
@@ -65,8 +136,8 @@ impl Grey {
             png::ColorType::Indexed => return None,
         };
         Some(Self {
-            width: width as usize,
-            height: height as usize,
+            width,
+            height,
             dots,
         })
     }
@@ -126,6 +197,16 @@ impl Grey {
         }
     }
 
+    /// Light where it was dark.
+    #[cfg(feature = "scan")]
+    pub fn inverted(&self) -> Self {
+        Self {
+            width: self.width,
+            height: self.height,
+            dots: self.dots.iter().map(|dot| 255 - dot).collect(),
+        }
+    }
+
     /// Each dot the middle of the nine around it: less noise.
     #[cfg(feature = "scan")]
     pub fn smooth(&self) -> Self {
@@ -153,7 +234,9 @@ impl Grey {
             dots,
         }
     }
+}
 
+impl Grey {
     /// Made this large, each dot the middle of those it covers.
     pub fn sized(&self, width: usize, height: usize) -> Self {
         // First across, then down.
@@ -207,6 +290,7 @@ fn shares(old: usize, new: usize) -> Vec<(usize, Vec<f32>)> {
 }
 
 /// How a camera was held, as EXIF counts it: 1 is upright.
+#[cfg(any(feature = "label", feature = "scan"))]
 fn held(exif: &[u8]) -> u8 {
     let read = || {
         let small = match exif.get(..2)? {

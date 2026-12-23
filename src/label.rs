@@ -9,9 +9,10 @@ use cosmic_text::{
 
 use unicode_script::Script;
 
-use crate::code::{Code, Look};
-use crate::draw::write_png;
+use crate::code::Code;
+use crate::draw::{GREY, write_png};
 use crate::error::Error;
+use crate::look::Look;
 use crate::picture::Grey;
 
 /// Typefaces for labels. Make it once and keep it; threads can share it, one at a time writes with it.
@@ -345,10 +346,11 @@ impl Label {
         turn: i32,
     ) -> Result<Area, Error> {
         let sheet = code.sheet(look, self.dpi)?;
+        let (width, height) = (sheet.width, sheet.height);
         let block = Block {
-            width: sheet.width,
-            height: sheet.height,
-            dots: sheet.ink.iter().map(|ink| *ink >= 128).collect(),
+            width,
+            height,
+            dots: sheet.all_ink().iter().map(|ink| *ink >= 128).collect(),
         };
         self.put(&block.turned(turn), x, y, true)
     }
@@ -505,7 +507,7 @@ impl Label {
         write_png(
             self.width,
             self.height,
-            png::BitDepth::One,
+            (GREY.0, png::BitDepth::One),
             &rows,
             f64::from(self.dpi),
         )

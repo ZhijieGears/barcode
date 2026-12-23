@@ -4,7 +4,16 @@
     doc = include_str!("../README.md")
 )]
 
+mod aztec;
+#[cfg(feature = "scan")]
+mod aztec_read;
+#[cfg(feature = "scan")]
+mod bars;
 mod code;
+mod correct;
+mod databar;
+#[cfg(feature = "scan")]
+mod databar_read;
 mod draw;
 mod error;
 mod glyphs;
@@ -14,18 +23,26 @@ mod label;
 mod linear;
 #[cfg(feature = "scan")]
 mod lines;
-#[cfg(any(feature = "label", feature = "scan"))]
+mod look;
+mod pdf417;
+mod pdf417_bars;
 mod picture;
+mod post;
 #[cfg(feature = "label")]
 mod print;
 mod qr;
+mod qr_small;
 #[cfg(feature = "scan")]
 mod scan;
+mod shapes;
+#[cfg(feature = "scan")]
+mod squares;
 
-pub use code::{Code, Kind, Look};
+pub use code::{Code, Kind, Level, Make};
 pub use error::{Error, Wrong};
 pub use gs1::{Gs1, Part, check_digit, product, title};
 #[cfg(feature = "label")]
 pub use label::{Align, Area, Fonts, Label, Text};
+pub use look::{Look, Middle};
 #[cfg(feature = "scan")]
-pub use scan::{Found, scan};
+pub use scan::{Found, Joined, Search, Spot, join, scan, scan_dots};

@@ -19,7 +19,7 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 datamatrix = "0.4.1"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 png = "0.18"
-rxing = { version = "0.9.4", default-features = false, features = ["datamatrix", "decoders", "encoding_rs", "multi_barcode_readers", "oned", "qrcode"], optional = true }
+rxing = { version = "0.9.4", default-features = false, features = ["aztec", "datamatrix", "decoders", "encoding_rs", "multi_barcode_readers", "oned", "pdf417", "qrcode"], optional = true }
 unicode-script = { version = "0.5.8", optional = true }
 zune-jpeg = { version = "0.5.17", optional = true }
 

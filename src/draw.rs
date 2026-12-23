@@ -3,6 +3,8 @@
 use std::fmt::Write as _;
 
 use crate::glyphs::GLYPHS;
+use crate::look::Look;
+use crate::picture::Colours;
 
 /// Letters on a line: where they begin, where the line is, how high a letter's square is. In modules.
 #[derive(Clone, Debug)]
@@ -24,6 +26,42 @@ pub(crate) struct Drawing {
     /// Dark: from the left, from above, width, height.
     pub bars: Vec<[f64; 4]>,
     pub words: Vec<Words>,
+    /// Drawn over the bars, one after the other: where, and whether it is dark.
+    pub over: Vec<([f64; 4], bool)>,
+    /// And a picture over all.
+    pub picture: Option<([f64; 4], Colours)>,
+}
+
+/// A colour as SVG has it.
+struct Paint([u8; 3]);
+
+impl std::fmt::Display for Paint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [r, g, b] = self.0;
+        // Black and white are the usual ones.
+        match self.0 {
+            [0, 0, 0] => f.write_str("#000"),
+            [255, 255, 255] => f.write_str("#fff"),
+            _ => write!(f, "#{r:02x}{g:02x}{b:02x}"),
+        }
+    }
+}
+
+/// Bytes as text, for a picture within SVG.
+fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for three in bytes.chunks(3) {
+        let all = (0..3).fold(0_usize, |v, n| {
+            v << 8 | three.get(n).copied().map_or(0, usize::from)
+        });
+        for n in 0..4 {
+            let letter = LETTERS.get(all >> (18 - 6 * n) & 63).copied();
+            let there = n <= three.len();
+            out.push(letter.filter(|_| there).map_or('=', char::from));
+        }
+    }
+    out
 }
 
 /// A number with three places at most.
@@ -78,22 +116,68 @@ fn glyph(letter: char) -> &'static str {
 }
 
 impl Drawing {
+    /// Moves all down, for something above.
+    pub fn lower(&mut self, by: f64) {
+        self.height += by;
+        self.words.iter_mut().for_each(|w| w.line += by);
+        let bars = self.bars.iter_mut();
+        let over = self.over.iter_mut().map(|o| &mut o.0);
+        let picture = self.picture.iter_mut().map(|p| &mut p.0);
+        for [_, y, _, _] in bars.chain(over).chain(picture) {
+            *y += by;
+        }
+    }
+
     /// As SVG, with modules of so many millimetres.
-    pub fn svg(&self, module: f64) -> String {
+    pub fn svg(&self, module: f64, look: &Look) -> String {
         let (w, h) = (Short(self.width), Short(self.height));
         let mut out = format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}mm\" height=\"{}mm\" viewBox=\"0 0 {w} {h}\"><path fill=\"#fff\" d=\"M0 0h{w}v{h}H0z\"/><path shape-rendering=\"crispEdges\" d=\"",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}mm\" height=\"{}mm\" viewBox=\"0 0 {w} {h}\">",
             Short(self.width * module),
             Short(self.height * module),
         );
+        // Writing to a text cannot fail.
+        if let Some(light) = look.light {
+            let _ = write!(
+                out,
+                "<path fill=\"{}\" d=\"M0 0h{w}v{h}H0z\"/>",
+                Paint(light)
+            );
+        }
+        // What is black needs no colour.
+        let fill = match look.dark {
+            [0, 0, 0] => String::new(),
+            dark => format!(" fill=\"{}\"", Paint(dark)),
+        };
+        let _ = write!(out, "<path{fill} shape-rendering=\"crispEdges\" d=\"");
         for [x, y, w, h] in &self.bars {
             let (x, y, w, h) = (Short(*x), Short(*y), Short(*w), Short(*h));
-            // Writing to a text cannot fail.
             let _ = write!(out, "M{x} {y}h{w}v{h}h-{w}z");
         }
         out.push_str("\"/>");
+        for ([x, y, w, h], dark) in &self.over {
+            let (x, y, w, h) = (Short(*x), Short(*y), Short(*w), Short(*h));
+            let colour = if *dark {
+                look.dark
+            } else {
+                look.light.unwrap_or([255; 3])
+            };
+            let _ = write!(
+                out,
+                "<path fill=\"{}\" d=\"M{x} {y}h{w}v{h}h-{w}z\"/>",
+                Paint(colour)
+            );
+        }
+        if let Some(([x, y, w, h], picture)) = &self.picture {
+            let (x, y, w, h) = (Short(*x), Short(*y), Short(*w), Short(*h));
+            let _ = write!(
+                out,
+                "<image x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" href=\"data:image/png;base64,{}\"/>",
+                base64(&picture.bytes)
+            );
+        }
         if !self.words.is_empty() {
-            out.push_str("<path d=\"");
+            let _ = write!(out, "<path{fill} d=\"");
             for words in &self.words {
                 let scale = words.em / 1000.0;
                 let mut x = words.x;
@@ -128,7 +212,7 @@ impl Drawing {
         let whole = |n: f64| (n * dots).round() as usize;
         let mut sheet = Sheet::new(whole(self.width), whole(self.height));
         for [x, y, w, h] in &self.bars {
-            sheet.bar(whole(*x), whole(*y), whole(x + w), whole(y + h));
+            sheet.fill(whole(*x), whole(*y), whole(x + w), whole(y + h), 255);
         }
         for words in &self.words {
             let mut x = words.x * dots;
@@ -138,8 +222,32 @@ impl Drawing {
                 x += em * ADVANCE;
             }
         }
+        for ([x, y, w, h], dark) in &self.over {
+            let ink = if *dark { 255 } else { 0 };
+            sheet.fill(whole(*x), whole(*y), whole(x + w), whole(y + h), ink);
+        }
+        if let Some(([x, y, w, h], picture)) = &self.picture {
+            let (left, top) = (whole(*x), whole(*y));
+            let wide = (whole(x + w) - left).max(1);
+            let high = (whole(y + h) - top).max(1);
+            sheet.picture = Some(Placed {
+                left,
+                top,
+                width: wide,
+                dots: picture.sized(wide, high),
+            });
+        }
         sheet
     }
+}
+
+/// A picture among dots, its colours already less by how much is seen of them.
+#[derive(Clone, Debug)]
+struct Placed {
+    left: usize,
+    top: usize,
+    width: usize,
+    dots: Vec<[u8; 4]>,
 }
 
 /// Dots, each from 0, paper, to 255, ink.
@@ -148,6 +256,7 @@ pub(crate) struct Sheet {
     pub width: usize,
     pub height: usize,
     pub ink: Vec<u8>,
+    picture: Option<Placed>,
 }
 
 impl Sheet {
@@ -156,10 +265,11 @@ impl Sheet {
             width,
             height,
             ink: vec![0; width * height],
+            picture: None,
         }
     }
 
-    fn bar(&mut self, left: usize, top: usize, right: usize, bottom: usize) {
+    fn fill(&mut self, left: usize, top: usize, right: usize, bottom: usize, ink: u8) {
         for row in self
             .ink
             .chunks_mut(self.width.max(1))
@@ -167,7 +277,7 @@ impl Sheet {
             .skip(top)
         {
             if let Some(row) = row.get_mut(left..right) {
-                row.fill(255);
+                row.fill(ink);
             }
         }
     }
@@ -253,10 +363,59 @@ impl Sheet {
         }
     }
 
-    /// As a PNG with so many dots an inch.
-    pub fn png(&self, dpi: f64) -> Vec<u8> {
-        let paper: Vec<u8> = self.ink.iter().map(|b| 255 - b).collect();
-        write_png(self.width, self.height, png::BitDepth::Eight, &paper, dpi)
+    /// The ink of all, a picture made grey.
+    #[cfg(feature = "label")]
+    pub fn all_ink(mut self) -> Vec<u8> {
+        if let Some(picture) = &self.picture {
+            for (y, row) in picture.dots.chunks(picture.width).enumerate() {
+                let start = (picture.top + y) * self.width + picture.left;
+                let to = self.ink.iter_mut().skip(start);
+                for (ink, [r, g, b, seen]) in to.zip(row) {
+                    let light = crate::picture::grey(*r, *g, *b);
+                    *ink = seen.saturating_sub(light);
+                }
+            }
+        }
+        self.ink
+    }
+
+    /// As a PNG with so many dots an inch: grey if it is black on white, else in colour.
+    pub fn png(&self, dpi: f64, look: &Look) -> Vec<u8> {
+        let (width, height) = (self.width, self.height);
+        if (look.dark, look.light) == ([0; 3], Some([255; 3])) && self.picture.is_none() {
+            let paper: Vec<u8> = self.ink.iter().map(|b| 255 - b).collect();
+            return write_png(width, height, GREY, &paper, dpi);
+        }
+        let mix = |light: u8, dark: u8, ink: u8| {
+            let ink = u32::from(ink);
+            ((u32::from(light) * (255 - ink) + u32::from(dark) * ink + 127) / 255) as u8
+        };
+        let [dr, dg, db] = look.dark;
+        let mut dots: Vec<[u8; 4]> = match look.light {
+            Some([r, g, b]) => {
+                let one = |i: &u8| [mix(r, dr, *i), mix(g, dg, *i), mix(b, db, *i), 255];
+                self.ink.iter().map(one).collect()
+            }
+            None => self.ink.iter().map(|i| [dr, dg, db, *i]).collect(),
+        };
+        if let Some(picture) = &self.picture {
+            // Behind it is what is light, or white.
+            let behind = look.light.unwrap_or([255; 3]);
+            for (y, row) in picture.dots.chunks(picture.width).enumerate() {
+                let start = (picture.top + y) * width + picture.left;
+                for (to, [r, g, b, seen]) in dots.iter_mut().skip(start).zip(row) {
+                    let over = |c: u8, light: u8| c.saturating_add(mix(light, 0, *seen));
+                    *to = [
+                        over(*r, behind[0]),
+                        over(*g, behind[1]),
+                        over(*b, behind[2]),
+                        255,
+                    ];
+                }
+            }
+        }
+        let sort = (png::ColorType::Rgba, png::BitDepth::Eight);
+        write_png(width, height, sort, dots.as_flattened(), dpi)
     }
 }
 
@@ -279,17 +438,21 @@ fn cover(row: &mut [f64], from: f64, to: f64, much: f64) {
     }
 }
 
-/// Rows of dots in grey, white the highest.
+/// A dot is a byte, white the highest.
+pub(crate) const GREY: (png::ColorType, png::BitDepth) =
+    (png::ColorType::Grayscale, png::BitDepth::Eight);
+
+/// Rows of dots.
 pub(crate) fn write_png(
     width: usize,
     height: usize,
-    bits: png::BitDepth,
+    (colour, bits): (png::ColorType, png::BitDepth),
     rows: &[u8],
     dpi: f64,
 ) -> Vec<u8> {
     let mut out = Vec::new();
     let mut writer = png::Encoder::new(&mut out, width as u32, height as u32);
-    writer.set_color(png::ColorType::Grayscale);
+    writer.set_color(colour);
     writer.set_depth(bits);
     let metre = (dpi / 0.0254).round() as u32;
     writer.set_pixel_dims(Some(png::PixelDimensions {

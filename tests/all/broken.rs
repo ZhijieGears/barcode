@@ -1,16 +1,6 @@
-use barcode::{Code, Gs1, Kind, Label, Look, scan};
+use barcode::{Code, Gs1, Kind, Label, Look, Search, scan};
 
-/// The same numbers every time.
-struct Dice(u64);
-
-impl Dice {
-    fn next(&mut self, below: usize) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 % below as u64) as usize
-    }
-}
+use crate::Dice;
 
 #[test]
 fn spoilt_pictures_end_nothing() {
@@ -23,7 +13,7 @@ fn spoilt_pictures_end_nothing() {
     ];
     for (kind, text, x, y) in put {
         let look = Look {
-            module: 0.25,
+            module: Some(0.25),
             words: false,
             height: Some(8.0),
             ..Look::default()
@@ -48,7 +38,7 @@ fn spoilt_pictures_end_nothing() {
         if dice.next(4) == 0 {
             bytes.truncate(dice.next(bytes.len()));
         }
-        opened += usize::from(scan(&bytes).is_ok());
+        opened += usize::from(scan(&bytes, &Search::default()).is_ok());
         let _ =
             Label::new(20.0, 20.0, 203)
                 .unwrap()
@@ -82,7 +72,7 @@ fn dirt_is_no_barcode_and_ends_nothing() {
         let mut writer = writer.write_header().unwrap();
         writer.write_image_data(&dots).unwrap();
         writer.finish().unwrap();
-        for one in scan(&png).unwrap() {
+        for one in scan(&png, &Search::default()).unwrap() {
             assert_eq!(one.text, "HU 4711 / HU 4712");
             found += 1;
         }

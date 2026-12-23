@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use barcode::{Align, Area, Code, Error, Fonts, Kind, Label, Look, Text, scan};
+use barcode::{Align, Area, Code, Error, Fonts, Kind, Label, Look, Search, Text, scan};
 
 use crate::dots;
 
@@ -75,7 +75,7 @@ fn full() -> Label {
         .code(
             &code,
             &Look {
-                module: 0.75,
+                module: Some(0.75),
                 ..Look::default()
             },
             60.0,
@@ -490,14 +490,14 @@ fn codes_on_a_label_are_read_again() {
     ];
     for (kind, text, x, y, turn) in put {
         let look = Look {
-            module: if kind == Kind::Qr { 0.75 } else { 0.25 },
+            module: Some(if kind == Kind::Qr { 0.75 } else { 0.25 }),
             ..Look::default()
         };
         label
             .code(&Code::new(kind, text).unwrap(), &look, x, y, turn)
             .unwrap();
     }
-    let found = scan(&label.png()).unwrap();
+    let found = scan(&label.png(), &Search::default()).unwrap();
     let mut texts: Vec<_> = found.iter().map(|f| (f.kind, f.text.as_str())).collect();
     texts.sort_by_key(|t| t.1);
     let right = [
@@ -514,8 +514,11 @@ fn codes_on_a_label_are_read_again() {
         0,
     );
     assert_eq!(far.unwrap_err(), Error::Outside);
-    assert_eq!(scan(&small().png()).unwrap(), []);
-    assert_eq!(scan(b"none").unwrap_err(), Error::BadPicture);
+    assert_eq!(scan(&small().png(), &Search::default()).unwrap(), []);
+    assert_eq!(
+        scan(b"none", &Search::default()).unwrap_err(),
+        Error::BadPicture
+    );
 }
 
 #[test]
