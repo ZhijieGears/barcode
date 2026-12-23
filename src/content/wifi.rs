@@ -86,7 +86,12 @@ impl Wifi {
         let mut text = "WIFI:".to_owned();
         for (name, value) in all {
             if value.chars().any(char::is_control) {
-                return Err(bad("name", Wrong::Letter));
+                let field = match name {
+                    "S" => "name",
+                    "P" => "password",
+                    _ => "more",
+                };
+                return Err(bad(field, Wrong::Letter));
             }
             text.push_str(&format!("{name}:{};", guarded(value, "\\;,:\"")));
         }

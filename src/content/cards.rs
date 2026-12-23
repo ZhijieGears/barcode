@@ -393,11 +393,11 @@ impl Event {
         if self.title.trim().is_empty() {
             return Err(bad("title", Wrong::Length));
         }
-        for when in std::iter::once(&self.start).chain(&self.end) {
-            if let When::In(_, zone) = when {
+        for (name, when) in [("start", Some(&self.start)), ("end", self.end.as_ref())] {
+            if let Some(When::In(_, zone)) = when {
                 let good = |b: u8| b.is_ascii_alphanumeric() || b"/_+- ".contains(&b);
                 if zone.is_empty() || !zone.bytes().all(good) {
-                    return Err(bad("start", Wrong::Letter));
+                    return Err(bad(name, Wrong::Letter));
                 }
             }
         }

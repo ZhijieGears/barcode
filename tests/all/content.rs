@@ -195,21 +195,27 @@ fn swiss_bills_that_banks_refuse_are_not_made() {
     );
     assert_eq!(
         with(&|b| b.creditor.town.clear()),
-        ("creditor", Wrong::Length)
+        ("creditor.town", Wrong::Length)
     );
     assert_eq!(
         with(&|b| b.debtor = Some(Party::default())),
-        ("debtor", Wrong::Length)
+        ("debtor.name", Wrong::Length)
+    );
+    assert_eq!(
+        with(&|b| b.creditor.country = "Schweiz".into()),
+        ("creditor.country", Wrong::Length)
+    );
+    assert_eq!(
+        with(&|b| b.creditor.street = "Οδός".into()),
+        ("creditor.street", Wrong::Letter)
+    );
+    assert_eq!(
+        with(&|b| b.message = "λ".into()),
+        ("message", Wrong::Letter)
     );
     assert_eq!(
         with(&|b| b.billing = "S1".into()),
         ("billing", Wrong::Value)
-    );
-    let mut greek = bill;
-    greek.message = "λ".into();
-    assert_eq!(
-        Content::Bill(greek).text().unwrap_err().code(),
-        "bad_letter"
     );
 }
 

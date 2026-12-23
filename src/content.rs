@@ -131,8 +131,11 @@ fn pairs(text: &str) -> Vec<(String, String)> {
 impl Place {
     fn text(&self) -> Result<String, Error> {
         let fine = |n: f64, most: f64| (-most..=most).contains(&n);
-        if !fine(self.latitude, 90.0) || !fine(self.longitude, 180.0) {
+        if !fine(self.latitude, 90.0) {
             return Err(bad("latitude", Wrong::Value));
+        }
+        if !fine(self.longitude, 180.0) {
+            return Err(bad("longitude", Wrong::Value));
         }
         if !self.altitude.is_none_or(|a| fine(a, 1e7)) {
             return Err(bad("altitude", Wrong::Value));

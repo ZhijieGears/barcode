@@ -216,15 +216,61 @@ impl Payment {
     }
 }
 
+/// What a wrong field of a [`Party`] is called: the party itself, and its fields in order.
+type Names = [&'static str; 7];
+
+const CREDITOR: Names = [
+    "creditor",
+    "creditor.name",
+    "creditor.street",
+    "creditor.house",
+    "creditor.postcode",
+    "creditor.town",
+    "creditor.country",
+];
+
+const DEBTOR: Names = [
+    "debtor",
+    "debtor.name",
+    "debtor.street",
+    "debtor.house",
+    "debtor.postcode",
+    "debtor.town",
+    "debtor.country",
+];
+
+/// Whether all letters are of those that Swiss bills may have.
+fn swiss(name: &'static str, text: &str) -> Result<(), Error> {
+    let known =
+        |c: char| matches!(c, ' '..='~' | '\u{A0}'..='\u{17F}' | '\u{218}'..='\u{21B}' | '€');
+    if text.chars().all(known) {
+        Ok(())
+    } else {
+        Err(bad(name, Wrong::Letter))
+    }
+}
+
 impl Party {
-    fn check(&self, name: &'static str) -> Result<[&str; 7], Error> {
-        line(name, &self.name, 1, 70)?;
-        line(name, &self.street, 0, 70)?;
-        line(name, &self.house, 0, 16)?;
-        line(name, &self.postcode, 1, 16)?;
-        line(name, &self.town, 1, 35)?;
-        if self.country.len() != 2 || !self.country.bytes().all(|b| b.is_ascii_uppercase()) {
-            return Err(bad(name, Wrong::Value));
+    /// `read`: letters that a bill should not have are no error in one that is there.
+    fn check(&self, names: Names, read: bool) -> Result<[&str; 7], Error> {
+        let [_, name, street, house, postcode, town, country] = names;
+        for (name, text, least, most) in [
+            (name, &self.name, 1, 70),
+            (street, &self.street, 0, 70),
+            (house, &self.house, 0, 16),
+            (postcode, &self.postcode, 1, 16),
+            (town, &self.town, 1, 35),
+        ] {
+            line(name, text, least, most)?;
+            if !read {
+                swiss(name, text)?;
+            }
+        }
+        if self.country.len() != 2 {
+            return Err(bad(country, Wrong::Length));
+        }
+        if !self.country.bytes().all(|b| b.is_ascii_uppercase()) {
+            return Err(bad(country, Wrong::Letter));
         }
         Ok([
             "S",
@@ -238,7 +284,7 @@ impl Party {
     }
 
     fn read<'a>(
-        name: &'static str,
+        names: Names,
         lines: &mut impl Iterator<Item = &'a str>,
     ) -> Result<Option<Self>, Error> {
         let sort = next(lines);
@@ -251,10 +297,10 @@ impl Party {
             country: next(lines),
         };
         match sort.as_str() {
-            "S" => all.check(name).map(|_| Some(all.clone())),
+            "S" => all.check(names, true).map(|_| Some(all.clone())),
             "" if all == Self::default() => Ok(None),
             // Addresses in two lines ended in 2026.
-            _ => Err(bad(name, Wrong::Value)),
+            _ => Err(bad(names[0], Wrong::Value)),
         }
     }
 }
@@ -266,7 +312,7 @@ impl Bill {
         if iban.len() != 21 || !(iban.starts_with("CH") || iban.starts_with("LI")) {
             return Err(bad("iban", Wrong::Value));
         }
-        let creditor = self.creditor.check("creditor")?;
+        let creditor = self.creditor.check(CREDITOR, read)?;
         let money = match self.cents {
             None => String::new(),
             Some(cents @ 0..=99_999_999_999) => amount(cents),
@@ -276,7 +322,7 @@ impl Bill {
             return Err(bad("currency", Wrong::Value));
         }
         let debtor = match &self.debtor {
-            Some(debtor) => debtor.check("debtor")?,
+            Some(debtor) => debtor.check(DEBTOR, read)?,
             None => [""; 7],
         };
         let mut reference: String = self.reference.split_whitespace().collect();
@@ -312,6 +358,8 @@ impl Bill {
         };
         line("message", &self.message, 0, 140)?;
         if !read {
+            swiss("message", &self.message)?;
+            swiss("billing", &self.billing)?;
             line(
                 "billing",
                 &self.billing,
@@ -326,6 +374,7 @@ impl Bill {
             }
             for other in &self.others {
                 line("others", other, 1, 100)?;
+                swiss("others", other)?;
             }
         }
         let mut all = vec!["SPC", "0200", "1", &iban];
@@ -340,12 +389,6 @@ impl Bill {
         }
         all.extend(self.others.iter().map(String::as_str));
         let text = all.join("\n");
-        let known = |c: char| matches!(c, '\n' | ' '..='~' | '\u{A0}'..='\u{17F}' | '\u{218}'..='\u{21B}' | '€');
-        if !text.chars().all(known) && !read {
-            return Err(Error::BadLetter(
-                text.chars().position(|c| !known(c)).unwrap_or(0),
-            ));
-        }
         if text.chars().count() > 997 {
             return Err(Error::TooLong);
         }
@@ -359,7 +402,7 @@ impl Bill {
             return Err(Error::NoContent);
         }
         let iban = account(&next(&mut lines))?;
-        let creditor = Party::read("creditor", &mut lines)?;
+        let creditor = Party::read(CREDITOR, &mut lines)?;
         if lines.by_ref().take(7).any(|line| !line.is_empty()) {
             return Err(bad("creditor", Wrong::Twice));
         }
@@ -368,7 +411,7 @@ impl Bill {
             money => Some(cents(money).ok_or(bad("cents", Wrong::Value))?),
         };
         let currency = next(&mut lines);
-        let debtor = Party::read("debtor", &mut lines)?;
+        let debtor = Party::read(DEBTOR, &mut lines)?;
         let sort = next(&mut lines);
         let reference = next(&mut lines);
         let message = next(&mut lines);
