@@ -57,7 +57,7 @@ pub enum Error {
         /// What is wrong with it.
         wrong: Wrong,
     },
-    /// No number of a product in it.
+    /// No number of a product in it; for a tag, none of anything that can have one.
     NoProduct,
     /// A size or place that is none: nought, less, or beyond reason.
     BadSize,
@@ -71,6 +71,8 @@ pub enum Error {
     BadPicture,
     /// The typeface at this place of those given, from 0, is none.
     BadFont(usize),
+    /// No EPC in it that is read here.
+    BadTag,
     /// None of the typefaces is of this family.
     NoFamily(String),
     /// No typeface has this letter.
@@ -97,6 +99,7 @@ impl Error {
             Self::Outside => "outside",
             Self::BadPicture => "bad_picture",
             Self::BadFont(_) => "bad_font",
+            Self::BadTag => "bad_tag",
             Self::NoFamily(_) => "no_family",
             Self::NoGlyph(_) => "no_glyph",
         }
@@ -121,7 +124,8 @@ impl fmt::Display for Error {
             | Self::BadColours
             | Self::NoRoom
             | Self::Outside
-            | Self::BadPicture => Ok(()),
+            | Self::BadPicture
+            | Self::BadTag => Ok(()),
         }
     }
 }

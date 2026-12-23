@@ -1,0 +1,19 @@
+[
+{"coding": "sgtin-96", "hex": "3066C4409047E140075BCD15", "gs1": "(01)09506000134352(21)123456789", "filter": 3, "company": 11, "uri": "urn:epc:id:sgtin:95060001343.05.123456789"},
+{"coding": "sgtin-198", "hex": "3666C4409047E159B2C2BF100000000000000000000000000000", "gs1": "(01)09506000134352(21)32a/b", "filter": 3, "company": 11, "uri": "urn:epc:id:sgtin:95060001343.05.32a%2Fb"},
+{"coding": "sscc-96", "hex": "311BA1B300CE0A6A83000000", "gs1": "(00)095201234567891235", "filter": 0, "company": 6, "uri": "urn:epc:id:sscc:952012.03456789123"},
+{"coding": "sgln-96", "hex": "3276451FD46072000000162E", "gs1": "(414)9521141123454(254)5678", "filter": 3, "company": 7, "uri": "urn:epc:id:sgln:9521141.12345.5678"},
+{"coding": "sgln-195", "hex": "3976451FD46072CD9615F8800000000000000000000000000000", "gs1": "(414)9521141123454(254)32a/b", "filter": 3, "company": 7, "uri": "urn:epc:id:sgln:9521141.12345.32a%2Fb"},
+{"coding": "grai-96", "hex": "3376451FD40C0E400000162E", "gs1": "(8003)095211411234545678", "filter": 3, "company": 7, "uri": "urn:epc:id:grai:9521141.12345.5678"},
+{"coding": "grai-170", "hex": "3776451FD40C0E59B2C2BF1000000000000000000000", "gs1": "(8003)0952114112345432a/b", "filter": 3, "company": 7, "uri": "urn:epc:id:grai:9521141.12345.32a%2Fb"},
+{"coding": "giai-96", "hex": "3476451FD40000000000162E", "gs1": "(8004)95211415678", "filter": 3, "company": 7, "uri": "urn:epc:id:giai:9521141.5678"},
+{"coding": "giai-202", "hex": "3876451FD59B2C2BF10000000000000000000000000000000000", "gs1": "(8004)952114132a/b", "filter": 3, "company": 7, "uri": "urn:epc:id:giai:9521141.32a%2Fb"},
+{"coding": "sgtin+", "hex": "F73795211411234538566CB0AFC4", "gs1": "(01)79521141123453(21)32a/b", "filter": 3, "company": null},
+{"coding": "sscc+", "hex": "F90095201234567891235000", "gs1": "(00)095201234567891235", "filter": 0, "company": null},
+{"coding": "sgln+", "hex": "F2395211411234548566CB0AFC40", "gs1": "(414)9521141123454(254)32a/b", "filter": 3, "company": null},
+{"coding": "grai+", "hex": "F13095211411234548566CB0AFC4", "gs1": "(8003)0952114112345432a/b", "filter": 3, "company": null},
+{"coding": "giai+", "hex": "FA3952114132E83C2BF10000", "gs1": "(8004)952114132a/b", "filter": 3, "company": null},
+{"coding": "sgln+", "hex": "F2095211411234540000", "gs1": "(414)9521141123454", "filter": 0, "company": null},
+{"coding": "sgtin-96", "hex": "3066C4409047E140075BCD150000", "gs1": "(01)09506000134352(21)123456789", "filter": 3, "company": 11, "uri": "urn:epc:id:sgtin:95060001343.05.123456789"},
+{"coding": "sgtin-96", "hex": "30785FEB90C6D75BC3805D15", "gs1": "(01)40982223979173(21)119244086549", "filter": 3, "company": 6, "uri": "urn:epc:id:sgtin:098222.4397917.119244086549"}
+]

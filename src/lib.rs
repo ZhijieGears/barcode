@@ -15,6 +15,7 @@ mod databar;
 #[cfg(feature = "scan")]
 mod databar_read;
 mod draw;
+mod epc;
 mod error;
 mod glyphs;
 mod gs1;
@@ -39,6 +40,7 @@ mod shapes;
 mod squares;
 
 pub use code::{Code, Kind, Level, Make};
+pub use epc::Epc;
 pub use error::{Error, Wrong};
 pub use gs1::{Gs1, Part, check_digit, product, title};
 #[cfg(feature = "label")]

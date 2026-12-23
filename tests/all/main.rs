@@ -11,6 +11,7 @@ mod labels;
 #[cfg(all(feature = "label", feature = "scan"))]
 mod photos;
 mod sorts;
+mod tags;
 
 /// A picture read again: how wide, how high, and its dots from 0, dark, to 255.
 fn dots(png: &[u8]) -> (usize, usize, Vec<u8>) {
