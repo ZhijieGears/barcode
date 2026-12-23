@@ -12,7 +12,7 @@ use crate::squares::{Formats, Square, squares, turned};
 pub struct Search {
     /// Only these sorts, which takes less time; empty for all. A sort of GS1 comes only if it is among them, `Gs1Qr` beside `Qr`.
     pub kinds: Vec<Kind>,
-    /// Stops at the first one: for a picture that shows one barcode.
+    /// Stops at the first one, and gives no more than that: for a picture that shows one barcode. Of several it is any one, not the leftmost, but always the same for the same picture.
     pub first: bool,
 }
 
@@ -52,6 +52,55 @@ pub struct Found {
     pub joined: Option<Joined>,
 }
 
+impl Found {
+    /// What a scanner would send that says first which sort it was, its symbology identifier: `]C1101234567`. This is what [`crate::Gs1::read`] and [`crate::product`] understand without doubt; of `text` alone digits may be the number of a product or elements of GS1.
+    pub fn scanned(&self) -> String {
+        let sort = match self.kind {
+            Kind::Gs1_128 => "C1",
+            Kind::Code128 => "C0",
+            Kind::Ean8 if !self.text.contains('+') => "E4",
+            Kind::Ean13 | Kind::Ean8 | Kind::UpcA | Kind::UpcE => return self.goods(),
+            Kind::DataBar
+            | Kind::DataBarStacked
+            | Kind::DataBarStackedOmni
+            | Kind::DataBarLimited
+            | Kind::DataBarExpanded
+            | Kind::DataBarExpandedStacked => "e0",
+            Kind::Itf | Kind::Itf14 => "I0",
+            Kind::Code39 => "A0",
+            Kind::Code93 => "G0",
+            Kind::Codabar => "F0",
+            Kind::Gs1Qr => "Q3",
+            Kind::Qr | Kind::MicroQr | Kind::Rmqr => "Q1",
+            Kind::Gs1DataMatrix => "d2",
+            Kind::DataMatrix => "d1",
+            Kind::Aztec => "z0",
+            Kind::Pdf417 => "L0",
+            // These are not found.
+            Kind::Msi
+            | Kind::Pharmacode
+            | Kind::UspsImb
+            | Kind::RoyalMail
+            | Kind::Kix
+            | Kind::JapanPost
+            | Kind::AustraliaPost => "X0",
+        };
+        format!("]{sort}{}", self.text)
+    }
+
+    /// The same of goods: always 13 digits, those beside it behind them.
+    fn goods(&self) -> String {
+        let (goods, more) = self.text.split_once('+').unwrap_or((&self.text, ""));
+        let wide = match self.kind {
+            Kind::UpcE => crate::gs1::from_upc_e(goods),
+            _ => None,
+        };
+        let goods = wide.as_deref().unwrap_or(goods);
+        let sort = if more.is_empty() { "E0" } else { "E3" };
+        format!("]{sort}{goods:0>13}{more}")
+    }
+}
+
 /// Finds the barcodes in a photograph or a scan, PNG or JPEG. They may stand in any direction. Nothing found is an empty list.
 pub fn scan(picture: &[u8], search: &Search) -> Result<Vec<Found>, Error> {
     Ok(look(Grey::open(picture)?, search))
@@ -71,7 +120,7 @@ pub fn scan_dots(dots: &[u8], width: usize, search: &Search) -> Result<Vec<Found
     Ok(look(picture, search))
 }
 
-/// Puts together what several QR codes say, in whatever order they were found: `None` while one is missing or does not belong to the others.
+/// Puts together what several QR codes say, in whatever order they were found: `None` while one is [`missing`].
 pub fn join(found: &[Found]) -> Option<String> {
     let first = found.iter().find_map(|f| f.joined)?;
     let one = |n: usize| {
@@ -91,6 +140,18 @@ pub fn join(found: &[Found]) -> Option<String> {
         return None;
     }
     Some(crate::squares::text(Kind::Qr, &bytes))
+}
+
+/// Which of several QR codes that belong together are not there, by their numbers from 0: those that belong to the first of them that was found. Empty if all are there, or if there are none that belong together.
+pub fn missing(found: &[Found]) -> Vec<usize> {
+    let Some(first) = found.iter().find_map(|f| f.joined) else {
+        return Vec::new();
+    };
+    let there = |n: &usize| {
+        let mut all = found.iter().filter_map(|f| f.joined);
+        all.any(|j| (j.number, j.count, j.check) == (*n, first.count, first.check))
+    };
+    (0..first.count).filter(|n| !there(n)).collect()
 }
 
 fn look(mut picture: Grey, search: &Search) -> Vec<Found> {
@@ -173,5 +234,8 @@ fn look(mut picture: Grey, search: &Search) -> Vec<Found> {
         bytes: s.bytes,
         joined: s.joined,
     }));
+    if search.first {
+        all.truncate(1);
+    }
     all
 }

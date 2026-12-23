@@ -280,3 +280,114 @@ fn dots_have_to_be_whole_rows() {
         assert_eq!(scan(dots, width).unwrap_err().code(), "bad_picture");
     }
 }
+
+/// Three EAN-8 beside each other, two QR codes, and one of each.
+#[test]
+fn the_first_is_one() {
+    let ean = |text: &str| Code::new(Kind::Ean8, text).unwrap();
+    let qr = |text: &str| Code::new(Kind::Qr, text).unwrap();
+    let picture = |codes: &[Code]| {
+        let mut label = barcode::Label::new(110.0, 40.0, 300).unwrap();
+        for (n, code) in codes.iter().enumerate() {
+            let x = 2.0 + 36.0 * n as f64;
+            label.code(code, &Look::default(), x, 4.0, 0).unwrap();
+        }
+        label.png()
+    };
+    for codes in [
+        vec![ean("9638507"), ean("5512345"), ean("7351353")],
+        vec![qr("one"), qr("two")],
+        vec![ean("9638507"), qr("two")],
+    ] {
+        let picture = picture(&codes);
+        let all = scan(&picture, &Search::default()).unwrap();
+        assert_eq!(all.len(), codes.len());
+        let first = Search {
+            first: true,
+            ..Search::default()
+        };
+        let one = scan(&picture, &first).unwrap();
+        assert_eq!(one.len(), 1, "{one:?}");
+        assert!(all.iter().any(|f| f.text == one[0].text));
+        assert_eq!(scan(&picture, &first).unwrap(), one);
+    }
+}
+
+#[test]
+fn which_are_missing_is_said() {
+    let codes = Code::joined(&"Freight 4711. ".repeat(20), 4, &Default::default()).unwrap();
+    let found: Vec<_> = codes
+        .iter()
+        .flat_map(|code| {
+            scan(
+                &code.png(&Look::default(), 300).unwrap(),
+                &Search::default(),
+            )
+            .unwrap()
+        })
+        .collect();
+    assert_eq!(barcode::missing(&found), Vec::<usize>::new());
+    let some = [found[3].clone(), found[1].clone()];
+    assert_eq!(barcode::missing(&some), [0, 2]);
+    assert_eq!(barcode::join(&some), None);
+    assert_eq!(barcode::missing(&[]), Vec::<usize>::new());
+}
+
+/// Digits alone may be two things; a code that was found is one.
+#[test]
+fn what_was_found_is_understood_without_doubt() {
+    for (kind, text, said, elements) in [
+        (
+            Kind::Gs1_128,
+            "(10)1234567890",
+            "]C1101234567890",
+            "(10)1234567890",
+        ),
+        (
+            Kind::Gs1DataMatrix,
+            "(400)6381333930",
+            "]d24006381333930",
+            "(400)6381333930",
+        ),
+        (Kind::Gs1Qr, "(17)271231", "]Q317271231", "(17)271231"),
+        (
+            Kind::DataBar,
+            "0950600013435",
+            "]e00109506000134352",
+            "(01)09506000134352",
+        ),
+        (
+            Kind::Ean13,
+            "400638133393",
+            "]E04006381333931",
+            "(01)04006381333931",
+        ),
+        (
+            Kind::Ean13,
+            "400638133393+05",
+            "]E3400638133393105",
+            "(01)04006381333931",
+        ),
+        (Kind::Ean8, "9638507", "]E496385074", "(01)00000096385074"),
+        (Kind::Ean8, "0425261", "]E404252610", "(01)00000004252610"),
+        (
+            Kind::UpcA,
+            "03600029145",
+            "]E00036000291452",
+            "(01)00036000291452",
+        ),
+        (
+            Kind::UpcE,
+            "0425261",
+            "]E00042100005264",
+            "(01)00042100005264",
+        ),
+    ] {
+        let code = Code::new(kind, text).unwrap();
+        let picture = code.png(&Look::default(), 300).unwrap();
+        let found = scan(&picture, &Search::default()).unwrap();
+        assert_eq!(found[0].scanned(), said, "{kind:?}");
+        let read = barcode::Gs1::read(&found[0].scanned()).unwrap();
+        assert_eq!(read.brackets(), elements, "{kind:?}");
+    }
+}
