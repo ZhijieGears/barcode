@@ -10,6 +10,7 @@ mod aztec_read;
 #[cfg(feature = "scan")]
 mod bars;
 mod code;
+mod content;
 mod correct;
 mod databar;
 #[cfg(feature = "scan")]
@@ -40,9 +41,10 @@ mod shapes;
 mod squares;
 
 pub use code::{Code, Kind, Level, Make};
+pub use content::{Bill, Contact, Content, Event, Fields, Lock, Party, Payment, Place, When, Wifi};
 pub use epc::Epc;
 pub use error::{Error, Wrong};
-pub use gs1::{Gs1, Part, book, check_digit, product, title};
+pub use gs1::{Gs1, Part, book, check_digit, in_store, product, title};
 #[cfg(feature = "label")]
 pub use label::{Align, Area, Fonts, Label, Text};
 pub use look::{Look, Middle};

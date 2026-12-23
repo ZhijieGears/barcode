@@ -3,6 +3,7 @@
 #[cfg(all(feature = "label", feature = "scan"))]
 mod broken;
 mod codes;
+mod content;
 #[cfg(feature = "scan")]
 mod found;
 mod gs1;

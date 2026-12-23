@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// What is wrong with an element of a GS1 barcode.
+/// What is wrong with an element of a GS1 barcode, or a field of a [`Content`](crate::Content).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Wrong {
     /// Too short or too long.
@@ -13,7 +13,7 @@ pub enum Wrong {
     Date,
     /// Something it cannot say.
     Value,
-    /// It is there twice, and says two things.
+    /// It is there twice, and says two things; or two are there of which only one may be.
     Twice,
 }
 
@@ -57,6 +57,15 @@ pub enum Error {
         /// What is wrong with it.
         wrong: Wrong,
     },
+    /// A field of a [`Content`](crate::Content) that cannot be so.
+    BadField {
+        /// Its name.
+        name: &'static str,
+        /// What is wrong with it.
+        wrong: Wrong,
+    },
+    /// Nothing that [`Content`](crate::Content) knows.
+    NoContent,
     /// No number of a product in it; for a tag, none of anything that can have one.
     NoProduct,
     /// A size or place that is none: nought, less, or beyond reason.
@@ -96,6 +105,8 @@ impl Error {
             Self::TooLong => "too_long",
             Self::UnknownAi(_) => "unknown_ai",
             Self::BadPart { .. } => "bad_part",
+            Self::BadField { .. } => "bad_field",
+            Self::NoContent => "no_content",
             Self::NoProduct => "no_product",
             Self::BadSize => "bad_size",
             Self::BadColours => "bad_colours",
@@ -121,7 +132,9 @@ impl fmt::Display for Error {
             Self::UnknownAi(text) | Self::NoFamily(text) => write!(f, ": {text}"),
             Self::Cannot(what) => write!(f, ": {what}"),
             Self::BadPart { ai, wrong } => write!(f, ": {ai}: {}", wrong.code()),
+            Self::BadField { name, wrong } => write!(f, ": {name}: {}", wrong.code()),
             Self::Empty
+            | Self::NoContent
             | Self::BadLength
             | Self::NotGs1
             | Self::NotBytes

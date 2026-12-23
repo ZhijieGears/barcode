@@ -177,6 +177,26 @@ pub fn book(number: &str) -> Result<String, Error> {
     Ok(format!("{wide}{check}"))
 }
 
+/// What a shop put itself into the number on goods it weighs, by its own pattern: `I` a digit of the item, `V` one of the price or the weight, `.` one to pass over, and a digit that has to be there. `in_store("2012345015508", "20IIIIIVVVVV.")` is `("12345", 1550)`. These patterns are each country's or shop's own: GS1 only says that such numbers begin with 02 or 20 to 29. `None` if it is another number, or its check digit is wrong.
+pub fn in_store(number: &str, pattern: &str) -> Option<(String, u64)> {
+    let (digits, last) = number.split_at_checked(number.len().checked_sub(1)?)?;
+    if number.len() != pattern.len() || number.len() > 14 || !last.starts_with(check_digit(digits)?)
+    {
+        return None;
+    }
+    let (mut item, mut value) = (String::new(), 0);
+    for (digit, says) in number.chars().zip(pattern.chars()) {
+        match says {
+            'I' => item.push(digit),
+            'V' => value = value * 10 + u64::from(digit.to_digit(10)?),
+            '.' => {}
+            _ if says == digit => {}
+            _ => return None,
+        }
+    }
+    Some((item, value))
+}
+
 /// The number of the product behind anything a scanner reads: EAN-13, EAN-8, UPC-A, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front. Digits beside it, behind a plus or run together with it by the scanner, are left aside.
 pub fn product(scanned: &str) -> Result<String, Error> {
     let scanned = scanned.trim();
@@ -655,14 +675,18 @@ fn digits(text: &str) -> bool {
     text.bytes().all(|b| b.is_ascii_digit())
 }
 
-fn iban(value: &str) -> bool {
+pub(crate) fn iban(value: &str) -> bool {
+    (11..=34).contains(&value.len()) && in_digits(value) == 1
+}
+
+/// What an account or a reference leaves by 97, its first four letters at the end and letters as two digits: 1 if it is right.
+pub(crate) fn in_digits(value: &str) -> u32 {
     let turned = value.bytes().cycle().skip(4).take(value.len());
-    let rest = turned.fold(0, |sum: u32, b| match b {
+    turned.fold(0, |sum: u32, b| match b {
         b'0'..=b'9' => (sum * 10 + u32::from(b - b'0')) % 97,
         b'A'..=b'Z' => (sum * 100 + u32::from(b - b'A') + 10) % 97,
         _ => 97 * 97,
-    });
-    (11..=34).contains(&value.len()) && rest == 1
+    })
 }
 
 /// Two letters that check a value of letters: General Specifications, 7.9.5.
