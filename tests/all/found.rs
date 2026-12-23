@@ -282,6 +282,7 @@ fn dots_have_to_be_whole_rows() {
 }
 
 /// Three EAN-8 beside each other, two QR codes, and one of each.
+#[cfg(feature = "label")]
 #[test]
 fn the_first_is_one() {
     let ean = |text: &str| Code::new(Kind::Ean8, text).unwrap();

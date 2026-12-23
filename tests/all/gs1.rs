@@ -196,6 +196,7 @@ fn a_product_typed_wrong_is_no_list_of_elements() {
     );
     // Days are as long as an EAN-8.
     assert_eq!(read("17271231").unwrap(), "(17)271231");
+    assert_eq!(barcode::product("17271219").unwrap(), "00000017271219");
     assert_eq!(barcode::product("17271231").unwrap_err(), Error::NoProduct);
 }
 

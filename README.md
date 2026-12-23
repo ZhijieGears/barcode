@@ -2,7 +2,7 @@
 
 Barcodes and labels for programs written in Rust:
 
-- **Draws barcodes** as SVG and PNG, 32 sorts: those of shops, boxes and pallets, QR codes of every kind, Data Matrix, Aztec, PDF417, and those of the mail. Check digits are reckoned; a wrong one is an error.
+- **Draws barcodes** as SVG and PNG, 32 sorts (symbologies): those of shops, boxes and pallets, QR codes of every kind, Data Matrix, Aztec, PDF417, and those of the mail. Their check digits are reckoned; a wrong one is an error.
 - **Finds barcodes in photographs** (feature `scan`), 25 of these sorts, in any direction.
 - **Prints labels and receipts** (feature `label`): text in any language, barcodes, lines, pictures, for printers that know ZPL, TSPL, EPL or ESC/POS; the preview is what is printed, dot by dot. Says how a printer is by what it answers.
 - **Reads what GS1 barcodes hold**, and writes them: product, batch, expiry, quantity, weight, in every form a scanner or a phone gives them; and the number in an RFID tag.
@@ -61,15 +61,29 @@ Where a sort leaves a choice, `Code::with(kind, text, &Make { level, rows, colum
 
 | Field | Without | |
 | --- | --- | --- |
-| `module: Option<f64>` | `None` | How wide the thinnest bar or the smallest square is. `None`: 0.33 for bars, 0.4 for Data Matrix, 0.5 for the others and for mail. 0.25 is the least that a usual printer and a usual scanner get right. In dots it becomes a whole number of them, so that all are equal: at 203 dots an inch 0.33 is 3 dots, 0.375 mm |
+| `module: Option<f64>` | `None` | How wide the thinnest bar or the smallest square, a module, is. `None`: 0.33 for bars, 0.4 for Data Matrix, 0.5 for the others and for mail. 0.25 is the least that a usual printer and a usual scanner get right. In dots it becomes a whole number of them, so that all are equal: at 203 dots an inch 0.33 is 3 dots, 0.375 mm |
 | `height: Option<f64>` | `None` | How high the bars are. `None`: as GS1 has it for goods, else 50 modules or 15 % of the width. Squares know their height |
 | `words: bool` | `true` | Writes below what it says |
-| `quiet: bool` | `true` | Leaves the empty space around it without which scanners do not find it |
+| `quiet: bool` | `true` | Leaves the empty space around it, the quiet zone, without which scanners do not find it |
 | `title: String` | empty | Written above it, `ISBN 978-3-16-148410-0`; ASCII |
 | `dark: [u8; 3]`, `light: Option<[u8; 3]>` | black, white | Red, green, blue; `None` is transparent. Colours that scanners cannot tell apart are `bad_colours`: they see red as white |
-| `middle: Middle` | `Nothing` | `Picture(png)` in the middle of a QR code, as large as `level` allows; `SwissCross` |
+| `middle: Middle` | `Nothing` | `Picture(png)` in the middle of a QR code, or `SwissCross`; see below |
 
-`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is. `size` is exact for `svg`. In dots modules are rounded: `code.fit(&look, width, dpi)?` gives the `Look` with the largest module that fits so many millimetres, a whole number of dots, for which `size` is exact there, too.
+`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is; `size(&look)?` is exact for `svg`.
+
+**So wide and no wider.** An SVG can have any width: `code.fit_svg(&look, 46.0)?` gives the `Look` with the module that makes it exactly 46 mm, the quiet zone and digits beside it included. Dots only have steps, a whole number of them for each module: `code.fit(&look, 46.0, 203)?` gives the largest that fits, and `size` is exact there, too. An EAN-13 in 40 mm becomes 35.03 at 203 dots an inch; a Swiss code, which has to be 46 mm, 45.72 at 600. Where the width is prescribed print the SVG, or as many dots an inch as the printer has.
+
+**A picture in the middle** covers part of the code, which has to be repaired by the reader. It gets half of what `level` can repair, so that dirt is still forgiven, and is so wide, in percent of the code without its quiet zone:
+
+| Letters in the code | `Low` | `Medium` | `High` | `Highest` |
+| --- | --- | --- | --- | --- |
+| 20 | `no_room` | 8 | 8 | 14 |
+| 45 | 7 | 12 | 18 | 29 |
+| 100 | 5 | 15 | 24 | 28 |
+| 200 | 15 | 21 | 25 | 18 |
+| 400 | 14 | 18 | 22 | 26 |
+
+So take `Highest`, and for a short text a larger code as well: with `Make { level: Level::Highest, rows: Some(41), ..Make::default() }` 20 letters have the 29, too.
 
 ## Find barcodes in a picture
 
@@ -80,7 +94,7 @@ let picture = Code::new(Kind::Qr, "HU 4711")?.png(&Look::default(), 300)?;
 let found = scan(&picture, &Search::default())?; // PNG or JPEG
 assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
 
-// Quicker: only what is expected, and no more than one.
+// Quicker: only what is expected, and one at most: any one, not the leftmost.
 let goods = Search { kinds: vec![Kind::Ean13, Kind::UpcA], first: true };
 assert!(scan(&picture, &goods)?.is_empty());
 # Ok::<(), barcode::Error>(())
@@ -91,10 +105,10 @@ It returns `Vec<Found>`, each code once, in no order to go by; nothing found is 
 | Field of `Found` | |
 | --- | --- |
 | `kind: Kind` | |
-| `text: String` | What it says; of the sorts of GS1 for `Gs1::read`, the digits beside goods behind a plus |
+| `text: String` | What it says; the digits beside goods behind a plus. For `Gs1::read` and `product` take `scanned()`: the same with its sort in front, as a scanner sends it |
 | `bytes: Vec<u8>` | The same as it was written, for what is no text |
-| `spot: Spot` | About where: `x`, `y`, `width`, `height` in dots |
-| `joined: Option<Joined>` | Of one of several QR codes that belong together: `join(&found)` is the whole text, `None` while one is missing |
+| `spot: Spot` | About where: `x`, `y`, `width`, `height`, each `u32`, in dots; without the quiet zone and the digits below |
+| `joined: Option<Joined>` | Of one of several QR codes that belong together: its `number: usize` from 0, their `count: usize`, and `check: u8`, the same in all. `join(&found)` is the whole text, `None` while one is missing; `missing(&found)` says which, `[0, 2]` |
 
 `scan_dots(&dots, width, &search)` takes the grey dots of a camera, a byte each.
 
@@ -105,7 +119,7 @@ It returns `Vec<Found>`, each code once, in no order to go by; nothing found is 
 ## What GS1 barcodes hold
 
 ```rust
-use barcode::{Code, Gs1, Kind, check_digit, product, title};
+use barcode::{Code, Error, Gs1, Kind, check_digit, product, title};
 use jiff::civil::date;
 
 // As a scanner gives it: elements of open length end with the control character 29.
@@ -128,12 +142,23 @@ let code = Code::of_gs1(Kind::Gs1DataMatrix, &made)?;        // the same as Code
 // Whatever was scanned, which product is it? Always 14 digits.
 assert_eq!(product("4006381333931")?, "04006381333931");
 assert_eq!(product("]d20104006381333931")?, "04006381333931");
+assert_eq!(product("4006381333930"), Err(Error::BadCheckDigit('1'))); // typed wrong
 assert_eq!(check_digit("400638133393"), Some('1'));          // of any of these numbers: for an SSCC of 17 digits, too
 assert_eq!(title("17"), Some("USE BY or EXPIRY"));
 # Ok::<(), barcode::Error>(())
 ```
 
-`Gs1::read` takes the raw text of a scanner, with the name of the sort in front (`]C1`, `]d2`, `]Q3`, `]E0`) or not, with http links as well, also those with a path of the shop in front and other questions behind. The number of a product alone, 8, 12, 13 or 14 digits with a right check digit, is read as `(01)`. What is no GS1 barcode at all is an error, mostly `unknown_ai`.
+`Gs1::read` takes the raw text of a scanner, brackets, and http links, also those with a path of the shop in front and other questions behind. What is no GS1 barcode at all is an error, mostly `unknown_ai`.
+
+**Set your scanners to send symbology identifiers**: three signs in front that say which sort it was, `]C1`, `]d2`, `]Q3`, `]E0`. Without them digits alone may be two things: `4006381333930` is the number of a German pen with a wrong last digit, or element 400, an order's number. `Gs1::read` and `product` decide it so:
+
+| Digits alone | Are |
+| --- | --- |
+| 12, 13, 14, also with two or five more behind a plus | The number of a product; `bad_check_digit` if the last is wrong, whatever elements they could be |
+| 8 | The same, EAN-8 or, with 0 in front, UPC-E; but a day such as `17271231` is the element. `product` takes it as a number if its check digit is right, else it is `no_product` |
+| 11 | A UPC-A without its check digit: `bad_length` |
+| Any other number of digits | Elements |
+| Behind `]C1`, `]e0`, `]d2`, `]Q3`, or with brackets or the character 29 | Elements, never the number alone |
 
 Of a `Gs1`:
 
@@ -146,9 +171,9 @@ Of a `Gs1`:
 | `price() -> Option<(String, Option<String>)>` | 392 or 393: a decimal, and the currency by its number, `978` for EUR, if it is said |
 | `expiry(today)`, `best_before(today)`, `date(ai, today)` | `Option<jiff::civil::Date>` of 17; of 15, which most food has instead; of any: 11 made, 12 due, 13 packed, 16 sell by. Day 00 is the last of the month |
 | `decimal(three digits) -> Option<String>` | A decimal in text: weights and lengths (`310` net kilograms, `320` net pounds, `311` metres), amounts to be paid (`390`, `391`). `get` wants all four digits, `3103` |
-| `brackets()`, `raw()`, `link(site)` | The three forms. `link` is `None` if no element can lead one |
+| `brackets()`, `raw()`, `link(site)` | The three forms. To read `raw()` again put `]C1` in front. `link` is `None` if no element can lead one |
 
-All numbers of the GS1 General Specifications of January 2026 are known. Each is checked by itself: letters, length, check digit, date, time. Not checked: whether elements go together (a batch without a product), and what other lists hold (countries, currencies, sorts of packages, coupons). An element said twice alike is there once.
+All numbers of the GS1 General Specifications of January 2026 are known. Each is checked by itself: letters, length, check digit, date, time. **Check digits within elements are not reckoned**: `(01)400638133393` is an error, so put `check_digit` behind it before. Not checked: whether elements go together (a batch without a product), and what other lists hold (countries, currencies, sorts of packages, coupons). An element said twice alike is there once.
 
 Goods that a shop weighs and numbers itself follow no common rule: `in_store("2012345015500", "20IIIIIVVVVV.")` takes its own pattern, `I` for the item, `V` for the price or the weight, and gives both, or `None`.
 
@@ -193,16 +218,94 @@ assert!(matches!(Content::read(&text)?, Content::Wifi(wifi) if wifi.name == "Gue
 
 | `Content` | By | |
 | --- | --- | --- |
-| `Payment(Payment)` | EPC069-12, version 3.1 | A transfer in euros for banking apps ("GiroCode") |
-| `Bill(Bill)` | Swiss Implementation Guidelines QR-bill 2.4 | What every Swiss bill has. Draw it with `middle: Middle::SwissCross`, `quiet: false`, and the `module` that makes it 46 mm wide. The last digit of a reference may be left out. The words beside the code are yours to print |
-| `Merchant(Fields)` | EMV, merchant-presented | What shops show to be paid in much of Asia and in Brazil (Pix, PromptPay, PayNow, ...). Lengths and the check are reckoned; what each field holds is said by the scheme. `Fields::inside` and `Fields::read` are for fields in fields |
-| `Wifi(Wifi)` | What phones read | Its password is not shown by `{:?}` |
-| `Contact(Contact)` | vCard 3.0 | Reads 2.1 to 4.0 and MECARD, too |
-| `Event(Event)` | iCalendar, RFC 5545 | One event; `start` and `end` are `When::Day`, `Local`, `Moment` or `In` a zone |
-| `Place`, `Phone`, `Message`, `Mail` | RFC 5870, 3966, 5724, 6068 | |
-| `Goods(fields)` | ISO/IEC 15434, format 06 | What suppliers of industry write on reels and boxes, `("1P", "4711-A")`; its code is a Data Matrix |
+| `Payment` | EPC069-12, version 3.1 | A transfer in euros for banking apps ("GiroCode") |
+| `Bill` | Swiss Implementation Guidelines QR-bill 2.4 | What every Swiss bill has. Draw it with `middle: Middle::SwissCross`, `quiet: false`, and `fit_svg` or `fit` to 46 mm. The words beside the code are yours to print |
+| `Merchant(Fields(Vec<(u8, String)>))` | EMV, merchant-presented | What shops show to be paid in much of Asia and in Brazil (Pix, PromptPay, PayNow, ...). Lengths and the check are reckoned; what each field holds is said by the scheme. `Fields::inside` and `Fields::read` are for fields in fields |
+| `Wifi` | What phones read | Its password is not shown by `{:?}` |
+| `Contact` | vCard 3.0 | Reads 2.1 to 4.0 and MECARD, too |
+| `Event` | iCalendar, RFC 5545 | One event |
+| `Place`, `Phone(String)`, `Message { .. }`, `Mail { .. }` | RFC 5870, 3966, 5724, 6068 | |
+| `Goods(Vec<(String, String)>)` | ISO/IEC 15434, format 06 | What suppliers of industry write on reels and boxes, `("1P", "4711-A")`; its code is a Data Matrix |
 
-Lines and fields for which there is no place here are kept in `more`. All text is checked, not whether it is true: the account is well-formed, whether it exists the bank knows. `bic` and `purpose` are not looked up.
+These are all their fields. What is empty or `None` is left out; what has to be there is marked with *, and more letters than said are an error.
+
+```rust
+use barcode::{Bill, Contact, Content, Event, Lock, Party, Payment, Place, When, Wifi};
+use jiff::civil::date;
+
+let payment = Payment {
+    name: "Franz Mustermänn".into(),           // * who gets it, 70 letters
+    iban: "DE71110220330123456789".into(),     // *
+    bic: String::new(),                        // the bank, outside the European Economic Area
+    cents: Some(1230),                         // Option<u64>; None: the one who pays says it
+    purpose: "GDDS".into(),                    // four letters of ISO 20022
+    reference: String::new(),                  // what programs read, 35 letters: this
+    text: "Invoice 4711".into(),               // or this, 140 letters; both go to the one who is paid
+    note: "Thank you".into(),                  // shown to the one who pays, 70 letters
+};
+let party = Party {
+    name: "Muster AG".into(),                  // * 70
+    street: "Musterstrasse".into(),            // 70
+    house: "123".into(),                       // 16
+    postcode: "8000".into(),                   // * 16
+    town: "Seldwyla".into(),                   // * 35
+    country: "CH".into(),                      // * two capital letters
+};
+let bill = Bill {
+    iban: "CH6431961000004421557".into(),      // * CH or LI
+    creditor: party.clone(),                   // * who gets it
+    cents: Some(5000),                         // Option<u64>; None: the one who pays says it
+    currency: "CHF".into(),                    // * or EUR
+    debtor: Some(party),                       // Option<Party>, who pays
+    reference: "000008207791225857421286694".into(), // * for a QR-IBAN, the last digit may be left out; else RF.. or empty
+    message: "Order 4711".into(),              // 140 letters together with `billing`
+    billing: String::new(),                    // for programs, begins with //
+    others: vec![],                            // Vec<String>, other ways to pay: two of 100 letters
+};
+let wifi = Wifi {
+    name: "Guests".into(),                     // * 32 bytes
+    password: "long enough".into(),            // 8 to 63
+    lock: Lock::Wpa,                           // Wep, Open, Other(String)
+    hidden: false,
+    more: vec![],                              // Vec<(String, String)>
+};
+let contact = Contact {
+    first: "Anna".into(),                      // * one of `first`, `last`, `company`
+    last: "Muster".into(),
+    company: String::new(),
+    title: "Buyer".into(),
+    phones: vec![("CELL".into(), "+41 44 000 00 00".into())], // CELL, WORK, HOME, FAX or empty; the number
+    mails: vec![],                             // Vec<String>
+    sites: vec![],                             // Vec<String>
+    street: String::new(),                     // with the house
+    town: String::new(),
+    region: String::new(),
+    postcode: String::new(),
+    country: String::new(),                    // by its name
+    note: String::new(),
+    more: vec![],                              // Vec<String>, other lines of a vCard
+};
+let event = Event {                            // has no `Default`, since `start` has none
+    title: "Stocktaking".into(),               // *
+    start: When::In(date(2027, 1, 4).at(8, 0, 0, 0), "Europe/Berlin".into()), // * or
+    end: None,                                 // Day(Date), Local(DateTime), Moment(Timestamp); a last Day is the day after
+    place: "Hall 2".into(),
+    note: String::new(),
+    more: vec![],                              // Vec<String>, other lines of an event
+};
+let place = Place { latitude: 52.52, longitude: 13.405, altitude: None, more: String::new() }; // f64, metres; `?q=..` as it is
+let message = Content::Message { to: "+41440000000".into(), text: "HU 4711".into() };  // to *
+let mail = Content::Mail { to: "stock@example.com".into(), subject: "HU 4711".into(), body: String::new() }; // to *
+for content in [
+    Content::Payment(payment), Content::Bill(bill), Content::Wifi(wifi), Content::Contact(contact),
+    Content::Event(event), Content::Place(place), message, mail,
+] {
+    content.code()?;
+}
+# Ok::<(), barcode::Error>(())
+```
+
+Lines and fields that are read and have no place here are kept in `more`. All text is checked, not whether it is true: the account is well-formed, whether it exists the bank knows. `bic` and `purpose` are not looked up.
 
 ## Labels and receipts
 
@@ -217,9 +320,9 @@ let mut label = Label::new(100.0, 60.0, 203)?; // width, height, dots an inch of
 label.bar(0.0, 0.0, 100.0, 9.0)?;              // x, y, width, height: black
 label.text(&fonts, "FRAGILE 易碎", &Text { x: 3.0, y: 1.0, size: 16.0, bold: true, white: true, ..Text::default() })?;
 let to = label.text(&fonts, "收货人 王小明\nHauptstraße 1, 10115 Berlin", &Text {
-    x: 3.0, y: 12.0, width: Some(60.0), lines: 4, size: 14.0, least: 7.0, ..Text::default()
-})?;                                           // where it stands: Area { x, y, width, height }
-let below = to.y + to.height + 2.0;
+    x: 3.0, y: 12.0, width: Some(60.0), lines: 4, size: 14.0, least: Some(7.0), ..Text::default()
+})?;                                           // Written { area: Area { x, y, width, height }, .. }
+let below = to.area.y + to.area.height + 2.0;
 label.code(&Code::new(Kind::Code128, "HU 4711")?, &Look::default(), 3.0, below, 0)?; // x, y, quarters to the right
 label.code(&Code::new(Kind::Qr, "HU 4711")?, &Look { module: Some(0.75), ..Look::default() }, 70.0, 12.0, 0)?;
 label.frame(68.0, 10.0, 31.0, 31.0, 0.3)?;     // x, y, width, height, how thick
@@ -233,9 +336,9 @@ let printed: Vec<u8> = label.zpl(&Print { copies: 2, ..Print::default() })?; // 
 # Ok::<(), Error>(())
 ```
 
-Places are those of the upper left corner, also of what is turned. Each call draws at once and returns `Result<Area, Error>`: the place it took, for text the whole `width` it was given. What would stand partly outside the label is an error, and nothing of it is drawn; edges are rounded to dots, and one dot too far is forgiven. What stands over something else is not noticed. A `Label` can be cloned: draw what is the same on all once.
+Places are those of the upper left corner, also of what is turned. Each call draws at once and returns the place it took, `Area { x, y, width, height }`; `text` returns `Written`, in which `area` has the whole `width` it was given. What would stand partly outside the label is an error, and nothing of it is drawn; edges are rounded to dots, and one dot too far is forgiven. What stands over something else is not noticed. A `Label` can be cloned: draw what is the same on all once.
 
-- `label.measure(&fonts, words, &text)?` is the `Area` a text would take, not drawn: to put it in the middle of something.
+- `label.measure(&fonts, words, &text)?` is the `Written` a text would give, not drawn: to put it in the middle of something, or to see before whether it is cut.
 - To put a barcode in the middle: `let look = code.fit(&look, 60.0, 203)?; let x = (100.0 - code.size(&look)?.0) / 2.0;`
 - `label.size()` is `(width, height)` in millimetres, in whole dots: 71.95 for 72.
 
@@ -262,7 +365,7 @@ All send the whole label as pictures of dots, not text and barcodes for the prin
 
 What a language cannot say is an error, not left out: `cannot` with `tag`, and in EPL `speed` and `after`.
 
-`Receipt { cut, drawer, beeps }`: feeds and cuts, but for a thin bridge; opens the drawer for cash, 1 or 2; beeps so many times, for kitchens. Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `label.trim(below)?` before: it ends so many millimetres below the last black dot; leave 3 or more below a QR code.
+`Receipt { cut: bool, drawer: u8, beeps: u8 }`: feeds and cuts but for a thin bridge (a partial cut); opens the drawer for cash, 1 the first, which most have alone, 2 the second, 0 none; beeps so many times, up to 9, for kitchens. Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `label.trim(below)?` before: it ends so many millimetres below the last black dot; leave 3 or more below a QR code.
 
 How a printer is, before or after: send the question on the same connection, and read the answer.
 
@@ -283,15 +386,20 @@ It has `no_paper`, `little_paper`, `no_ribbon`, `open`, `paused`, `stuck`, `heat
 | --- | --- | --- |
 | `x`, `y` | 0 | |
 | `width: Option<f64>` | `None` | How wide a line may be, and in what `align` works. `None`: only the text itself breaks lines |
-| `lines: usize` | 1 | Lines at most |
-| `size`, `least` | 10, 10 | Points. A text too long for `width` and `lines` is made smaller down to `least`; if it still does not fit, it is `too_long` |
+| `lines: usize` | 1 | Lines at most; `usize::MAX` for as many as it takes, as on a receipt |
+| `size: f64` | 10 | Points |
+| `least: Option<f64>` | `None` | A text too long for `width` and `lines` is made smaller, down to this. `None`: it stays as large as it is |
+| `cut: bool` | `false` | What does not fit even so ends with `…`; `false`: it is `too_long` |
+| `instead: Option<char>` | `None` | Stands for a letter no typeface has. `□` is always there; any other has to be in a typeface. `None`: it is `no_glyph` |
 | `bold` | `false` | Typefaces without bold letters are made thicker |
 | `align` | `Left` | `Left`, `Center`, `Right` |
 | `family: String` | empty | One of the families of `Fonts` instead of the first |
 | `white` | `false` | White letters, on a bar that is there already |
 | `turn: i32` | 0 | Quarters to the right; -1 is one to the left |
 
-- Chinese, Japanese and Korean have different forms of the same character: name the family you want (`Noto Sans CJK SC`), since a TTC holds all of them, and `&[]` takes the first in the file.
+- Nothing is left out silently. `Written` has `area: Area`; `size: f64`, how large the letters became; `rest: String`, what was cut off; `missing: Vec<char>`, the letters something stands for. The last two are empty if all is there: look at them when an address is printed.
+- A word is broken only if it is wider than a line even at `least`; Chinese and Japanese break between any two characters.
+- Chinese, Japanese and Korean have different forms of the same character: name the family you want (`Noto Sans CJK SC`), since a TTC holds all of them. `&[]` takes all families in the order of the files, and `fonts.families()` says which there are.
 - Two columns, as on a receipt: write twice at the same `y`, once with `Align::Right`, and go on below the higher of both. Lines of the same `size` stand on one line, whatever typefaces their letters come from.
 - Below 6 points letters break at 203 dots an inch: print them at 300.
 - The last value of `picture`: `true` makes greys of more or fewer dots, for photographs; `false` makes what is darker than the middle black, for logos.
@@ -304,13 +412,13 @@ It has `no_paper`, `little_paper`, `no_ribbon`, `open`, `paused`, `stuck`, `heat
 | --- | --- | --- | --- |
 | `empty` | | Nothing to write or read | Ask for it |
 | `bad_letter` | `(usize)` | This sort of barcode cannot have the letter at this place | Show the place, or take `Qr` |
-| `bad_length` | | Another number of digits is needed | Show it |
-| `bad_check_digit` | `(char)` | The check digit should be this one | Typed wrong: ask again |
-| `too_long` | | Too long for this sort, text that does not fit its place even at `least`, or `fit` with too little room | Shorten it, or give more room |
+| `bad_length` | | Another number of digits is needed; a UPC-A without its check digit | Show it |
+| `bad_check_digit` | `(char)` | The check digit should be this one | Typed wrong: ask again. If it was scanned: see "Digits alone" above |
+| `too_long` | | Too long for this sort, text that does not fit its place even at `least` (with `cut` not even one letter), or `fit` with too little room | Shorten it, give more room, or `cut` |
 | `not_gs1`, `not_bytes` | | `of_gs1` or `of_bytes` for a sort that holds none | Take another sort |
 | `unknown_ai` | `(String)` | No element of GS1 has this number: mostly it is no GS1 barcode at all | Treat it as plain text |
 | `bad_part` | `{ ai: String, wrong: Wrong }` | An element of GS1 that cannot be so, or is missing for a tag | Show both; `title(ai)` says what it is |
-| `bad_field` | `{ name: &str, wrong: Wrong }` | A field of a `Content` that cannot be so | Show it at that field |
+| `bad_field` | `{ name: &str, wrong: Wrong }` | A field of a `Content` that cannot be so, by its name above; of a `Party` `creditor.town` | Show it at that field |
 | `no_content` | | `Content::read` of anything else | Treat it as plain text |
 | `no_product` | | `product` of what is no GS1 barcode or names none; a link without a GS1 number in it; `Epc::new` without anything that has a number | Say so |
 | `bad_tag` | | `Epc::read` of another sort of number, or a spoilt one | Leave the tag aside |
@@ -322,8 +430,8 @@ It has `no_paper`, `little_paper`, `no_ribbon`, `open`, `paused`, `stuck`, `heat
 | `bad_answer` | | No printer answers so; or not all of it has come | Read on, or ask again |
 | `bad_picture` | | Neither PNG nor JPEG, broken, or above 50 million dots | Ask for another |
 | `bad_font` | `(usize)` | The typeface at this place is none; 0 also if there is none at all | Fix the file |
-| `no_family` | `(String)` | None of the typefaces is of this family | Fix the name |
-| `no_glyph` | `(char)` | No typeface has this letter | Add one that has |
+| `no_family` | `(String)` | None of the typefaces is of this family | `Fonts::new(files, &[])?.families()` says the names |
+| `no_glyph` | `(char)` | No typeface has this letter | Add one that has, or set `instead` |
 
 `Wrong`, each with `code()`: `Length`, `Letter`, `CheckDigit`, `Date`, `Value` (something it cannot say), `Twice` (there twice, with different values; or two of which only one may be).
 
