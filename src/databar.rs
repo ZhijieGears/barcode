@@ -804,7 +804,7 @@ pub(crate) fn of_expanded_stacked(gs1: &Gs1, pairs: usize) -> Result<Rows, Error
             let left: usize = segment.iter().take(8).map(|w| usize::from(*w)).sum();
             let all: usize = segment.iter().map(|w| usize::from(*w)).sum();
             // The finder without its last two modules, which are on the other side in every second.
-            let first = (n * pairs + k) % 2 == 0;
+            let first = (n * pairs + k).is_multiple_of(2);
             let skip = if first { left } else { left + 2 };
             marks.extend((0..all).map(|m| (skip..skip + 13).contains(&m)));
         }

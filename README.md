@@ -14,7 +14,7 @@ What it does **not** do: send anything to a printer, or ask it; show what somebo
 
 ```toml
 [dependencies]
-barcode = { git = "https://github.com/ZhijieGears/barcode", tag = "v0.2.0", features = ["label", "scan"] }
+barcode = { git = "https://github.com/ZhijieGears/barcode", tag = "v0.2.1", features = ["label", "scan"] }
 jiff = "1.1" # for the days in GS1 barcodes and calendars
 ```
 
