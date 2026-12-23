@@ -39,6 +39,8 @@ mod scan;
 mod shapes;
 #[cfg(feature = "scan")]
 mod squares;
+#[cfg(feature = "label")]
+mod words;
 
 pub use code::{Code, Kind, Level, Make};
 pub use content::{Bill, Contact, Content, Event, Fields, Lock, Party, Payment, Place, When, Wifi};
@@ -46,9 +48,11 @@ pub use epc::Epc;
 pub use error::{Error, Wrong};
 pub use gs1::{Gs1, Part, book, check_digit, in_store, product, title};
 #[cfg(feature = "label")]
-pub use label::{Align, Area, Fonts, Label, Text};
+pub use label::{Area, Label};
 pub use look::{Look, Middle};
 #[cfg(feature = "label")]
 pub use print::{After, Paper, Print, Receipt, State};
 #[cfg(feature = "scan")]
-pub use scan::{Found, Joined, Search, Spot, join, scan, scan_dots};
+pub use scan::{Found, Joined, Search, Spot, join, missing, scan, scan_dots};
+#[cfg(feature = "label")]
+pub use words::{Align, Fonts, Text, Written};

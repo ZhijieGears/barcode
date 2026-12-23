@@ -158,7 +158,7 @@ fn text_takes_the_place_it_says() {
         size: 12.0,
         ..Text::default()
     };
-    let area = label.text(&FONTS, "Größe 收货人", &how).unwrap();
+    let area = label.text(&FONTS, "Größe 收货人", &how).unwrap().area;
     let (left, top, right, bottom) = edges(&black(&label));
     let dot = 25.4 / 203.0;
     assert!((area.x - 10.0).abs() < dot && (area.y - 5.0).abs() < dot);
@@ -185,12 +185,12 @@ fn text_turns_and_keeps_its_dots() {
         counts.push(rows.iter().flatten().filter(|b| **b).count());
     }
     assert!(counts.iter().all(|c| *c == counts[0]), "{counts:?}");
-    assert!(areas[0].width < areas[0].height);
+    assert!(areas[0].area.width < areas[0].area.height);
     assert_eq!(
-        (areas[0].width, areas[0].height),
-        (areas[1].height, areas[1].width)
+        (areas[0].area.width, areas[0].area.height),
+        (areas[1].area.height, areas[1].area.width)
     );
-    assert_eq!((areas[3], areas[0]), (areas[4], areas[5]));
+    assert_eq!((&areas[3], &areas[0]), (&areas[4], &areas[5]));
 }
 
 #[test]
@@ -223,18 +223,18 @@ fn text_wraps_shrinks_and_says_when_it_does_not_fit() {
     )
     .unwrap();
     assert!(
-        (three.height / one.height - 2.0).abs() < 0.01,
+        (three.area.height / one.area.height - 2.0).abs() < 0.01,
         "{three:?} {one:?}"
     );
     let shrunk = write(
         long,
         Text {
-            least: 3.0,
+            least: Some(3.0),
             ..how.clone()
         },
     )
     .unwrap();
-    assert!(shrunk.height < one.height * 0.7);
+    assert!(shrunk.area.height < one.area.height * 0.7);
     // A word that is wider than the line is broken; one without spaces is Chinese, and breaks anywhere.
     assert!(
         write(
@@ -768,7 +768,7 @@ fn all_typefaces_stand_on_one_line() {
         )
         .unwrap();
     let (wide, _, dots) = crate::dots(&label.png());
-    let columns = (digits.width / 25.4 * 300.0) as usize - 2;
+    let columns = (digits.area.width / 25.4 * 300.0) as usize - 2;
     let last = dots
         .chunks(wide)
         .rposition(|row| row[..columns].contains(&0))
@@ -790,4 +790,285 @@ fn a_code_can_fill_a_place() {
     );
     assert_eq!(code.fit(&look, 10.0, 203).unwrap_err(), Error::TooLong);
     assert_eq!(code.fit(&look, f64::NAN, 203).unwrap_err(), Error::BadSize);
+}
+
+/// How the lines of a text are, in millimetres, on a label of 100 by 100.
+fn write(words: &str, how: &Text) -> Result<barcode::Written, Error> {
+    Label::new(100.0, 100.0, 203)
+        .unwrap()
+        .text(&FONTS, words, how)
+}
+
+#[test]
+fn a_word_is_made_smaller_before_it_is_broken() {
+    let long = "Donaudampfschifffahrtsgesellschaft";
+    let how = Text {
+        width: Some(60.0),
+        size: 16.0,
+        lines: 2,
+        least: Some(7.0),
+        ..Text::default()
+    };
+    let alone = |words: &str, size: f64| {
+        let how = Text {
+            size,
+            ..Text::default()
+        };
+        write(words, &how).unwrap().area.width
+    };
+    assert!(alone(long, 16.0) > 60.0 && alone(long, 7.0) < 60.0);
+    let written = write(long, &how).unwrap();
+    // As large as one line takes, and no larger.
+    assert!(alone(long, written.size) < 60.3, "{written:?}");
+    assert!(alone(long, written.size + 0.3) > 60.0, "{written:?}");
+    let line = write(
+        "A",
+        &Text {
+            size: written.size,
+            ..Text::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(written.area.height, line.area.height);
+    // Not even the smallest letters help: it is broken, and stays as large as it fits.
+    let longer = long.repeat(3);
+    let broken = write(
+        &longer,
+        &Text {
+            lines: 9,
+            ..how.clone()
+        },
+    )
+    .unwrap();
+    assert_eq!(broken.size, 16.0);
+    // Beside it a word that fits in small letters is not broken.
+    let both = format!("{longer} {long}");
+    let both = write(
+        &both,
+        &Text {
+            lines: 99,
+            ..how.clone()
+        },
+    )
+    .unwrap();
+    assert!(alone(long, both.size) < 60.3, "{both:?}");
+    // Without a least size nothing is made smaller, and the word has to be broken.
+    let kept = write(long, &Text { least: None, ..how }).unwrap();
+    assert_eq!(kept.size, 16.0);
+}
+
+#[test]
+fn letters_stay_as_large_as_asked_for() {
+    let how = Text {
+        width: Some(30.0),
+        size: 16.0,
+        ..Text::default()
+    };
+    let words = "one two three four";
+    assert_eq!(write(words, &how).unwrap_err(), Error::TooLong);
+    let small = Text {
+        least: Some(4.0),
+        ..how
+    };
+    let small = write(words, &small).unwrap();
+    assert!(small.size < 12.0 && small.rest.is_empty(), "{small:?}");
+}
+
+/// The dots of a text by itself.
+fn drawn(words: &str, how: &Text) -> (Vec<u8>, barcode::Written) {
+    let mut label = Label::new(100.0, 100.0, 203).unwrap();
+    let written = label.text(&FONTS, words, how).unwrap();
+    (label.png(), written)
+}
+
+#[test]
+fn what_does_not_fit_is_cut_if_that_is_asked_for() {
+    let how = Text {
+        width: Some(40.0),
+        lines: 2,
+        size: 12.0,
+        least: Some(9.0),
+        cut: true,
+        ..Text::default()
+    };
+    for words in [
+        "Hauptstraße 1, Hinterhaus, 10115 Berlin, beim Pförtner klingeln und warten",
+        "收货人王小明上海市浦东新区小明上海市浦东新区小明上海市浦东新区",
+        "Donaudampfschifffahrtsgesellschaftsdirektionskonferenz",
+        "Berlin\r\nHauptstraße\r\nHof",
+    ] {
+        let refused = write(
+            words,
+            &Text {
+                cut: false,
+                ..how.clone()
+            },
+        );
+        assert_eq!(refused.unwrap_err(), Error::TooLong, "{words}");
+        let (png, written) = drawn(words, &how);
+        assert_eq!(written.size, 9.0);
+        let words = words.replace("\r\n", "\n");
+        let there = words.strip_suffix(&written.rest).unwrap().trim_end();
+        assert!(!written.rest.is_empty() && !there.is_empty(), "{written:?}");
+        // The typefaces of the tests have no `…`: three dots do.
+        // It is what the caller would have written himself, and one letter more does not fit.
+        let own = |words: &str| {
+            let how = Text {
+                size: 9.0,
+                least: None,
+                cut: false,
+                ..how.clone()
+            };
+            let mut label = Label::new(100.0, 100.0, 203).unwrap();
+            label.text(&FONTS, words, &how).map(|_| label.png())
+        };
+        assert_eq!(png, own(&format!("{there}...")).unwrap(), "{written:?}");
+        let more = words
+            .chars()
+            .take(there.chars().count() + 1)
+            .collect::<String>();
+        if !more.ends_with('\n') {
+            assert!(own(&format!("{}...", more.trim_end())).is_err() || more.ends_with(' '));
+        }
+    }
+    // What fits is left alone.
+    let (_, all) = drawn("Berlin", &how);
+    assert_eq!((all.rest.as_str(), all.size), ("", 12.0));
+    // Not even one letter.
+    let narrow = Text {
+        width: Some(1.0),
+        ..how
+    };
+    assert_eq!(write("Berlin", &narrow).unwrap_err(), Error::TooLong);
+}
+
+#[test]
+fn something_stands_for_a_letter_nobody_has_if_that_is_asked_for() {
+    let with = |instead: char| Text {
+        size: 20.0,
+        instead: Some(instead),
+        ..Text::default()
+    };
+    // The typefaces of the tests have neither of these.
+    let (png, written) = drawn("A国B國国", &with('?'));
+    assert_eq!(written.missing, ['国', '國']);
+    let plain = Text {
+        size: 20.0,
+        ..Text::default()
+    };
+    assert_eq!(png, drawn("A?B??", &plain).0);
+    // The box is drawn even if no typeface has it.
+    assert_eq!(write("□", &plain).unwrap_err(), Error::NoGlyph('□'));
+    let (boxes, written) = drawn("A国B", &with('□'));
+    assert_eq!(written.missing, ['国']);
+    assert_ne!(boxes, drawn("A B", &plain).0);
+    assert_eq!(boxes, drawn("A□B", &with('□')).0);
+    // It is said before it is needed that a letter cannot stand for others.
+    assert_eq!(write("A", &with('國')).unwrap_err(), Error::NoGlyph('國'));
+    // Which of the letters drawn as one is missing.
+    assert_eq!(
+        write("e\u{0A3C}", &plain).unwrap_err(),
+        Error::NoGlyph('\u{0A3C}')
+    );
+    // Cut and replaced at once: what is left out is as it was.
+    let both = Text {
+        width: Some(30.0),
+        cut: true,
+        ..with('□')
+    };
+    let written = write("国 one two three 國 four", &both).unwrap();
+    assert!(written.rest.ends_with("國 four"), "{written:?}");
+}
+
+#[test]
+fn typefaces_say_their_families() {
+    assert_eq!(FONTS.families(), ["Noto Sans", "Noto Sans CJK SC"]);
+}
+
+#[test]
+fn a_code_is_as_wide_as_a_page_wants_it() {
+    let bill = Look {
+        quiet: false,
+        middle: barcode::Middle::SwissCross,
+        ..Look::default()
+    };
+    for (kind, text, look, width) in [
+        (Kind::Ean13, "400638133393+05", Look::default(), 40.0),
+        (
+            Kind::Qr,
+            "a bill, more or less, with some text in it",
+            bill,
+            46.0,
+        ),
+        (Kind::RoyalMail, "LE28HS9Z", Look::default(), 61.3),
+    ] {
+        let code = Code::new(kind, text).unwrap();
+        let look = code.fit_svg(&look, width).unwrap();
+        assert!((code.size(&look).unwrap().0 - width).abs() < 1e-9);
+        let svg = code.svg(&look).unwrap();
+        assert!(
+            svg.contains(&format!("width=\"{width}mm\"")),
+            "{}",
+            &svg[..200]
+        );
+        for none in [0.0, f64::NAN] {
+            assert_eq!(code.fit_svg(&look, none).unwrap_err(), Error::BadSize);
+        }
+    }
+}
+
+/// Whatever somebody typed: with everything allowed it is there, or not even one letter of it fits.
+#[test]
+fn any_text_is_cut_and_replaced_without_loss() {
+    let mut dice = crate::Dice(7);
+    let parts = [
+        "Hauptstraße",
+        " ",
+        "  ",
+        "\n",
+        "国",
+        "收货人",
+        "e\u{301}",
+        "\u{1F468}\u{200D}\u{1F469}",
+        "مرحبا",
+        "שלום",
+        "\u{202E}",
+        "\t",
+        "\u{AD}",
+        "\u{A0}",
+        "नमस्ते",
+        "\r\n",
+        "\u{0}",
+        "...",
+        "Donaudampfschifffahrtsgesellschaft",
+        "1",
+    ];
+    for _ in 0..1500 {
+        let words: String = (0..=dice.next(12))
+            .map(|_| parts[dice.next(parts.len())])
+            .collect();
+        let how = Text {
+            width: Some(1.0 + dice.next(40) as f64),
+            lines: 1 + dice.next(4),
+            size: 6.0 + dice.next(12) as f64,
+            least: (dice.next(2) == 0).then_some(5.0),
+            cut: true,
+            instead: Some('□'),
+            ..Text::default()
+        };
+        match write(&words, &how) {
+            Ok(written) => {
+                let words = words.replace("\r\n", "\n");
+                let words = words.trim_end_matches('\n');
+                assert!(words.ends_with(&written.rest), "{words:?} {written:?}");
+                for letter in &written.missing {
+                    assert!(words.contains(*letter), "{words:?} {written:?}");
+                }
+            }
+            Err(error) => assert!(
+                matches!(error, Error::TooLong | Error::Empty),
+                "{words:?} {error:?}"
+            ),
+        }
+    }
 }

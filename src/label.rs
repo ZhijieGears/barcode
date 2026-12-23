@@ -1,169 +1,11 @@
 //! Labels: everything is put into one picture of black and white dots, and that is what is shown and what is printed.
 
-use std::sync::Mutex;
-
-use cosmic_text::{
-    Align as Side, Attrs, Buffer, Fallback, Family, FontSystem, Metrics, Shaping, SwashCache,
-    Weight, Wrap, fontdb,
-};
-
-use unicode_script::Script;
-
 use crate::code::Code;
 use crate::draw::{GREY, write_png};
 use crate::error::Error;
 use crate::look::Look;
 use crate::picture::Grey;
-
-/// Typefaces for labels. Make it once and keep it; threads can share it, one at a time writes with it.
-pub struct Fonts {
-    inner: Mutex<Inner>,
-}
-
-struct Inner {
-    system: FontSystem,
-    letters: SwashCache,
-    /// The families by their names, in order.
-    order: Vec<String>,
-}
-
-/// Letters kept ready at most: some MB of the usual sizes.
-const LETTERS: usize = 4096;
-
-impl std::fmt::Debug for Fonts {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Fonts").finish_non_exhaustive()
-    }
-}
-
-impl Fonts {
-    /// Takes typefaces: TTF, OTF, TTC, OTC. `families` says which to use and in what order: each word is written with the first that has its letters. Empty: all, in the order they are given.
-    pub fn new(fonts: impl IntoIterator<Item = Vec<u8>>, families: &[&str]) -> Result<Self, Error> {
-        let mut read = fontdb::Database::new();
-        let mut before = 0;
-        for (n, font) in fonts.into_iter().enumerate() {
-            read.load_font_data(font);
-            if read.len() == before {
-                return Err(Error::BadFont(n));
-            }
-            before = read.len();
-        }
-        let named = |f: &fontdb::FaceInfo| f.families.first().map(|(name, _)| name.clone());
-        let mut order: Vec<String> = families.iter().map(|f| (*f).to_owned()).collect();
-        if order.is_empty() {
-            for name in read.faces().filter_map(named) {
-                if !order.contains(&name) {
-                    order.push(name);
-                }
-            }
-        }
-        let mut db = fontdb::Database::new();
-        for (n, family) in order.iter().enumerate() {
-            let place = ORDER.get(n).ok_or(Error::BadFont(n))?;
-            let known = |f: &&fontdb::FaceInfo| f.families.iter().any(|(name, _)| name == family);
-            let mut faces = read.faces().filter(known).peekable();
-            if faces.peek().is_none() {
-                return Err(Error::NoFamily(family.clone()));
-            }
-            for face in faces {
-                let mut face = face.clone();
-                face.families = vec![((*place).to_owned(), fontdb::Language::English_UnitedStates)];
-                db.push_face_info(face);
-            }
-        }
-        if order.is_empty() {
-            return Err(Error::BadFont(0));
-        }
-        let system = FontSystem::new_with_locale_and_db_and_fallback("en".to_owned(), db, InOrder);
-        Ok(Self {
-            inner: Mutex::new(Inner {
-                system,
-                letters: SwashCache::new(),
-                order,
-            }),
-        })
-    }
-}
-
-/// What the families are called inside, by their order: it is looked through by names that never change.
-const ORDER: [&str; 32] = [
-    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s",
-    "t", "u", "v", "w", "x", "y", "z", "A", "B", "C", "D", "E", "F",
-];
-
-/// The families one after the other, on every system the same.
-struct InOrder;
-
-impl Fallback for InOrder {
-    fn common_fallback(&self) -> &[&'static str] {
-        &ORDER
-    }
-
-    fn forbidden_fallback(&self) -> &[&'static str] {
-        &[]
-    }
-
-    fn script_fallback(&self, _: Script, _: &str) -> &[&'static str] {
-        &[]
-    }
-}
-
-/// Where lines of text begin or end.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Align {
-    /// At the left.
-    #[default]
-    Left,
-    /// In the middle.
-    Center,
-    /// At the right.
-    Right,
-}
-
-/// How text is written, and where. Lengths are millimetres, the size of letters is points.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Text {
-    /// From the left edge of the label.
-    pub x: f64,
-    /// From the upper edge.
-    pub y: f64,
-    /// How wide a line may be. Without it a line goes on until the text breaks it.
-    pub width: Option<f64>,
-    /// Lines at most. A text that needs more is made smaller, down to `least`; if that is not enough it is an error.
-    pub lines: usize,
-    /// How high the letters are, in points: 72 are an inch.
-    pub size: f64,
-    /// How small they may become so that the text fits.
-    pub least: f64,
-    /// Bold. A typeface without bold letters is made thicker.
-    pub bold: bool,
-    /// Where in `width` a line is.
-    pub align: Align,
-    /// The family to write with, one of [`Fonts`]; empty: the first.
-    pub family: String,
-    /// White letters, for a bar that is there already.
-    pub white: bool,
-    /// Turned so many quarters to the right; to the left if below nought.
-    pub turn: i32,
-}
-
-impl Default for Text {
-    fn default() -> Self {
-        Self {
-            x: 0.0,
-            y: 0.0,
-            width: None,
-            lines: 1,
-            size: 10.0,
-            least: 10.0,
-            bold: false,
-            align: Align::Left,
-            family: String::new(),
-            white: false,
-            turn: 0,
-        }
-    }
-}
+use crate::words::{Fonts, Text, Written};
 
 /// The place something takes on a label, in millimetres.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -191,10 +33,10 @@ pub struct Label {
 }
 
 /// Black dots that are not on the label yet, one a byte.
-struct Block {
-    width: usize,
-    height: usize,
-    dots: Vec<bool>,
+pub(crate) struct Block {
+    pub width: usize,
+    pub height: usize,
+    pub dots: Vec<bool>,
 }
 
 impl Block {
@@ -441,35 +283,26 @@ impl Label {
         self.put(&block, x, y, true)
     }
 
-    /// Writes text. The error is `too_long` if it does not fit into `width` and `lines`, and `no_glyph` if no typeface has a letter.
-    pub fn text(&mut self, fonts: &Fonts, words: &str, how: &Text) -> Result<Area, Error> {
-        let block = self.written(fonts, words, how)?;
-        self.put(&block, how.x, how.y, !how.white)
+    /// Writes text. It is `too_long` if it does not fit into `width` and `lines` and may not be cut, and `no_glyph` if no typeface has a letter and nothing stands in for it.
+    pub fn text(&mut self, fonts: &Fonts, words: &str, how: &Text) -> Result<Written, Error> {
+        let (block, mut written) = self.written(fonts, words, how)?;
+        written.area = self.put(&block, how.x, how.y, !how.white)?;
+        Ok(written)
     }
 
-    /// The place a text would take, without writing it: to put it in the middle of something. What is outside the label is no error here.
-    pub fn measure(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<Area, Error> {
-        let block = self.written(fonts, words, how)?;
-        Ok(Area {
+    /// What [`Label::text`] would give, without writing it: to put it in the middle of something, or to see first whether all of it fits. What is outside the label is no error here.
+    pub fn measure(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<Written, Error> {
+        let (block, mut written) = self.written(fonts, words, how)?;
+        written.area = Area {
             x: how.x,
             y: how.y,
             width: self.mm(block.width),
             height: self.mm(block.height),
-        })
+        };
+        Ok(written)
     }
 
-    fn written(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<Block, Error> {
-        let fine = |n: f64| n.is_finite() && (1.0..=2000.0).contains(&n);
-        if !fine(how.size) || !fine(how.least) || how.lines == 0 {
-            return Err(Error::BadSize);
-        }
-        if words.trim().is_empty() {
-            return Err(Error::Empty);
-        }
-        // More than any label holds.
-        if words.len() > 20_000 {
-            return Err(Error::TooLong);
-        }
+    fn written(&self, fonts: &Fonts, words: &str, how: &Text) -> Result<(Block, Written), Error> {
         // Turned by a quarter it goes down or up.
         let (from, most) = if how.turn % 2 == 0 {
             (how.x, self.width)
@@ -481,10 +314,8 @@ impl Label {
             Some(width) if width > 0.0 => Some(self.span(from, width, most)?.1),
             Some(_) => return Err(Error::BadSize),
         };
-        // Whoever wrote with it before may have failed; what it keeps is whole all the same.
-        let mut inner = fonts.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let block = inner.write(words, how, width, self.dpi, how.size)?;
-        Ok(block.turned(how.turn))
+        let (block, written) = fonts.write(words, how, width, self.dpi)?;
+        Ok((block.turned(how.turn), written))
     }
 
     /// Cuts it off so far below the last black dot, in millimetres: for receipts, whose length nobody knows before.
@@ -541,164 +372,4 @@ fn scattered(picture: &Grey) -> Vec<bool> {
         std::mem::swap(&mut now, &mut next);
     }
     out
-}
-
-impl Inner {
-    /// Lays the text out, smaller and smaller until it fits.
-    fn write(
-        &mut self,
-        words: &str,
-        how: &Text,
-        width: Option<usize>,
-        dpi: u32,
-        size: f64,
-    ) -> Result<Block, Error> {
-        let (mut large, mut small) = (size, how.least.min(size));
-        let mut fits = self.lay(words, how, width, dpi, large)?;
-        if fits.is_none() {
-            // Halfway between what is too large and what fits, to a tenth of a point.
-            fits = self.lay(words, how, width, dpi, small)?;
-            while fits.is_some() && large - small > 0.1 {
-                let middle = f64::midpoint(large, small);
-                match self.lay(words, how, width, dpi, middle)? {
-                    Some(buffer) => {
-                        fits = Some(buffer);
-                        small = middle;
-                    }
-                    None => large = middle,
-                }
-            }
-        }
-        let buffer = fits.ok_or(Error::TooLong)?;
-        self.draw(&buffer, how, width)
-    }
-
-    /// None if it is too wide, or has too many lines.
-    fn lay(
-        &mut self,
-        words: &str,
-        how: &Text,
-        width: Option<usize>,
-        dpi: u32,
-        size: f64,
-    ) -> Result<Option<Buffer>, Error> {
-        let dots = (size * f64::from(dpi) / 72.0) as f32;
-        let mut buffer = Buffer::new_empty(Metrics::new(dots, (dots * 1.3).ceil()));
-        buffer.set_wrap(if width.is_some() {
-            Wrap::WordOrGlyph
-        } else {
-            Wrap::None
-        });
-        buffer.set_size(width.map(|w| w as f32), None);
-        let place = self.order.iter().position(|f| *f == how.family);
-        let place = place.or(how.family.is_empty().then_some(0));
-        let place = place.ok_or_else(|| Error::NoFamily(how.family.clone()))?;
-        let family = ORDER.get(place).copied().unwrap_or_default();
-        let weight = if how.bold {
-            Weight::BOLD
-        } else {
-            Weight::NORMAL
-        };
-        let attrs = Attrs::new().family(Family::Name(family)).weight(weight);
-        let side = match how.align {
-            Align::Left => Side::Left,
-            Align::Center => Side::Center,
-            Align::Right => Side::Right,
-        };
-        let words = words.trim_end_matches(['\n', '\r']);
-        buffer.set_text(words, &attrs, Shaping::Advanced, Some(side));
-        buffer.shape_until_scroll(&mut self.system, false);
-        let mut lines = 0;
-        let mut fits = true;
-        for run in buffer.layout_runs() {
-            lines += 1;
-            fits &= width.is_none_or(|w| run.line_w <= w as f32 + 0.5);
-            for glyph in run.glyphs.iter().filter(|g| g.glyph_id == 0) {
-                let letters = run.text.get(glyph.start..glyph.end).unwrap_or_default();
-                if let Some(letter) = letters
-                    .chars()
-                    .find(|c| !c.is_whitespace() && !c.is_control())
-                {
-                    return Err(Error::NoGlyph(letter));
-                }
-            }
-        }
-        Ok((fits && lines <= how.lines).then_some(buffer))
-    }
-
-    fn draw(&mut self, buffer: &Buffer, how: &Text, width: Option<usize>) -> Result<Block, Error> {
-        let high = buffer.metrics().line_height;
-        let lines = buffer.layout_runs().count();
-        let widest = buffer
-            .layout_runs()
-            .map(|r| r.line_w)
-            .fold(0.0, f32::max)
-            .ceil() as usize;
-        // Letters may reach a little beyond their place.
-        let (width, height) = (
-            width.unwrap_or(widest + 1).max(1),
-            (high * lines as f32) as usize,
-        );
-        if width * height > 100_000_000 {
-            return Err(Error::BadSize);
-        }
-        let mut dots = vec![false; width * height];
-        if self.letters.image_cache.len() > LETTERS {
-            self.letters.image_cache.clear();
-        }
-        // The same for all typefaces, so that what stands side by side is on one line.
-        let base = (buffer.metrics().font_size * 1.04).round();
-        for run in buffer.layout_runs() {
-            let down = (run.line_top + base).round();
-            for glyph in run.glyphs {
-                let weight = self
-                    .system
-                    .db()
-                    .face(glyph.font_id)
-                    .map_or(400, |f| f.weight.0);
-                let thicker = if how.bold && weight < 600 {
-                    (glyph.font_size / 24.0).round().max(1.0) as i32
-                } else {
-                    0
-                };
-                let place = glyph.physical((0.0, down), 1.0);
-                let Some(image) = self.letters.get_image(&mut self.system, place.cache_key) else {
-                    continue;
-                };
-                let deep = image.data.len()
-                    / (image.placement.width * image.placement.height).max(1) as usize;
-                let (left, top) = (
-                    place.x + image.placement.left,
-                    place.y - image.placement.top,
-                );
-                let rows = image
-                    .data
-                    .chunks((image.placement.width as usize * deep).max(1));
-                for (y, row) in rows.enumerate() {
-                    let y = top + y as i32;
-                    for (x, dot) in row.chunks(deep.max(1)).enumerate() {
-                        // Of a coloured letter how much of it is there.
-                        if dot.last().is_none_or(|ink| *ink < 112) {
-                            continue;
-                        }
-                        for more in 0..=thicker {
-                            let x = left + x as i32 + more;
-                            let inside =
-                                (0..width as i32).contains(&x) && (0..height as i32).contains(&y);
-                            if inside
-                                && let Some(dot) = dots.get_mut(y as usize * width + x as usize)
-                            {
-                                *dot = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Ok(Block {
-            width,
-            height,
-            dots,
-        })
-    }
 }

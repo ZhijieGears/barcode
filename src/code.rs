@@ -388,6 +388,19 @@ impl Code {
         })
     }
 
+    /// The same look with the module for which it is exactly so wide as SVG, in millimetres, all included. In dots only whole ones are possible: there it is [`Code::fit`].
+    pub fn fit_svg(&self, look: &Look, width: f64) -> Result<Look, Error> {
+        if !width.is_finite() || width <= 0.0 {
+            return Err(Error::BadSize);
+        }
+        // How many modules it is wide does not depend on how wide they are.
+        let modules = self.drawing(look, self.module(look))?.width;
+        Ok(Look {
+            module: Some(width / modules),
+            ..look.clone()
+        })
+    }
+
     /// Draws it as SVG: for pages, for PDF, and for whatever scales.
     pub fn svg(&self, look: &Look) -> Result<String, Error> {
         let module = self.module(look);
