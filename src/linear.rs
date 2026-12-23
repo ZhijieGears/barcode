@@ -619,6 +619,9 @@ pub(crate) fn codabar(text: &str) -> Result<Linear, Error> {
             || !(ends(first) && ends(last)),
     );
     let long = text.chars().count();
+    if long < 3 {
+        return Err(Error::Empty);
+    }
     let mut bars = Vec::new();
     for (n, letter) in text.chars().enumerate() {
         let place = LETTERS_CODABAR

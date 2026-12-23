@@ -5,7 +5,8 @@ use crate::code::Kind;
 use crate::databar::{
     EXPANDED, FINDERS, FINDERS_EXPANDED, INNER, ORDERS, OUTER, SIGNS, Sort, finders, sum, weight,
 };
-use crate::gs1::{GS, check_digit};
+use crate::error::Error;
+use crate::gs1::{GS, Gs1, check_digit};
 
 /// Finders remembered, at most.
 const MOST: usize = 500;
@@ -425,6 +426,18 @@ impl Bits {
 
 /// What the characters after the first say, as a scanner gives it.
 fn said(values: &[u32]) -> Option<String> {
+    // Whether each element begins with a number that GS1 has.
+    let known = |text: &str| !matches!(Gs1::read(text), Err(Error::UnknownAi(_)));
+    let right = said_by(values, false)?;
+    if !right.contains(GS) || known(&right) {
+        return Some(right);
+    }
+    let twice = said_by(values, true).filter(|text| known(text));
+    Some(twice.unwrap_or(right))
+}
+
+/// `twice`: made by one of those programs that say once more behind the end of an element that digits follow, though the end itself says so.
+fn said_by(values: &[u32], twice: bool) -> Option<String> {
     let bits = values
         .iter()
         .flat_map(|v| (0..12).rev().map(move |n| v >> n & 1 == 1));
@@ -485,14 +498,14 @@ fn said(values: &[u32]) -> Option<String> {
         }
         return Some(out);
     }
-    text(&mut out, &mut bits)?;
+    text(&mut out, &mut bits, twice)?;
     // An element that ends with the barcode needs no end of its own.
     out.truncate(out.trim_end_matches(GS).len());
     (!out.is_empty()).then_some(out)
 }
 
 /// Text in pairs of digits, in digits and capital letters, or in all letters.
-fn text(out: &mut String, bits: &mut Bits) -> Option<()> {
+fn text(out: &mut String, bits: &mut Bits, twice: bool) -> Option<()> {
     let digit = |value: u32| char::from_digit(value, 10).unwrap_or(GS);
     let mut set = 0;
     loop {
@@ -533,6 +546,9 @@ fn text(out: &mut String, bits: &mut Bits) -> Option<()> {
                 bits.at += 5;
                 out.push(GS);
                 set = 0;
+                if twice && bits.see(3) == Some(0) {
+                    bits.at += 3;
+                }
                 continue;
             }
             value @ 5..15 => {
@@ -572,7 +588,39 @@ fn text(out: &mut String, bits: &mut Bits) -> Option<()> {
 mod tests {
     use super::*;
     use crate::databar::of_expanded;
-    use crate::gs1::Gs1;
+
+    /// Some programs say behind the end of an element once more that digits follow.
+    #[test]
+    fn what_is_said_twice_is_read() {
+        let bits = |parts: &[(u32, usize)]| {
+            let mut all: Vec<bool> = Vec::new();
+            for (value, long) in parts {
+                all.extend((0..*long).rev().map(|n| value >> n & 1 == 1));
+            }
+            // Filled as the standard has it, to whole characters.
+            all.extend(
+                [false, false, true, false, false]
+                    .into_iter()
+                    .cycle()
+                    .take(80),
+            );
+            let long = parts.iter().map(|p| p.1).sum::<usize>().div_ceil(12) * 12;
+            let value = |bits: &[bool]| bits.iter().fold(0, |all, bit| all * 2 + u32::from(*bit));
+            all.chunks(12)
+                .take(long / 12)
+                .map(value)
+                .collect::<Vec<u32>>()
+        };
+        // Any elements: `10` in digits, `A` in capital letters, the end of the element.
+        let front = [(0, 1), (0, 4), (19, 7), (0, 4), (32, 6), (15, 5)];
+        // `21` and `12` in pairs of digits, then again letters.
+        let back = [(2 * 11 + 1 + 8, 7), (11 + 2 + 8, 7), (0, 4)];
+        let right = bits(&[&front[..], &back].concat());
+        let twice = bits(&[&front[..], &[(0, 3)], &back].concat());
+        for values in [right, twice] {
+            assert_eq!(said(&values).as_deref(), Some("10A\u{1D}2112"));
+        }
+    }
 
     #[test]
     fn expanded_says_what_was_written() {

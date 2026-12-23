@@ -148,6 +148,7 @@ fn what_a_sort_cannot_do_is_said() {
         (Kind::Pharmacode, "1a", Error::BadLetter(1)),
         (Kind::Msi, "12a", Error::BadLetter(2)),
         (Kind::Codabar, "A12C3B", Error::BadLetter(3)),
+        (Kind::Codabar, "AB", Error::Empty),
         (Kind::Code93, "ü", Error::BadLetter(0)),
         (Kind::DataBarLimited, "20012345678909", Error::BadLetter(0)),
         (Kind::UspsImb, "0123456709498765432", Error::BadLength),
