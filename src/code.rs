@@ -477,15 +477,15 @@ fn gtin(text: &str) -> Result<String, Error> {
 /// The sizes of a Data Matrix: squares, or those with so many rows and columns.
 fn sizes(make: &Make) -> Result<datamatrix::SymbolList, Error> {
     let all = datamatrix::SymbolList::default();
-    let sizes = match (make.rows, make.columns) {
-        (None, None) => all.enforce_square(),
-        (rows, columns) => {
-            let (low, high) = (rows.unwrap_or(0), rows.unwrap_or(1000));
-            let (left, right) = (columns.unwrap_or(0), columns.unwrap_or(1000));
-            all.enforce_height_in(low..=high)
-                .enforce_width_in(left..=right)
-        }
-    };
+    let (rows, columns) = (make.rows, make.columns);
+    if rows.or(columns).is_none() {
+        return Ok(all.enforce_square());
+    }
+    let (low, high) = (rows.unwrap_or(0), rows.unwrap_or(1000));
+    let (left, right) = (columns.unwrap_or(0), columns.unwrap_or(1000));
+    let sizes = all
+        .enforce_height_in(low..=high)
+        .enforce_width_in(left..=right);
     if sizes.iter().next().is_none() {
         return Err(Error::BadSize);
     }

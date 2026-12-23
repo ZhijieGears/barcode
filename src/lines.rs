@@ -19,6 +19,9 @@ const PLACES: usize = 500;
 /// How many times the noise a change is at least.
 const NOISE: i32 = 5;
 
+/// Bars and spaces of the shortest: a row of DataBar without its ends. Others have 27.
+const SHORTEST: usize = 21;
+
 /// Votes of what is sure for other reasons.
 const SURE: u32 = 10;
 
@@ -260,6 +263,10 @@ impl Lines {
             Some(false) => self.peaks.push(low),
             None => return,
         }
+        // Too few for any code.
+        if self.peaks.len() + 2 < SHORTEST {
+            return;
+        }
         // A blurred thin bar is not as dark as a thick one: its edge lies between the middle of its own height and that of all around.
         for (n, pair) in self.peaks.array_windows::<2>().enumerate() {
             let [(from, a), (to, b)] = *pair;
@@ -272,15 +279,15 @@ impl Lines {
             let edge = 0.2 * (high - low);
             let level = f32::midpoint(f32::midpoint(low, high), all).clamp(low + edge, high - edge);
             let part = self.light.get(from..=to).unwrap_or_default();
-            let crossing = part.array_windows::<2>().position(|[p, q]| {
-                let (p, q) = (*p as f32, *q as f32);
-                if a < b {
-                    q >= level
-                } else {
-                    q <= level && p >= level
-                }
-            });
-            let at = crossing.unwrap_or(0);
+            // It begins on one side of the level: the first dot on the other is behind the edge.
+            let crossing = if a < b {
+                let level = level.ceil() as i32;
+                part.iter().position(|q| *q >= level)
+            } else {
+                let level = level.floor() as i32;
+                part.iter().position(|q| *q <= level)
+            };
+            let at = crossing.unwrap_or(0).saturating_sub(1);
             let value = |n: usize| part.get(n).copied().unwrap_or(0) as f32;
             let (p, q) = (value(at), value(at + 1));
             let share = if p == q {
@@ -307,8 +314,7 @@ impl Lines {
 
     /// Looks for codes from every bar on, there and back.
     fn read(&mut self, start: (f32, f32), (dx, dy): (f32, f32), times: f32) {
-        // The shortest has 27 bars and spaces, a row of DataBar 21 without its ends.
-        if self.widths.len() < 21 {
+        if self.widths.len() < SHORTEST {
             return;
         }
         let all = self.light.len() as f32;

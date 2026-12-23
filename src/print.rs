@@ -9,7 +9,7 @@ use crate::label::Label;
 /// What a graphic field of ZPL holds at most, in bytes.
 const FIELD: usize = 99_999;
 
-/// Rows of white from which on two pictures are shorter than one.
+/// More rows of white than these make two pictures shorter than one, where it is not packed.
 const APART: usize = 8;
 
 /// What is between the labels on a roll.
@@ -118,8 +118,8 @@ impl Label {
         self.dots.chunks(self.row)
     }
 
-    /// What there is to send: white bands and edges are left out, and none has more than so many bytes.
-    fn pieces(&self, most: usize) -> Vec<Piece> {
+    /// What there is to send: white edges and bands higher than `apart` rows are left out, and none has more than so many bytes.
+    fn pieces(&self, apart: usize, most: usize) -> Vec<Piece> {
         let mut out: Vec<Piece> = Vec::new();
         for (y, row) in self.rows().enumerate() {
             let Some(from) = row.iter().position(|b| *b != 0) else {
@@ -130,7 +130,7 @@ impl Label {
                 let height = y + 1 - last.top;
                 let left = last.left.min(from);
                 let width = to.max(last.left + last.width) - left;
-                if height - last.height <= APART && height * width <= most {
+                if height - last.height <= apart && height * width <= most {
                     (last.height, last.left, last.width) = (height, left, width);
                     continue;
                 }
@@ -182,7 +182,8 @@ impl Label {
             let bank = if tag.bytes().len() == 12 { "" } else { ",,,A" };
             let _ = writeln!(out, "^RS8^RFW,H{bank}^FD{}^FS", tag.hex());
         }
-        for piece in self.pieces(FIELD) {
+        // White is packed to nothing: one picture is the shortest.
+        for piece in self.pieces(usize::MAX, FIELD) {
             let (wide, bytes) = (piece.width, piece.width * piece.height);
             let left = piece.left * 8;
             let _ = write!(out, "^FO{left},{}^GFA,{bytes},{bytes},{wide},", piece.top);
@@ -231,7 +232,7 @@ impl Label {
         }
         let turned = u8::from(!print.turned);
         let _ = write!(out, "DIRECTION {turned}\r\nREFERENCE 0,0\r\nCLS\r\n");
-        for piece in self.pieces(FIELD) {
+        for piece in self.pieces(APART, FIELD) {
             let (top, left) = (piece.top, piece.left * 8);
             let _ = write!(
                 out,
@@ -274,7 +275,7 @@ impl Label {
             let _ = writeln!(out, "D{dark}");
         }
         let _ = writeln!(out, "Z{}", if print.turned { 'B' } else { 'T' });
-        for piece in self.pieces(FIELD) {
+        for piece in self.pieces(APART, FIELD) {
             let (top, left) = (piece.top, piece.left * 8);
             let _ = write!(out, "GW{left},{top},{},{},", piece.width, piece.height);
             for row in self.part(&piece) {
@@ -311,7 +312,7 @@ impl Label {
         };
         let rows: Vec<&[u8]> = self.rows().collect();
         let mut from = 0;
-        for piece in self.pieces(usize::MAX) {
+        for piece in self.pieces(APART, usize::MAX) {
             let white = rows.get(from..piece.top).unwrap_or_default();
             white.chunks(ROWS).for_each(&mut put);
             from = piece.top + piece.height;
