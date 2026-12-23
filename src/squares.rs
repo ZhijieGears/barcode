@@ -34,6 +34,7 @@ impl Square {
 pub(crate) struct Formats {
     all: Vec<BarcodeFormat>,
     aztec: bool,
+    small: bool,
 }
 
 impl Formats {
@@ -54,6 +55,7 @@ impl Formats {
         Self {
             all,
             aztec: wanted(Kind::Aztec),
+            small: wanted(Kind::MicroQr) || wanted(Kind::Rmqr),
         }
     }
 }
@@ -78,15 +80,60 @@ pub(crate) fn squares(
         if last && found.is_empty() && none {
             found = once(picture, times, formats, true);
         }
+        if found.is_empty() && none && formats.small {
+            found = leaning(picture, times);
+        }
     }
     if formats.aztec {
         let mut more = aztec(picture, times);
+        if last && more.is_empty() && none {
+            more = aztec(&picture.smooth(), times);
+        }
         if last && more.is_empty() && none {
             more = aztec(&picture.inverted(), times);
         }
         found.extend(more);
     }
     found
+}
+
+/// Looks for one sort once more, turned back so that it lies along the rows: what reads it finds it only so.
+pub(crate) fn turned(picture: &Grey, times: f32, kind: Kind, angle: f32) -> Vec<Square> {
+    // Twice as many dots take long: a smaller picture follows.
+    if picture.dots.len() > 6_000_000 {
+        return Vec::new();
+    }
+    // What has few dots a module is read better with more.
+    let larger = if picture.dots.len() < 1_000_000 {
+        2.0
+    } else {
+        1.0
+    };
+    let (straight, was) = picture.turned(angle, larger);
+    let formats = Formats::of(|k| k == kind);
+    let mut found = once(&straight, 1.0, &formats, false);
+    if found.is_empty() {
+        found = once(&straight.smooth(), 1.0, &formats, false);
+    }
+    for point in found.iter_mut().flat_map(|s| &mut s.points) {
+        let (x, y) = was(*point);
+        *point = (x * times, y * times);
+    }
+    found
+}
+
+/// The small QR codes have one mark only: it says how to turn them.
+fn leaning(picture: &Grey, times: f32) -> Vec<Square> {
+    let Some(source) = source(picture) else {
+        return Vec::new();
+    };
+    let dark = HybridBinarizer::new(source);
+    let Ok(dark) = dark.get_black_matrix() else {
+        return Vec::new();
+    };
+    let angles = crate::aztec_read::leaning(dark, picture.width, picture.height);
+    let one = |angle: f32| turned(picture, times, Kind::Rmqr, angle);
+    angles.into_iter().take(2).flat_map(one).collect()
 }
 
 /// Looks at nine parts, each half as wide and high: whatever looks for squares begins in the middle, and may never come to one in a corner.

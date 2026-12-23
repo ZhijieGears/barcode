@@ -116,11 +116,62 @@ impl Place {
     }
 }
 
+/// Where a line goes into a PDF417, in which direction, and how wide a module is there.
+#[derive(Clone, Copy)]
+struct Start {
+    at: (f32, f32),
+    along: (f32, f32),
+    module: f32,
+}
+
+impl Start {
+    /// Whether both may be on one left edge, which is less than an eighth of a turn away from upright on the lines.
+    fn is_beside(&self, other: &Self) -> bool {
+        let (dx, dy) = other.along;
+        let (x, y) = (self.at.0 - other.at.0, self.at.1 - other.at.1);
+        let (along, across) = (x * dx + y * dy, y * dx - x * dy);
+        let same = self.along.0 * dx + self.along.1 * dy > 0.8;
+        same && along.abs() < across.abs() * 0.5 + 3.0 * other.module && {
+            let times = self.module / other.module;
+            (0.6..1.6).contains(&times)
+        }
+    }
+}
+
+/// The direction of the rows, sine and cosine, whose left edge goes through these; none if they do not lie on one.
+fn edge(starts: Vec<Start>) -> Option<(f32, f32)> {
+    if starts.len() < 6 {
+        return None;
+    }
+    let count = starts.len() as f32;
+    let mean = |of: &dyn Fn(&Start) -> f32| starts.iter().map(of).sum::<f32>() / count;
+    let (x, y) = (mean(&|s| s.at.0), mean(&|s| s.at.1));
+    let xx = mean(&|s| (s.at.0 - x).powi(2));
+    let yy = mean(&|s| (s.at.1 - y).powi(2));
+    let xy = mean(&|s| (s.at.0 - x) * (s.at.1 - y));
+    // It goes where the points lie farthest apart; the rows stand upright on it.
+    let (sin, cos) = ((2.0 * xy).atan2(xx - yy) / 2.0 + PI / 2.0).sin_cos();
+    let (dx, dy) = (mean(&|s| s.along.0), mean(&|s| s.along.1));
+    let forward = cos * dx + sin * dy;
+    // How far they are from it, and along it.
+    let off = xx * cos * cos + yy * sin * sin + 2.0 * xy * sin * cos;
+    let long = xx + yy - off;
+    let module = mean(&|s| s.module);
+    let good = off.max(0.0).sqrt() < module && long.sqrt() > 1.5 * module && forward.abs() > 0.8;
+    good.then_some(if forward < 0.0 {
+        (-sin, -cos)
+    } else {
+        (sin, cos)
+    })
+}
+
 /// Lays lines over pictures.
 pub(crate) struct Lines {
     sorts: Sorts,
     places: Vec<Place>,
     halves: Halves,
+    /// Where lines go into a PDF417, and in which direction.
+    starts: Vec<Start>,
     /// Whether small changes count: blurred and dark codes are read by it, noisy ones without.
     fine: bool,
     /// How bright the line is, dot by dot.
@@ -139,6 +190,7 @@ impl Lines {
             sorts,
             places: Vec::new(),
             halves: Halves::default(),
+            starts: Vec::new(),
             fine: false,
             light: Vec::new(),
             peaks: Vec::new(),
@@ -329,6 +381,21 @@ impl Lines {
                 self.halves
                     .look(line, |t| place(if back { all - t } else { t }));
             }
+            if self.sorts.pdf417 && self.starts.len() < PLACES {
+                let sign = if back { -1.0 } else { 1.0 };
+                let mut at = 0.0;
+                for (n, pair) in self.widths.as_chunks::<2>().0.iter().enumerate() {
+                    at += pair[0];
+                    if let Some(module) = line.pdf417(2 * n + 1) {
+                        self.starts.push(Start {
+                            at: place(if back { all - at } else { at }),
+                            along: (sign * dx, sign * dy),
+                            module: module * times,
+                        });
+                    }
+                    at += pair[1];
+                }
+            }
             if !self.sorts.whole() {
                 continue;
             }
@@ -354,6 +421,22 @@ impl Lines {
         for (kind, text, from, to) in found {
             self.vote(kind, text, place(from), place(to));
         }
+    }
+
+    /// How the PDF417 are turned that were seen since the last time and do not lie along the rows, in radians, three at most.
+    pub fn turned(&mut self) -> Vec<f32> {
+        let mut left = std::mem::take(&mut self.starts);
+        let mut out = Vec::new();
+        while let Some(first) = left.first().copied()
+            && out.len() < 3
+        {
+            // Lines in about the same direction go into the same one, through its left edge.
+            let (near, far) = left.into_iter().partition(|s| s.is_beside(&first));
+            left = far;
+            let turned = edge(near).filter(|(sin, cos)| sin.abs().min(cos.abs()) > 0.03);
+            out.extend(turned.map(|(sin, cos)| sin.atan2(cos)));
+        }
+        out
     }
 
     fn vote(&mut self, kind: Kind, text: String, from: (f32, f32), to: (f32, f32)) {

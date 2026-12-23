@@ -89,6 +89,38 @@ fn all_codes_are_found_in_any_direction_and_nothing_else() {
     }
 }
 
+/// Those that lie askew have to be turned back before they can be read. Some are missed, most of all small QR codes, which have one mark only that says how they lie.
+#[test]
+fn long_ones_are_found_in_any_direction() {
+    for (kind, text, least) in [
+        (Kind::Pdf417, "Freight 4711, 12 pallets", 9),
+        (Kind::Aztec, "HELLO-1234567", 8),
+        (Kind::Rmqr, "HELLO-1234567", 5),
+    ] {
+        let mut label = Label::new(80.0, 60.0, 300).unwrap();
+        let look = Look {
+            module: Some(0.5),
+            ..Look::default()
+        };
+        let code = Code::new(kind, text).unwrap();
+        label.code(&code, &look, 8.0, 20.0, 0).unwrap();
+        let mut count = 0;
+        for degrees in (0..9).map(|n| f64::from(n) * 40.0 + 3.0) {
+            let found = scan(&photo(&label.png(), degrees), &Search::default()).unwrap();
+            for one in found {
+                assert_eq!((one.kind, one.text.as_str()), (kind, text), "{degrees}");
+                // Where it is said to be, near the middle.
+                let spot = one.spot;
+                let middle = (spot.x + spot.width / 2, spot.y + spot.height / 2);
+                let near = middle.0.abs_diff(1000).max(middle.1.abs_diff(1000));
+                assert!(near < 500, "{middle:?}");
+                count += 1;
+            }
+        }
+        assert!(count >= least, "{kind:?} {count}");
+    }
+}
+
 /// Bars of any width are no barcode.
 #[test]
 fn stripes_are_nothing() {

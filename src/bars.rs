@@ -26,6 +26,8 @@ pub(crate) struct Sorts {
     pub itf: bool,
     pub limited: bool,
     pub halves: bool,
+    /// Where one begins: what it says is read as a square.
+    pub pdf417: bool,
 }
 
 impl Sorts {
@@ -45,12 +47,13 @@ impl Sorts {
                 Kind::DataBarExpanded,
                 Kind::DataBarExpandedStacked,
             ]),
+            pdf417: wanted(Kind::Pdf417),
         }
     }
 
     /// Whether there is anything to look for.
     pub fn any(&self) -> bool {
-        self.whole() || self.halves
+        self.whole() || self.halves || self.pdf417
     }
 
     /// Whether there is any that is read from one line.
@@ -89,6 +92,18 @@ pub(crate) fn off(
 impl<'a> Line<'a> {
     pub fn part(self, from: usize, to: usize) -> &'a [f32] {
         self.0.get(from..to).unwrap_or_default()
+    }
+
+    /// How wide a module is, if a PDF417 begins with this bar: 8 modules, and seven of 1, 1, 1, 1, 1, 1, 3.
+    pub fn pdf417(self, n: usize) -> Option<f32> {
+        const START: [u8; 8] = [8, 1, 1, 1, 1, 1, 1, 3];
+        if self.width(n) < 4.0 * self.width(n + 1) {
+            return None;
+        }
+        let all = self.part(n, n + START.len());
+        let module = all.iter().sum::<f32>() / 17.0;
+        let good = all.len() == START.len() && module >= 1.0 && off(all, module, 0.0, START) < 1.2;
+        good.then_some(module)
     }
 
     fn width(self, n: usize) -> f32 {

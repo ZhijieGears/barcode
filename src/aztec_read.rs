@@ -20,7 +20,7 @@ pub(crate) fn aztec(
     height: usize,
 ) -> Vec<(String, [(f32, f32); 4])> {
     let mut out: Vec<(String, [(f32, f32); 4])> = Vec::new();
-    for corners in eyes(dark, width, height) {
+    for Ring { corners, .. } in eyes(dark, width, height, &AZTEC) {
         if let Some(found) = one(dark, corners)
             && !out.iter().any(|f| f.1 == found.1)
         {
@@ -257,15 +257,22 @@ impl Grid<'_> {
     }
 }
 
-/// The corners of the light ring around the dark one in the middle, seven modules wide.
-fn ring(dark: &BitMatrix, (x, y, module): (f32, f32, f32)) -> Option<[(f32, f32); 4]> {
+/// A ring seven modules wide.
+struct Ring {
+    corners: [(f32, f32); 4],
+    /// How its sides are turned, up to an eighth of a turn to either side.
+    lean: f32,
+}
+
+/// A ring seven modules wide: the first one that is reached from the middle through these, dark or not.
+fn ring(dark: &BitMatrix, (x, y, module): (f32, f32, f32), through: &[bool]) -> Option<Ring> {
+    let own = !through.last()?;
     let long = module * 9.0;
-    // From the middle to the right: dark, light, dark, and then it.
     let mut at = x as i64;
     let row = y as i64;
     let get = |x: i64| dark.try_get(x as u32, row as u32);
-    for wanted in [true, false, true] {
-        while get(at)? == wanted {
+    for wanted in through {
+        while get(at)? == *wanted {
             at += 1;
         }
     }
@@ -280,11 +287,11 @@ fn ring(dark: &BitMatrix, (x, y, module): (f32, f32, f32)) -> Option<[(f32, f32)
             return None;
         }
         let spot = seen.get_mut(((y - top) * side + x - left) as usize)?;
-        let light = u32::try_from(x)
+        let is_dark = u32::try_from(x)
             .ok()
             .zip(u32::try_from(y).ok())
             .and_then(|(x, y)| dark.try_get(x, y));
-        if *spot || light != Some(false) {
+        if *spot || is_dark != Some(own) {
             continue;
         }
         *spot = true;
@@ -311,23 +318,89 @@ fn ring(dark: &BitMatrix, (x, y, module): (f32, f32, f32)) -> Option<[(f32, f32)
     // The ring is about half of the square that it fills; crossing lines are less, and what is no square is more.
     let square = (line(&b) - line(&d)) / 2.0;
     let part = all.len() as f32 / square.max(1.0);
-    (0.35..0.7).contains(&part).then(|| [a, b, c, d].map(out))
+    // Of a square, the fourth powers of all its dots around the middle, as complex numbers, point to the middles of its sides turned by half.
+    let count = all.len() as f32;
+    let (mx, my) = (
+        all.iter().map(|p| p.0).sum::<f32>() / count,
+        all.iter().map(|p| p.1).sum::<f32>() / count,
+    );
+    let (mut re, mut im) = (0.0, 0.0);
+    for (x, y) in &all {
+        let (x, y) = (x - mx, y - my);
+        let (a, b) = (x * x - y * y, 2.0 * x * y);
+        re += a * a - b * b;
+        im += 2.0 * a * b;
+    }
+    (0.35..0.7).contains(&part).then(|| Ring {
+        corners: [a, b, c, d].map(out),
+        lean: (-im).atan2(-re) / 4.0,
+    })
 }
 
-/// Where rings of one width stand within each other: the corners of the outer light one.
-fn eyes(dark: &BitMatrix, width: usize, height: usize) -> Vec<[(f32, f32); 4]> {
-    // Dark, light, and so on, nine in all: as wide as each other wherever a line crosses the middle.
-    const RINGS: usize = 9;
-    let even = |runs: &[f32]| {
+/// Rings within each other, dark and light by turns, all of one width but for what they stand around.
+struct Eye {
+    /// How many times a line across it changes, the outermost dark ones too.
+    runs: usize,
+    /// How many modules wide the middle is.
+    middle: f32,
+    /// What lies between the middle and the ring that is seven modules wide.
+    through: &'static [bool],
+}
+
+/// In the middle of an Aztec.
+const AZTEC: Eye = Eye {
+    runs: 9,
+    middle: 1.0,
+    through: &[true, false, true],
+};
+
+/// In the corners of a QR code, in one of the small ones.
+const QR: Eye = Eye {
+    runs: 5,
+    middle: 3.0,
+    through: &[true, false],
+};
+
+impl Eye {
+    /// Modules between the outermost dark runs.
+    fn inner(&self) -> f32 {
+        self.runs as f32 - 3.0 + self.middle
+    }
+
+    /// How wide a module is, if these widths are such ones.
+    fn module(&self, runs: &[f32]) -> Option<f32> {
         // The outermost may touch dark ones outside.
         let [first, inner @ .., last] = runs else {
             return None;
         };
-        let module = inner.iter().sum::<f32>() / (RINGS - 2) as f32;
-        let good = |r: &f32| (r / module - 1.0).abs() < 0.6;
+        let module = inner.iter().sum::<f32>() / self.inner();
+        let good = |(n, run): (usize, &f32)| {
+            let wanted = if n == self.runs / 2 - 1 {
+                self.middle
+            } else {
+                1.0
+            };
+            (run / module - wanted).abs() < 0.6
+        };
         let ends = first.min(*last) > module * 0.4;
-        (module >= 1.0 && ends && runs.len() == RINGS && inner.iter().all(good)).then_some(module)
-    };
+        let all = runs.len() == self.runs && inner.iter().enumerate().all(good);
+        (module >= 1.0 && ends && all).then_some(module)
+    }
+}
+
+/// How the marks of small QR codes are turned that are in a picture, in radians up to an eighth of a turn to either side, each once.
+pub(crate) fn leaning(dark: &BitMatrix, width: usize, height: usize) -> Vec<f32> {
+    let mut all: Vec<f32> = Vec::new();
+    for Ring { lean: angle, .. } in eyes(dark, width, height, &QR) {
+        if !all.iter().any(|other| (4.0 * (angle - other)).cos() > 0.95) {
+            all.push(angle);
+        }
+    }
+    all
+}
+
+/// Where such eyes are.
+fn eyes(dark: &BitMatrix, width: usize, height: usize, eye: &Eye) -> Vec<Ring> {
     let get = |x: usize, y: usize| dark.get(x as u32, y as u32);
     let mut places: Vec<(f32, f32, f32)> = Vec::new();
     let mut out = Vec::new();
@@ -345,19 +418,19 @@ fn eyes(dark: &BitMatrix, width: usize, height: usize) -> Vec<[(f32, f32); 4]> {
             runs.push(long as f32);
             (last, long) = (now, 1);
             // A dark one ended.
-            let nine = runs
+            let last_runs = runs
                 .len()
-                .checked_sub(RINGS)
+                .checked_sub(eye.runs)
                 .and_then(|from| runs.get(from..));
-            let Some(module) = nine.filter(|_| !now).and_then(even) else {
+            let Some(module) = last_runs.filter(|_| !now).and_then(|r| eye.module(r)) else {
                 continue;
             };
             let outer = runs.last().copied().unwrap_or(0.0);
-            let middle = x as f32 - outer - module * (RINGS - 2) as f32 / 2.0;
+            let middle = x as f32 - outer - module * eye.inner() / 2.0;
             // The same from there up and down.
             let at = middle as usize;
             let arm = |step: i64| {
-                let mut arms = [0.0_f32; 5];
+                let mut arms = vec![0.0_f32; eye.runs / 2 + 1];
                 let (mut n, mut wanted, mut row) = (0, true, y as i64);
                 while n < arms.len() && row >= 0 && (row as usize) < height {
                     if get(at, row as usize) == wanted {
@@ -373,14 +446,16 @@ fn eyes(dark: &BitMatrix, width: usize, height: usize) -> Vec<[(f32, f32); 4]> {
                 arms
             };
             let (up, down) = (arm(-1), arm(1));
-            let mut all: Vec<f32> = up.iter().skip(1).rev().copied().collect();
-            all.push(up[0] + down[0] - 1.0);
+            let mut all: Vec<f32> = up.iter().rev().copied().collect();
+            if let Some((middle, below)) = all.last_mut().zip(down.first()) {
+                *middle += below - 1.0;
+            }
             all.extend(down.iter().skip(1));
-            let Some(other) = even(&all) else {
+            let Some(other) = eye.module(&all) else {
                 continue;
             };
-            let inner = |arms: [f32; 5]| arms.iter().take(4).sum::<f32>();
-            let centre = y as f32 + (inner(down) - inner(up)) / 2.0;
+            let inner = |arms: &[f32]| arms.iter().take(eye.runs / 2).sum::<f32>();
+            let centre = y as f32 + (inner(&down) - inner(&up)) / 2.0;
             if module.max(other) > module.min(other) * 2.0 {
                 continue;
             }
@@ -391,7 +466,7 @@ fn eyes(dark: &BitMatrix, width: usize, height: usize) -> Vec<[(f32, f32); 4]> {
             }
             let place = (middle, centre, module.max(other));
             places.push(place);
-            out.extend(ring(dark, place));
+            out.extend(ring(dark, place, eye.through));
             if places.len() >= PLACES || out.len() >= EYES {
                 return out;
             }

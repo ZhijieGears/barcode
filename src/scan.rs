@@ -5,7 +5,7 @@ use crate::code::Kind;
 use crate::error::Error;
 use crate::lines::Lines;
 use crate::picture::Grey;
-use crate::squares::{Formats, Square, squares};
+use crate::squares::{Formats, Square, squares, turned};
 
 /// What to look for. `Search::default()` finds every sort that can be found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -107,7 +107,10 @@ fn look(mut picture: Grey, search: &Search) -> Vec<Found> {
         }
         let last = picture.width.max(picture.height) < 1000;
         if !(search.first && lines.any()) {
-            let squares = squares(&picture, times, &formats, last, found.is_empty());
+            let mut squares = squares(&picture, times, &formats, last, found.is_empty());
+            for angle in lines.turned() {
+                squares.extend(turned(&picture, times, Kind::Pdf417, angle));
+            }
             for square in squares.into_iter().filter(|s| wanted(s.kind)) {
                 let same = |s: &Square| {
                     (s.kind, &s.bytes, s.joined) == (square.kind, &square.bytes, square.joined)

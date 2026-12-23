@@ -207,6 +207,52 @@ impl Grey {
         }
     }
 
+    /// Turned back by so much, so that what lay in this direction lies along the rows, and made so many times larger; white where there was nothing. And where a point of it was.
+    #[cfg(feature = "scan")]
+    pub fn turned(
+        &self,
+        angle: f32,
+        larger: f32,
+    ) -> (Self, impl Fn((f32, f32)) -> (f32, f32) + use<>) {
+        let (sin, cos) = angle.sin_cos();
+        let (w, h) = (self.width as f32, self.height as f32);
+        let width = ((w * cos.abs() + h * sin.abs()) * larger).ceil() as usize;
+        let height = ((w * sin.abs() + h * cos.abs()) * larger).ceil() as usize;
+        let (sin, cos) = (sin / larger, cos / larger);
+        let (mx, my) = (width as f32 / 2.0, height as f32 / 2.0);
+        let was = move |(x, y): (f32, f32)| {
+            let (x, y) = (x - mx, y - my);
+            (x * cos - y * sin + w / 2.0, x * sin + y * cos + h / 2.0)
+        };
+        let dot = |x: i32, y: i32| {
+            let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
+                return 255.0;
+            };
+            let at = (x < self.width).then_some(y * self.width + x);
+            let dot = at.and_then(|at| self.dots.get(at));
+            dot.copied().map_or(255.0, f32::from)
+        };
+        let mut dots = Vec::with_capacity(width * height);
+        for y in 0..height {
+            let (left, top) = was((0.5, y as f32 + 0.5));
+            dots.extend((0..width).map(|x| {
+                let (x, y) = (left + x as f32 * cos - 0.5, top + x as f32 * sin - 0.5);
+                let (column, row) = (x.floor(), y.floor());
+                let (right, below) = (x - column, y - row);
+                let (x, y) = (column as i32, row as i32);
+                let above = dot(x, y) * (1.0 - right) + dot(x + 1, y) * right;
+                let under = dot(x, y + 1) * (1.0 - right) + dot(x + 1, y + 1) * right;
+                (above * (1.0 - below) + under * below) as u8
+            }));
+        }
+        let turned = Self {
+            width,
+            height,
+            dots,
+        };
+        (turned, was)
+    }
+
     /// Each dot the middle of the nine around it: less noise.
     #[cfg(feature = "scan")]
     pub fn smooth(&self) -> Self {
