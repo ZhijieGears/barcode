@@ -2,22 +2,23 @@
 
 Barcodes and labels for programs written in Rust:
 
-- **Draws barcodes** as SVG and PNG: Code 128, GS1-128, EAN-13, EAN-8, UPC-A, UPC-E, ITF-14, ITF, Code 39, QR, Data Matrix. Check digits are reckoned; a wrong one is an error.
-- **Reads what GS1 barcodes hold**: product, batch, expiry, quantity, weight, in every form a scanner or a phone gives them, and writes them.
-- **Prints labels and receipts** (feature `label`): text in any language, barcodes, lines, pictures, for printers that know ZPL, TSPL or ESC/POS; the preview is what is printed, dot by dot.
-- **Finds barcodes in photographs** (feature `scan`).
+- **Draws barcodes** as SVG and PNG, 32 sorts: those of shops, boxes and pallets, QR codes of every kind, Data Matrix, Aztec, PDF417, and those of the mail. Check digits are reckoned; a wrong one is an error.
+- **Finds barcodes in photographs** (feature `scan`), 25 of these sorts, in any direction.
+- **Prints labels and receipts** (feature `label`): text in any language, barcodes, lines, pictures, for printers that know ZPL, TSPL, EPL or ESC/POS; the preview is what is printed, dot by dot. Says how a printer is by what it answers.
+- **Reads what GS1 barcodes hold**, and writes them: product, batch, expiry, quantity, weight, in every form a scanner or a phone gives them; and the number in an RFID tag.
+- **Makes and reads what QR codes say** to phones and banks: payments in euros, Swiss bills, what shops show to be paid, wireless networks, people, days, places.
 
 Everything is a plain function: no file is opened, no network, clock or random source is used. The same input gives the same bytes. There is no `unsafe` code in this crate.
 
-What it does **not** do: PDF417, Aztec, MaxiCode, Han Xin and postal codes; the two or five digits beside an EAN; RFID; send anything to a printer; ask a printer how it is; read what somebody else's ZPL looks like.
+What it does **not** do: send anything to a printer, or ask it; show what somebody else's ZPL looks like (the crate `labelize` does); MaxiCode, Han Xin, DotCode, the GS1 composite beside a barcode, and sorts that are no longer used.
 
 ```toml
 [dependencies]
-barcode = { git = "https://github.com/ZhijieGears/barcode", tag = "v0.1.0", features = ["label", "scan"] }
-jiff = "1.1" # for the days in GS1 barcodes
+barcode = { git = "https://github.com/ZhijieGears/barcode", tag = "v0.2.0", features = ["label", "scan"] }
+jiff = "1.1" # for the days in GS1 barcodes and calendars
 ```
 
-Lengths are millimetres as `f64`, the size of letters is in points, places in a text are counted from 0.
+Lengths are millimetres as `f64`, the size of letters is in points, places in a text are counted from 0, money is in hundredths. All types are `Clone` and `Debug`; all options have `Default`.
 
 ## Draw a barcode
 
@@ -38,29 +39,68 @@ assert_eq!(wrong.unwrap_err(), Error::BadCheckDigit('1'));
 
 | `Kind` | Takes | For |
 | --- | --- | --- |
+| `Qr` | Any text, up to 2331 bytes or 5596 digits; 2953 or 7089 at `Level::Low` | Phones |
+| `DataMatrix` | Any text, up to 1555 letters or 3116 digits | Small parts: the smallest |
 | `Code128` | ASCII, up to 200 letters | Whatever stays in the company: places in a warehouse, orders |
-| `Gs1_128` | Elements of GS1, up to 48 letters with their numbers and one between elements of open length: more goes into a second barcode | Boxes and pallets between companies |
-| `Ean13`, `Ean8` | 12 or 7 digits, and the check digit | Goods in shops |
-| `UpcA`, `UpcE` | 11 digits; 6 or 7 digits; and the check digit | Goods in shops in North America |
+| `Ean13`, `Ean8`, `UpcA`, `UpcE` | 12, 7, 11, 6 or 7 digits, and the check digit; two or five more behind a plus, `9771234567003+05` | Goods in shops; UPC in North America. `book(number)?` makes the 13 digits of an ISBN, ISSN or ISMN |
+| `Gs1Qr`, `Gs1DataMatrix` | Elements of GS1, `(01)04006381333931(10)AB-12` | Goods in shops from 2027 on; medicines |
+| `Gs1_128` | The same, up to 48 letters with their numbers and one between elements of open length: more goes into a second barcode | Boxes and pallets between companies |
 | `Itf14` | 13 digits, and the check digit | Boxes of goods, on cardboard |
-| `Itf` | Digits, an even number up to 200 | What asks for it |
-| `Code39` | Digits, capital letters, `-. $/+%`, up to 200 | What reads nothing else |
-| `Qr` | Any text, up to 2331 bytes, 5596 digits | Phones. About 15 % of it may be dirty |
-| `Gs1Qr`, `Gs1DataMatrix` | Elements of GS1 | Goods in shops from 2027 on; medicines |
-| `DataMatrix` | Any text, up to 1555 bytes, 3116 digits | Small parts: the smallest of all |
+| `DataBar`, `DataBarStacked`, `DataBarStackedOmni`, `DataBarLimited` | The same; Limited only what begins with 0 or 1 | Small and fresh goods; the stacked ones on single fruit, the others at a till |
+| `DataBarExpanded`, `DataBarExpandedStacked` | Elements of GS1, up to 74 digits or 41 letters | Fresh food with its weight and day |
+| `MicroQr`, `Rmqr` | Up to 30 digits or 13 bytes, 35 or 15 at `Level::Low`; up to 361 or 150 | Tiny parts; edges and tubes |
+| `Aztec` | Any text, up to 1914 bytes | Tickets: needs no space around it |
+| `Pdf417` | Any text, up to 1108 bytes | Papers of freight, identity cards |
+| `Itf`, `Code39`, `Code93`, `Codabar` | Digits, an even number; digits, capital letters, `-. $/+%`; ASCII; digits and `-$:/.+` between two of A to D | What asks for them |
+| `Msi`, `Pharmacode` | Digits; a number from 3 to 131070 | Shelves; which leaflet belongs to a medicine |
+| `UspsImb`, `RoyalMail`, `Kix`, `JapanPost`, `AustraliaPost` | What each mail wants, see their descriptions | Letters |
 
-`Look { module, height, words, quiet }`:
+Where a sort leaves a choice, `Code::with(kind, text, &Make { level, rows, columns })`: `level` is how much of it may be lost, `Low`, `Medium` (15 %, without it), `High`, `Highest`; `rows` and `columns` fix the size, so that all labels look the same, or make a Data Matrix longer than high. `Code::of_bytes` takes bytes that are no text; `Code::joined(text, 3, &make)` makes several QR codes that hold a text together.
+
+`Look`, how it is drawn:
 
 | Field | Without | |
 | --- | --- | --- |
-| `module: f64` | 0.33 | How wide the thinnest bar or the smallest square is. 0.25 is the least that a usual printer and a usual scanner get right; for a QR code on paper take 0.4 or more. In dots it becomes a whole number of them, so that all are equal: at 203 dots an inch 0.33 is 3 dots, 0.375 mm |
+| `module: Option<f64>` | `None` | How wide the thinnest bar or the smallest square is. `None`: 0.33 for bars, 0.4 for Data Matrix, 0.5 for the others and for mail. 0.25 is the least that a usual printer and a usual scanner get right. In dots it becomes a whole number of them, so that all are equal: at 203 dots an inch 0.33 is 3 dots, 0.375 mm |
 | `height: Option<f64>` | `None` | How high the bars are. `None`: as GS1 has it for goods, else 50 modules or 15 % of the width. Squares know their height |
 | `words: bool` | `true` | Writes below what it says |
 | `quiet: bool` | `true` | Leaves the empty space around it without which scanners do not find it |
+| `title: String` | empty | Written above it, `ISBN 978-3-16-148410-0`; ASCII |
+| `dark: [u8; 3]`, `light: Option<[u8; 3]>` | black, white | Red, green, blue; `None` is transparent. Colours that scanners cannot tell apart are `bad_colours`: they see red as white |
+| `middle: Middle` | `Nothing` | `Picture(png)` in the middle of a QR code, as large as `level` allows; `SwissCross` |
 
-`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is. `size` is exact for `svg`. In dots modules are rounded, 0.33 mm to 0.339 at 300 dots an inch: `code.fit(&look, width, dpi)?` gives the `Look` with the largest module that fits so many millimetres, a whole number of dots, for which `size` is exact there, too.
+`Code` can be kept and drawn as often as you like; `kind()` and `text()` say what it is. `size` is exact for `svg`. In dots modules are rounded: `code.fit(&look, width, dpi)?` gives the `Look` with the largest module that fits so many millimetres, a whole number of dots, for which `size` is exact there, too.
 
-All types here are `Clone` and `Debug`; all options have `Default`.
+## Find barcodes in a picture
+
+```rust
+use barcode::{Code, Kind, Look, Search, scan};
+
+let picture = Code::new(Kind::Qr, "HU 4711")?.png(&Look::default(), 300)?;
+let found = scan(&picture, &Search::default())?; // PNG or JPEG
+assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
+
+// Quicker: only what is expected, and no more than one.
+let goods = Search { kinds: vec![Kind::Ean13, Kind::UpcA], first: true };
+assert!(scan(&picture, &goods)?.is_empty());
+# Ok::<(), barcode::Error>(())
+```
+
+It returns `Vec<Found>`, each code once, in no order to go by; nothing found is an empty list:
+
+| Field of `Found` | |
+| --- | --- |
+| `kind: Kind` | |
+| `text: String` | What it says; of the sorts of GS1 for `Gs1::read`, the digits beside goods behind a plus |
+| `bytes: Vec<u8>` | The same as it was written, for what is no text |
+| `spot: Spot` | About where: `x`, `y`, `width`, `height` in dots |
+| `joined: Option<Joined>` | Of one of several QR codes that belong together: `join(&found)` is the whole text, `None` while one is missing |
+
+`scan_dots(&dots, width, &search)` takes the grey dots of a camera, a byte each.
+
+- Found is every sort of the table but `Msi`, `Pharmacode` and those of the mail. An EAN-13 with a 0 in front is a UPC-A and comes as one, with 12 digits; `product` makes both the same. `DataBarStackedOmni` comes as `DataBarStacked`. An ITF of fewer than 6 digits is not looked for: its few bars are seen where nothing is.
+- Bars are found in any direction; what they say has been read alike on several lines. Squares may be light on dark.
+- Of 780 photographs that the project ZXing tests itself with, 681 were read right; zxing-cpp 3.2 reads 680, 17 of them of sorts that are not looked for here. In 46 pictures without any code neither saw one. In 480 pictures made here, each code turned by any angle, in uneven light, half of them noisy and with spots, 459 were read, and nothing was read wrong. What was missed is mostly `Rmqr`, which is not found about one time in four when it lies askew and small.
 
 ## What GS1 barcodes hold
 
@@ -69,7 +109,7 @@ use barcode::{Code, Gs1, Kind, check_digit, product, title};
 use jiff::civil::date;
 
 // As a scanner gives it: elements of open length end with the control character 29.
-let read = Gs1::read("0104006381333931172712311 0AB-12\u{1D}37144".replace(' ', "").as_str())?;
+let read = Gs1::read("01040063813339311727123110AB-12\u{1D}37144")?;
 let today = date(2026, 12, 22);
 assert_eq!(read.gtin(), Some("04006381333931"));             // the product
 assert_eq!(read.batch(), Some("AB-12"));
@@ -110,10 +150,64 @@ Of a `Gs1`:
 
 All numbers of the GS1 General Specifications of January 2026 are known. Each is checked by itself: letters, length, check digit, date, time. Not checked: whether elements go together (a batch without a product), and what other lists hold (countries, currencies, sorts of packages, coupons). An element said twice alike is there once.
 
+Goods that a shop weighs and numbers itself follow no common rule: `in_store("2012345015500", "20IIIIIVVVVV.")` takes its own pattern, `I` for the item, `V` for the price or the weight, and gives both, or `None`.
+
+### RFID
+
+```rust
+use barcode::{Epc, Gs1};
+
+let gs1 = Gs1::read("(01)09506000134352(21)123456789")?;
+let epc = Epc::new(&gs1, Some(11), 3)?;             // 11 digits of it are the company's; 3: on what the tag is
+assert_eq!(epc.hex(), "3066C4409047E140075BCD15");  // for `Print::tag`, or any other writer
+let read = Epc::read("3066C4409047E140075BCD15")?;  // as a reader gives it
+assert_eq!(read.gs1(), &gs1);
+assert_eq!(read.uri().as_deref(), Some("urn:epc:id:sgtin:95060001343.05.123456789"));
+# Ok::<(), barcode::Error>(())
+```
+
+These are the numbers of GS1's Tag Data Standard 2.3 for products with a serial number, `00`, `414` with or without `254`, `8003` and `8004`: in 96 bits where the serial number is digits that fit, else in more. How many digits are the company's is in its contract with GS1; with `None` it is written in the forms of 2022, which do without and which few readers know yet. A tag that holds other elements beside the number is `bad_tag`.
+
+## What QR codes say to phones and banks
+
+```rust
+use barcode::{Content, Look, Payment, Wifi};
+
+let content = Content::Payment(Payment {
+    name: "Franz Mustermänn".into(),
+    iban: "DE71 1102 2033 0123 4567 89".into(),
+    cents: Some(1230),
+    reference: "RF18539007547034".into(),
+    ..Payment::default()
+});
+let svg = content.code()?.svg(&Look::default())?; // checked, and as its standard wants it
+# assert!(svg.starts_with("<svg"));
+
+let text = Content::Wifi(Wifi { name: "Guests".into(), password: "long enough".into(), ..Wifi::default() }).text()?;
+assert_eq!(text, "WIFI:T:WPA;S:Guests;P:long enough;;");
+assert!(matches!(Content::read(&text)?, Content::Wifi(wifi) if wifi.name == "Guests"));
+# Ok::<(), barcode::Error>(())
+```
+
+`content.text()?` is what stands in the code, `content.code()?` the code, `Content::read(text)?` the way back. What is none of these, an address in the web for one, is `no_content`; a field that cannot be so is `bad_field` with its name.
+
+| `Content` | By | |
+| --- | --- | --- |
+| `Payment(Payment)` | EPC069-12, version 3.1 | A transfer in euros for banking apps ("GiroCode") |
+| `Bill(Bill)` | Swiss Implementation Guidelines QR-bill 2.4 | What every Swiss bill has. Draw it with `middle: Middle::SwissCross`, `quiet: false`, and the `module` that makes it 46 mm wide. The last digit of a reference may be left out. The words beside the code are yours to print |
+| `Merchant(Fields)` | EMV, merchant-presented | What shops show to be paid in much of Asia and in Brazil (Pix, PromptPay, PayNow, ...). Lengths and the check are reckoned; what each field holds is said by the scheme. `Fields::inside` and `Fields::read` are for fields in fields |
+| `Wifi(Wifi)` | What phones read | Its password is not shown by `{:?}` |
+| `Contact(Contact)` | vCard 3.0 | Reads 2.1 to 4.0 and MECARD, too |
+| `Event(Event)` | iCalendar, RFC 5545 | One event; `start` and `end` are `When::Day`, `Local`, `Moment` or `In` a zone |
+| `Place`, `Phone`, `Message`, `Mail` | RFC 5870, 3966, 5724, 6068 | |
+| `Goods(fields)` | ISO/IEC 15434, format 06 | What suppliers of industry write on reels and boxes, `("1P", "4711-A")`; its code is a Data Matrix |
+
+Lines and fields for which there is no place here are kept in `more`. All text is checked, not whether it is true: the account is well-formed, whether it exists the bank knows. `bic` and `purpose` are not looked up.
+
 ## Labels and receipts
 
 ```rust
-use barcode::{Align, Code, Error, Fonts, Kind, Label, Look, Text};
+use barcode::{Align, Code, Error, Fonts, Kind, Label, Look, Print, Text};
 
 // Once, when the program starts: typefaces (TTF, OTF, TTC, OTC), and which families to use in what order.
 # let read = |name: &str| std::fs::read(format!("tests/files/{name}")).unwrap();
@@ -127,13 +221,13 @@ let to = label.text(&fonts, "收货人 王小明\nHauptstraße 1, 10115 Berlin",
 })?;                                           // where it stands: Area { x, y, width, height }
 let below = to.y + to.height + 2.0;
 label.code(&Code::new(Kind::Code128, "HU 4711")?, &Look::default(), 3.0, below, 0)?; // x, y, quarters to the right
-label.code(&Code::new(Kind::Qr, "HU 4711")?, &Look { module: 0.75, ..Look::default() }, 70.0, 12.0, 0)?;
+label.code(&Code::new(Kind::Qr, "HU 4711")?, &Look { module: Some(0.75), ..Look::default() }, 70.0, 12.0, 0)?;
 label.frame(68.0, 10.0, 31.0, 31.0, 0.3)?;     // x, y, width, height, how thick
 # let logo = read("stamp.png");
 label.picture(&logo, 85.0, 45.0, 12.0, 12.0, false)?; // PNG or JPEG; x, y, width, height at most
 
 let shown: Vec<u8> = label.png();              // exactly what is printed
-let printed: Vec<u8> = label.zpl(2);           // two copies; send it to the printer as it is
+let printed: Vec<u8> = label.zpl(&Print { copies: 2, ..Print::default() })?; // send it to the printer as it is
 # assert!(shown.starts_with(b"\x89PNG") && printed.starts_with(b"^XA"));
 # let _ = Align::Center;
 # Ok::<(), Error>(())
@@ -145,13 +239,43 @@ Places are those of the upper left corner, also of what is turned. Each call dra
 - To put a barcode in the middle: `let look = code.fit(&look, 60.0, 203)?; let x = (100.0 - code.size(&look)?.0) / 2.0;`
 - `label.size()` is `(width, height)` in millimetres, in whole dots: 71.95 for 72.
 
-| Printer | Call | |
-| --- | --- | --- |
-| Label printers: Zebra, and most others in one of their modes | `zpl(copies)` | |
-| TSC and many made in China | `tspl(copies, gap)` | `gap`: the space between two labels in millimetres, 0 for paper without |
-| Receipt printers | `escpos(cut)` | Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `trim(below)?` before: it ends so many millimetres below the last black dot; leave 3 or more below a QR code. `cut`: feeds and cuts, but for a thin bridge |
+| Printer | Call |
+| --- | --- |
+| Label printers: Zebra, and most others in one of their modes | `zpl(&print)?` |
+| TSC and many made in China | `tspl(&print)?` |
+| Older small ones of Eltron and Zebra | `epl(&print)?` |
+| Receipt printers | `escpos(&receipt)?` |
 
-All send the whole label as one picture of dots, not text and barcodes for the printer to draw. So any language works on any printer, whatever typefaces and version it has, and the preview is right by itself. A full label of 100 × 150 mm at 203 dots an inch is some 40 KB as `zpl`, which is packed, and 110 to 120 KB as `tspl` and `escpos`, which are not: nothing on USB or a network, many seconds on a serial line. How dark and how fast it prints is left as the printer has it.
+All send the whole label as pictures of dots, not text and barcodes for the printer to draw. So any language works on any printer, whatever typefaces and version it has, and the preview is right by itself. White bands are left out. A full label of 100 × 150 mm at 203 dots an inch is some 40 KB as `zpl`, which is packed, and 110 to 120 KB as the others, which are not: nothing on USB or a network, many seconds on a serial line.
+
+`Print`, for label printers. What is not set stays as the printer has it; what is set mostly stays so for the labels that follow:
+
+| Field | Without | |
+| --- | --- | --- |
+| `copies: u32` | 1 | |
+| `paper` | `Paper::AsSet` | `Gap(mm)` between the labels, 2 or 3 mostly; `Mark(mm)` for paper with a black mark; `Endless` |
+| `dark: Option<u8>` | `None` | Percent of what the printer can; 40 to 60 mostly. Too dark, and thin bars run together |
+| `speed: Option<u8>` | `None` | Inches a second, 1 to 14 |
+| `after` | `After::AsSet` | `Tear`, `Peel`, `Cut`, if the printer can |
+| `turned: bool` | `false` | By half |
+| `tag: Option<Epc>` | `None` | Written into the RFID tag in the label. ZPL only, and only for printers with RFID; all copies get the same |
+
+What a language cannot say is an error, not left out: `cannot` with `tag`, and in EPL `speed` and `after`.
+
+`Receipt { cut, drawer, beeps }`: feeds and cuts, but for a thin bridge; opens the drawer for cash, 1 or 2; beeps so many times, for kitchens. Make the label as wide as the printer prints: 72 mm on paper of 80, 48 mm on paper of 58, at 203 dots. Give it more height than it needs, and call `label.trim(below)?` before: it ends so many millimetres below the last black dot; leave 3 or more below a QR code.
+
+How a printer is, before or after: send the question on the same connection, and read the answer.
+
+```rust
+use barcode::State;
+
+// `State::ASK_ZPL`, `ASK_TSPL` or `ASK_ESCPOS` was sent, and this came back.
+let state = State::of_tspl(&[0x04])?;
+assert!(state.no_paper && !state.is_ready());
+# Ok::<(), barcode::Error>(())
+```
+
+It has `no_paper`, `little_paper`, `no_ribbon`, `open`, `paused`, `stuck`, `heat`, `busy`, `waiting` (until a label is taken off), `fault`, and `left`, how many labels are still to come (ZPL). `of_zpl` wants all three lines, some 80 bytes, `of_escpos` four bytes. A printer that says nothing is off, or does not know the question.
 
 `Text` in full:
 
@@ -172,23 +296,6 @@ All send the whole label as one picture of dots, not text and barcodes for the p
 - Below 6 points letters break at 203 dots an inch: print them at 300.
 - The last value of `picture`: `true` makes greys of more or fewer dots, for photographs; `false` makes what is darker than the middle black, for logos.
 
-## Find barcodes in a picture
-
-```rust
-use barcode::{Code, Kind, Look, scan};
-
-let picture = Code::new(Kind::Qr, "HU 4711")?.png(&Look::default(), 300)?;
-let found = scan(&picture)?; // PNG or JPEG
-assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
-# Ok::<(), barcode::Error>(())
-```
-
-`scan` returns `Vec<Found { kind, text }>`: every sort in the table of `Kind`, each code once, in no order to go by. Those of GS1 have a `text` for `Gs1::read`. Nothing found is an empty list. They may stand in any direction, but not white on black.
-
-- An EAN-13 with a 0 in front is a UPC-A and comes as one, with 12 digits; `product` makes both the same.
-- An ITF of fewer than 6 digits is not looked for: its few bars are seen where nothing is. One of 14 digits with a right check digit is `Itf14`.
-- What a barcode of bars says has been read alike on several lines across it. In 574 pictures made like photographs (askew, tilted, blurred, noisy, one code each) 566 were found, and none that was not there.
-
 ## Errors
 
 `Error::code()` never changes once published; `to_string()` adds what it holds. The variants are called as the codes are: `bad_length` is `Error::BadLength`. A `match` may name them all: a new one comes only with a new version 0.x.
@@ -200,17 +307,25 @@ assert_eq!((found[0].kind, found[0].text.as_str()), (Kind::Qr, "HU 4711"));
 | `bad_length` | | Another number of digits is needed | Show it |
 | `bad_check_digit` | `(char)` | The check digit should be this one | Typed wrong: ask again |
 | `too_long` | | Too long for this sort, text that does not fit its place even at `least`, or `fit` with too little room | Shorten it, or give more room |
+| `not_gs1`, `not_bytes` | | `of_gs1` or `of_bytes` for a sort that holds none | Take another sort |
 | `unknown_ai` | `(String)` | No element of GS1 has this number: mostly it is no GS1 barcode at all | Treat it as plain text |
-| `bad_part` | `{ ai: String, wrong: Wrong }` | An element of GS1 that cannot be so | Show both; `title(ai)` says what it is |
-| `no_product` | | `product` of what is no GS1 barcode or names none; a link without a GS1 number in it | Say so |
-| `bad_size` | | A size, height, `dpi` or number of lines that is nought, less, no number or beyond reason; modules below one dot | Fix the call |
+| `bad_part` | `{ ai: String, wrong: Wrong }` | An element of GS1 that cannot be so, or is missing for a tag | Show both; `title(ai)` says what it is |
+| `bad_field` | `{ name: &str, wrong: Wrong }` | A field of a `Content` that cannot be so | Show it at that field |
+| `no_content` | | `Content::read` of anything else | Treat it as plain text |
+| `no_product` | | `product` of what is no GS1 barcode or names none; a link without a GS1 number in it; `Epc::new` without anything that has a number | Say so |
+| `bad_tag` | | `Epc::read` of another sort of number, or a spoilt one | Leave the tag aside |
+| `bad_size` | | A size, `dpi`, or number of rows, lines or copies that is nought, less, no number, beyond reason, or that this sort does not have; modules below one dot | Fix the call |
+| `bad_colours` | | Scanners cannot tell them apart | Darker, or lighter |
+| `no_room` | | No room in the middle: no QR code, one too small, or a `level` too low | `Level::Highest` |
 | `outside` | | It would stand partly outside the label | Fix the layout, or take a smaller `module` |
+| `cannot` | `(&str)` | This printer language has no word for `tag`, `speed` or `after` | Leave it out, or set it at the printer |
+| `bad_answer` | | No printer answers so; or not all of it has come | Read on, or ask again |
 | `bad_picture` | | Neither PNG nor JPEG, broken, or above 50 million dots | Ask for another |
 | `bad_font` | `(usize)` | The typeface at this place is none; 0 also if there is none at all | Fix the file |
 | `no_family` | `(String)` | None of the typefaces is of this family | Fix the name |
 | `no_glyph` | `(char)` | No typeface has this letter | Add one that has |
 
-`Wrong`, each with `code()`: `Length`, `Letter`, `CheckDigit`, `Date`, `Value` (something it cannot say), `Twice` (there twice, with different values).
+`Wrong`, each with `code()`: `Length`, `Letter`, `CheckDigit`, `Date`, `Value` (something it cannot say), `Twice` (there twice, with different values; or two of which only one may be).
 
 ## Limits
 
@@ -223,22 +338,37 @@ These are fixed, since they come from the barcodes and the printers themselves; 
 | Dots an inch: `png` of a code, `Label::new` | 50 to 2400, 50 to 1200 |
 | Dots of the `png` of a code; of a label | 250 million; 100 million |
 | Dots of a picture read by `picture` or `scan` | 50 million |
+| `Content::read` | 8000 bytes |
 | Families in `Fonts` | 32 |
 
-Measured on one core of a laptop (Intel i5-12450H), optimised build:
+Measured on one core of a laptop (Intel i5-12450H), optimised build; from one run to the next they vary by a tenth, some by more:
 
 | | Time |
 | --- | --- |
-| Making a code: Code 128, Data Matrix, QR of an address | 0.7 µs, 4 µs, 22 µs |
-| QR of 900 bytes | 0.17 ms |
-| Drawing one: SVG, PNG at 300 dots an inch | 0.03 to 0.07 ms, 0.2 to 1.1 ms |
-| `Gs1::read` | 0.7 µs |
+| Making a code: Code 128, Data Matrix, QR of an address | 0.7 µs, 4.5 µs, 22 µs |
+| PDF417, DataBar, Aztec | 5 µs, 14 to 28 µs, 65 µs |
+| QR of 900 bytes | 0.15 ms |
+| Drawing one: SVG, PNG at 300 dots an inch | 0.02 to 0.07 ms, 0.25 to 1.2 ms |
+| `Gs1::read`; `Epc` made and read; `Content::read` of a Swiss bill | 0.8 µs; 2 µs; 1.6 µs |
 | `Fonts::new` with a typeface of Chinese, Japanese and Korean (19 MB) | 10 ms |
-| A label of 100 × 150 mm at 203 dots, with an address in Chinese, two barcodes and `zpl` | 0.8 ms |
-| A full one, with nine texts, four barcodes and a picture; its `png` | 2.3 ms; 2.1 ms |
-| `scan` of a photograph of 1600 × 1200 dots; of 12 million | 0.2 s, 0.5 s at most; 0.7 s |
+| A label of 100 × 150 mm at 203 dots, with an address in Chinese and two barcodes | 0.8 ms |
+| A full one, with nine texts, four barcodes and a picture | 2.3 ms |
+| Its `png`; `zpl`; `tspl`, `epl`, `escpos` | 2.1 ms; 0.3 ms; below 0.1 ms |
+| `scan` of 800 × 600 dots, of 12 million: every sort | 65 ms, 1.3 s |
+| The same: only goods; only QR, the first | 20 ms, 0.4 s; 13 ms, 0.3 s |
 
-Memory: `Fonts` holds its files, 20 MB for the typeface above, so keep one for the whole program and share it (`&Fonts` works from several threads at once). A label holds one byte a dot, 1 MB at 203 dots an inch. A thousand labels one after another stayed at 31 MB with the typefaces. `scan` takes some four bytes a dot, 50 MB for a photograph of 12 million. Nothing else is kept between calls.
+Memory: `Fonts` holds its files, 20 MB for the typeface above, so keep one for the whole program and share it (`&Fonts` works from several threads at once). A label holds one byte a dot, 1 MB at 203 dots an inch. A thousand labels one after another stayed at 30 MB with the typefaces. `scan` takes some five bytes a dot, 59 MB for a photograph of 12 million. Nothing else is kept between calls.
+
+It adds to a program: 0.7 MB to draw, 0.1 MB for `Gs1` or `Epc` alone, 0.5 MB for `Content`; 3 MB with `label`, 2.5 MB with `scan`.
+
+## What it was tried with
+
+- What is drawn was read back by zxing-cpp 3.2, thousands of codes of all sorts it knows, and most sorts were compared with Zint 2.16, too. **`Msi`, `Pharmacode` and those of the mail nothing here could read back**: they are the same as Zint's, module by module, and that is all that is known.
+- `zpl`, `tspl` and `epl` were drawn by labelize 1.14: 898 labels, each the same as `png` dot by dot. What only a printer does (darkness, speed, paper, cutting, RFID, beeps), `escpos` and `State` are by the handbooks of the makers.
+- `Epc` gives the numbers of the examples in annex E.3 of GS1's standard. `Content` reads what segno, qrbill, vobject and icalendar make, or they read what it makes.
+- Spoilt, cut and huge input came back as an error, or as what is still readable: nothing crashed.
+
+**Never tried: a real printer, a scanner held in the hand, an RFID tag, a phone, the app of a bank.** Print and scan one of each before you rely on it, and ask the mail, or the bank for Swiss bills, whether they want to see samples first.
 
 ## Why not other libraries
 
@@ -250,9 +380,9 @@ Memory: `Fonts` holds its files, 20 MB for the typeface above, so keep one for t
 | Text on labels | cosmic-text 0.19 | Used: breaks lines, takes letters from several typefaces, knows all scripts |
 | | fontdue, ab_glyph | Letters one by one: nothing for Arabic, Thai or lines |
 | Labels | zpl-builder, printers' own typefaces | Text looks different on each printer, Chinese needs a typeface stored in it, and no preview is sure |
-| Finding codes | rxing 0.9 | Used for squares. Not for bars: in some 80 of the 574 pictures it also saw UPC-E and EAN-8 that were not there, and in GS1-128 it loses where an element ends |
-| | zxing-cpp 3 | 534 of the 574, in half the time. C++: another compiler for every system |
+| Finding codes | rxing 0.9 | Used for squares but Aztec, which it misses when it stands askew. Not for bars: of the 455 photographs with bars it reads 189, here 401 are read |
+| | zxing-cpp 3.2 | As good, and some ten times as fast. C++: another compiler for every system |
 
 ## Licence
 
-Apache-2.0. See the file `NOTICE` for the tables of GS1 and the digits below barcodes.
+Apache-2.0. The file `NOTICE` says which tables come from GS1, Zint and rxing, and where the digits below barcodes and the typefaces of the tests are from.

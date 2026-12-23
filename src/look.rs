@@ -16,7 +16,7 @@ pub enum Middle {
     SwissCross,
 }
 
-/// How a barcode is drawn. All lengths are millimetres. On a [`Label`](crate::Label) colours are left aside: it is black.
+/// How a barcode is drawn. All lengths are millimetres. On a `Label` colours are left aside: it is black.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Look {
     /// How wide the thinnest bar, or the smallest square, is. Without it what is usual for the sort: 0.33 for bars, 0.4 for Data Matrix, 0.5 for the other squares and for mail. In dots it is rounded to whole ones, so that all are equal.

@@ -56,7 +56,7 @@ pub enum Kind {
     Qr,
     /// A QR code that holds elements of GS1.
     Gs1Qr,
-    /// The smallest QR codes, up to 35 digits or 15 bytes: for small parts.
+    /// The smallest QR codes, up to 30 digits or 13 bytes, 35 or 15 at [`Level::Low`]: for small parts.
     MicroQr,
     /// QR codes low and long, up to 361 digits or 150 bytes: for the edge of a board, the side of a tube.
     Rmqr,
@@ -275,7 +275,7 @@ impl Code {
         })
     }
 
-    /// Makes several QR codes, 2 to 16, that hold a text together: what is too long for one, or would be too large. Telephones and [`join`](crate::join) put them together in whatever order they are read.
+    /// Makes several QR codes, 2 to 16, that hold a text together: what is too long for one, or would be too large. Telephones and `join` put them together in whatever order they are read.
     pub fn joined(text: &str, count: usize, make: &Make) -> Result<Vec<Self>, Error> {
         make.check(Kind::Qr)?;
         if !(2..=16).contains(&count) {

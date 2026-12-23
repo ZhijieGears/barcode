@@ -177,7 +177,7 @@ pub fn book(number: &str) -> Result<String, Error> {
     Ok(format!("{wide}{check}"))
 }
 
-/// What a shop put itself into the number on goods it weighs, by its own pattern: `I` a digit of the item, `V` one of the price or the weight, `.` one to pass over, and a digit that has to be there. `in_store("2012345015508", "20IIIIIVVVVV.")` is `("12345", 1550)`. These patterns are each country's or shop's own: GS1 only says that such numbers begin with 02 or 20 to 29. `None` if it is another number, or its check digit is wrong.
+/// What a shop put itself into the number on goods it weighs, by its own pattern: `I` a digit of the item, `V` one of the price or the weight, `.` one to pass over, and a digit that has to be there. `in_store("2012345015500", "20IIIIIVVVVV.")` is `("12345", 1550)`. These patterns are each country's or shop's own: GS1 only says that such numbers begin with 02 or 20 to 29. `None` if it is another number, or its check digit is wrong.
 pub fn in_store(number: &str, pattern: &str) -> Option<(String, u64)> {
     let (digits, last) = number.split_at_checked(number.len().checked_sub(1)?)?;
     if number.len() != pattern.len() || number.len() > 14 || !last.starts_with(check_digit(digits)?)
