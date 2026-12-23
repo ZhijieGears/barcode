@@ -73,6 +73,10 @@ pub enum Error {
     BadFont(usize),
     /// No EPC in it that is read here.
     BadTag,
+    /// This printer language has no way to say what was asked for: `tag`, `speed` or `after`.
+    Cannot(&'static str),
+    /// No printer answers so.
+    BadAnswer,
     /// None of the typefaces is of this family.
     NoFamily(String),
     /// No typeface has this letter.
@@ -100,6 +104,8 @@ impl Error {
             Self::BadPicture => "bad_picture",
             Self::BadFont(_) => "bad_font",
             Self::BadTag => "bad_tag",
+            Self::Cannot(_) => "cannot",
+            Self::BadAnswer => "bad_answer",
             Self::NoFamily(_) => "no_family",
             Self::NoGlyph(_) => "no_glyph",
         }
@@ -113,6 +119,7 @@ impl fmt::Display for Error {
             Self::BadLetter(n) | Self::BadFont(n) => write!(f, ": {n}"),
             Self::BadCheckDigit(c) | Self::NoGlyph(c) => write!(f, ": {c}"),
             Self::UnknownAi(text) | Self::NoFamily(text) => write!(f, ": {text}"),
+            Self::Cannot(what) => write!(f, ": {what}"),
             Self::BadPart { ai, wrong } => write!(f, ": {ai}: {}", wrong.code()),
             Self::Empty
             | Self::BadLength
@@ -125,7 +132,8 @@ impl fmt::Display for Error {
             | Self::NoRoom
             | Self::Outside
             | Self::BadPicture
-            | Self::BadTag => Ok(()),
+            | Self::BadTag
+            | Self::BadAnswer => Ok(()),
         }
     }
 }

@@ -127,6 +127,8 @@ fn every_way_to_say_a_product_is_the_same() {
         "https://shop.example/x/01/4006381333931?utm=1",
         "(01)04006381333931(10)A",
         " 4006381333931\r\n",
+        "4006381333931+05",
+        "]E3400638133393152595",
     ] {
         assert_eq!(barcode::product(text).as_deref(), Ok(same), "{text:?}");
     }
@@ -170,4 +172,37 @@ fn prices_come_with_their_currency() {
         Some(("19.99".into(), Some("978".into())))
     );
     assert_eq!(price("(01)90614141000015"), None);
+}
+
+/// The examples of the agencies for ISBN, ISSN and ISMN.
+#[test]
+fn books_have_thirteen_digits() {
+    for (text, wanted) in [
+        ("ISBN 0-306-40615-2", "9780306406157"),
+        ("978-3-16-148410-0", "9783161484100"),
+        ("isbn-10: 0-8044-2957-X", "9780804429573"),
+        ("ISSN 0317-8471", "9770317847001"),
+        ("2434-561X", "9772434561006"),
+        ("ISMN 979-0-2600-0043-8", "9790260000438"),
+        ("M-2306-7118-7", "9790230671187"),
+        (
+            "ISBN\u{2010}13 978\u{2011}3\u{2011}16\u{2011}148410\u{2011}0",
+            "9783161484100",
+        ),
+    ] {
+        assert_eq!(barcode::book(text).as_deref(), Ok(wanted), "{text}");
+        assert_eq!(barcode::product(wanted).unwrap(), format!("0{wanted}"));
+    }
+    for (text, error) in [
+        ("0-306-40615-3", Error::BadCheckDigit('2')),
+        ("0-8044-2957-1", Error::BadCheckDigit('X')),
+        ("0317-8470", Error::BadCheckDigit('1')),
+        ("978-3-16-148410-1", Error::BadCheckDigit('0')),
+        ("4006381333931", Error::BadLength),
+        ("", Error::BadLength),
+        (" ISBN 0-306-4061A-2", Error::BadLetter(16)),
+        ("üü", Error::BadLetter(0)),
+    ] {
+        assert_eq!(barcode::book(text).unwrap_err(), error, "{text}");
+    }
 }

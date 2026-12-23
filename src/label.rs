@@ -181,7 +181,7 @@ pub struct Area {
 /// A label or a receipt, in the dots of its printer.
 #[derive(Clone, Debug)]
 pub struct Label {
-    dpi: u32,
+    pub(crate) dpi: u32,
     pub(crate) width: usize,
     pub(crate) height: usize,
     /// Bytes a row.

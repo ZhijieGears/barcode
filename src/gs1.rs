@@ -120,9 +120,75 @@ pub(crate) fn right(digits: &str) -> bool {
             .is_some_and(|(all, last)| check_digit(all).is_some_and(|c| last.starts_with(c)))
 }
 
-/// The number of the product behind anything a scanner reads: EAN-13, EAN-8, UPC-A, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front.
+/// The 13 digits for [`Kind::Ean13`](crate::Kind::Ean13) of a book, a periodical or printed music: an ISBN of 10 or 13 digits, an ISSN of 8, an ISMN of 13 or with an `M` in front. As they are printed, with or without hyphens and the name in front: `ISBN 0-306-40615-2`. The check digit has to be right.
+///
+/// The digits beside a periodical say its number: `format!("{}+05", book("ISSN 0317-8471")?)`.
+pub fn book(number: &str) -> Result<String, Error> {
+    let plain = number.replace(['\u{2010}', '\u{2011}', '\u{2012}', '\u{2013}'], "-");
+    let from = plain.len() - plain.trim_start().len();
+    let name = ["ISBN-13", "ISBN-10", "ISBN", "ISSN", "ISMN"]
+        .iter()
+        .find(|name| {
+            plain
+                .get(from..from + name.len())
+                .is_some_and(|t| t.eq_ignore_ascii_case(name))
+        });
+    let from = from + name.map_or(0, |name| name.len());
+    let mut all = String::new();
+    for (n, letter) in plain.chars().enumerate().skip(from) {
+        match letter {
+            '0'..='9' => all.push(letter),
+            'M' | 'm' if all.is_empty() => all.push_str("9790"),
+            // Ten, as the last one.
+            'X' | 'x' if matches!(all.len(), 7 | 9) => all.push('X'),
+            '-' | ':' => {}
+            _ if letter.is_whitespace() => {}
+            _ => return Err(Error::BadLetter(n)),
+        }
+    }
+    // The old ones are checked by eleven: each digit times its place from the right.
+    let by_eleven = |digits: &str| {
+        let sum = digits
+            .bytes()
+            .rev()
+            .zip(2..)
+            .map(|(d, n)| u32::from(d & 15) * n);
+        match (11 - sum.sum::<u32>() % 11) % 11 {
+            10 => 'X',
+            n => char::from_digit(n, 10).unwrap_or('0'),
+        }
+    };
+    let (digits, last) = all
+        .split_at_checked(all.len().saturating_sub(1))
+        .unwrap_or_default();
+    let (wide, wanted) = match all.len() {
+        10 => (format!("978{digits}"), by_eleven(digits)),
+        // Which edition it is of this price: the first.
+        8 => (format!("977{digits}00"), by_eleven(digits)),
+        13 if ["977", "978", "979"].iter().any(|p| all.starts_with(p)) => {
+            (digits.to_owned(), check_digit(digits).unwrap_or('0'))
+        }
+        _ => return Err(Error::BadLength),
+    };
+    if !last.starts_with(wanted) {
+        return Err(Error::BadCheckDigit(wanted));
+    }
+    let check = check_digit(&wide).unwrap_or('0');
+    Ok(format!("{wide}{check}"))
+}
+
+/// The number of the product behind anything a scanner reads: EAN-13, EAN-8, UPC-A, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front. Digits beside it, behind a plus or run together with it by the scanner, are left aside.
 pub fn product(scanned: &str) -> Result<String, Error> {
-    let plain = without_sort(scanned.trim());
+    let scanned = scanned.trim();
+    let plain = without_sort(scanned);
+    let plain = match scanned.get(..3) {
+        // An EAN-13 with what is beside it.
+        Some("]E3") => plain.get(..13).unwrap_or(plain),
+        _ => match plain.split_once('+') {
+            Some((goods, more)) if matches!(more.len(), 2 | 5) && digits(more) => goods,
+            _ => plain,
+        },
+    };
     if matches!(plain.len(), 8 | 12 | 13 | 14) && right(plain) {
         return Ok(format!("{plain:0>14}"));
     }

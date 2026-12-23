@@ -1,6 +1,9 @@
 use std::sync::LazyLock;
 
-use barcode::{Align, Area, Code, Error, Fonts, Kind, Label, Look, Search, Text, scan};
+use barcode::{
+    After, Align, Area, Code, Epc, Error, Fonts, Gs1, Kind, Label, Look, Paper, Print, Receipt,
+    Search, State, Text, scan,
+};
 
 use crate::dots;
 
@@ -425,58 +428,221 @@ fn read_zpl(zpl: &[u8]) -> Vec<Vec<bool>> {
     rows
 }
 
+/// Pictures of bytes behind a command, `x,y,` bytes a row, rows, and the first letters of what follows: 0 is black. What is left between them is the commands.
+fn read_bytes(
+    sent: &[u8],
+    word: &str,
+    tail: &str,
+    shown: &[Vec<bool>],
+) -> (Vec<Vec<bool>>, String) {
+    let mut rows = vec![vec![false; shown[0].len()]; shown.len()];
+    let (mut rest, mut said) = (sent, String::new());
+    while let Some(at) = rest.windows(word.len()).position(|w| w == word.as_bytes()) {
+        said.push_str(std::str::from_utf8(&rest[..at]).unwrap());
+        rest = &rest[at + word.len()..];
+        let mut next = || {
+            let end = rest.iter().position(|b| *b == b',').unwrap();
+            let number = std::str::from_utf8(&rest[..end]).unwrap().parse::<usize>();
+            rest = &rest[end + 1..];
+            number.unwrap()
+        };
+        let (x, y, wide, high) = (next(), next(), next(), next());
+        rest = rest.strip_prefix(tail.as_bytes()).unwrap();
+        for (n, row) in rest[..wide * high].chunks(wide).enumerate() {
+            for dot in 0..wide * 8 {
+                if row[dot / 8] >> (7 - dot % 8) & 1 == 0 {
+                    rows[y + n][x + dot] = true;
+                }
+            }
+        }
+        rest = &rest[wide * high..];
+    }
+    said.push_str(std::str::from_utf8(rest).unwrap());
+    (rows, said)
+}
+
+/// The rows of a receipt, and what stands before and behind them.
+fn read_escpos(sent: &[u8], wide: usize) -> (Vec<Vec<bool>>, Vec<u8>, Vec<u8>) {
+    let start = sent.windows(4).position(|w| w == b"\x1Dv0\0").unwrap();
+    let mut rest = &sent[start..];
+    let mut rows = Vec::new();
+    while let Some(piece) = rest.strip_prefix(b"\x1Dv0\0") {
+        let number = |n: usize| usize::from(piece[n]) + usize::from(piece[n + 1]) * 256;
+        let (bytes, high) = (number(0), number(2));
+        for row in piece[4..4 + bytes * high].chunks(bytes) {
+            let dot = |x: usize| row.get(x / 8).is_some_and(|b| b >> (7 - x % 8) & 1 == 1);
+            rows.push((0..wide).map(dot).collect());
+        }
+        rest = &piece[4 + bytes * high..];
+    }
+    (rows, sent[..start].to_vec(), rest.to_vec())
+}
+
 #[test]
 fn what_is_printed_is_what_is_shown() {
     for label in [full(), small()] {
         let shown = black(&label);
-        assert_eq!(read_zpl(&label.zpl(3)), shown);
-        assert!(label.zpl(3).ends_with(b"^PQ3^XZ\n"));
-        // Bytes, 0 is black.
-        let tspl = label.tspl(2, 3.0);
-        let mut rows = vec![vec![false; shown[0].len()]; shown.len()];
-        if let Some(at) = tspl.windows(7).position(|w| w == b"BITMAP ") {
-            let rest = &tspl[at + 7..];
-            let commas: Vec<usize> = rest
-                .iter()
-                .enumerate()
-                .filter(|b| *b.1 == b',')
-                .map(|b| b.0)
-                .take(5)
-                .collect();
-            let head = std::str::from_utf8(&rest[..commas[4]]).unwrap();
-            let n: Vec<usize> = head.split(',').map(|n| n.parse().unwrap()).collect();
-            let data = &rest[commas[4] + 1..];
-            for y in 0..n[3] {
-                for x in 0..n[2] * 8 {
-                    if data[y * n[2] + x / 8] >> (7 - x % 8) & 1 == 0 {
-                        rows[n[1] + y][n[0] + x] = true;
-                    }
-                }
-            }
-            assert!(data[n[2] * n[3]..].starts_with(b"\r\n"));
-        }
+        let print = Print {
+            copies: 3,
+            ..Print::default()
+        };
+        let zpl = label.zpl(&print).unwrap();
+        assert_eq!(read_zpl(&zpl), shown);
+        assert!(zpl.ends_with(b"^PQ3^XZ\n"));
+        let (rows, said) = read_bytes(&label.tspl(&print).unwrap(), "BITMAP ", "0,", &shown);
         assert_eq!(rows, shown);
-        assert!(tspl.ends_with(b"PRINT 1,2\r\n"));
-        // Bytes, 1 is black, in pieces.
-        let escpos = label.escpos(true);
-        let mut rest = escpos.strip_prefix(b"\x1B@").unwrap();
-        let mut rows = Vec::new();
-        while let Some(piece) = rest.strip_prefix(b"\x1Dv0\0") {
-            let (wide, high) = (
-                usize::from(piece[0]) + usize::from(piece[1]) * 256,
-                usize::from(piece[2]),
-            );
-            let data = &piece[4..4 + wide * high];
-            let one = |row: &[u8]| {
-                (0..shown[0].len())
-                    .map(|x| row[x / 8] >> (7 - x % 8) & 1 == 1)
-                    .collect()
-            };
-            rows.extend(data.chunks(wide).map(one).collect::<Vec<Vec<bool>>>());
-            rest = &piece[4 + wide * high..];
-        }
+        assert!(said.starts_with("SIZE ") && said.ends_with("\r\nPRINT 1,3\r\n"));
+        let (rows, said) = read_bytes(&label.epl(&print).unwrap(), "GW", "", &shown);
         assert_eq!(rows, shown);
-        assert_eq!(rest, b"\x1DVB\0");
+        assert!(said.starts_with("\nN\nq") && said.ends_with("\nP3\n"));
+        let receipt = Receipt {
+            cut: true,
+            ..Receipt::default()
+        };
+        let sent = label.escpos(&receipt).unwrap();
+        let (rows, before, behind) = read_escpos(&sent, shown[0].len());
+        assert_eq!(rows, shown);
+        assert_eq!(
+            (before.as_slice(), behind.as_slice()),
+            (&b"\x1B@"[..], &b"\x1DVB\0"[..])
+        );
+    }
+}
+
+/// The commands as the handbooks of the printers have them.
+#[test]
+fn printers_are_told_how() {
+    let mut label = Label::new(50.0, 30.0, 203).unwrap();
+    label.bar(5.0, 5.0, 10.0, 10.0).unwrap();
+    let gs1 = Gs1::read("(01)09506000134352(21)123456789").unwrap();
+    let mut print = Print {
+        copies: 2,
+        paper: Paper::Gap(3.0),
+        dark: Some(50),
+        speed: Some(4),
+        after: After::Peel,
+        turned: true,
+        tag: Some(Epc::new(&gs1, Some(11), 3).unwrap()),
+    };
+    let zpl = String::from_utf8(label.zpl(&print).unwrap()).unwrap();
+    let lines: Vec<&str> = zpl.lines().collect();
+    assert_eq!(lines[0], "~SD15");
+    assert_eq!(lines[1], "^XA^PW400^LL240^LH0,0^LS0^POI^MNY^MMP^PR4");
+    assert_eq!(lines[2], "^RS8^RFW,H^FD3066C4409047E140075BCD15^FS");
+    assert_eq!(lines.last(), Some(&"^PQ2^XZ"));
+    assert_eq!(label.tspl(&print).unwrap_err(), Error::Cannot("tag"));
+    assert_eq!(label.epl(&print).unwrap_err(), Error::Cannot("tag"));
+    print.tag = None;
+    let tspl = label.tspl(&print).unwrap();
+    let head = "SIZE 50.05 mm,30.03 mm\r\nGAP 3.00 mm,0 mm\r\nSET CUTTER OFF\r\nSET TEAR OFF\r\nSET PEEL ON\r\nDENSITY 8\r\nSPEED 4\r\nDIRECTION 0\r\nREFERENCE 0,0\r\nCLS\r\nBITMAP ";
+    assert!(tspl.starts_with(head.as_bytes()));
+    assert_eq!(label.epl(&print).unwrap_err(), Error::Cannot("speed"));
+    print.speed = None;
+    assert_eq!(label.epl(&print).unwrap_err(), Error::Cannot("after"));
+    print.after = After::AsSet;
+    assert!(
+        label
+            .epl(&print)
+            .unwrap()
+            .starts_with(b"\nN\nq400\nQ240,24\nD8\nZB\nGW")
+    );
+    print.paper = Paper::Mark(5.0);
+    assert!(
+        label
+            .epl(&print)
+            .unwrap()
+            .starts_with(b"\nN\nq400\nQ240,B40,0\n")
+    );
+
+    let receipt = Receipt {
+        cut: true,
+        drawer: 1,
+        beeps: 2,
+    };
+    let (_, before, behind) = read_escpos(&label.escpos(&receipt).unwrap(), 400);
+    assert_eq!(before, b"\x1B@\x1Bp\0\x19\xFA");
+    assert_eq!(behind, b"\x1DVB\0\x1BB\x02\x04");
+
+    for wrong in [
+        Print {
+            copies: 0,
+            ..Print::default()
+        },
+        Print {
+            paper: Paper::Gap(f64::NAN),
+            ..Print::default()
+        },
+        Print {
+            dark: Some(101),
+            ..Print::default()
+        },
+        Print {
+            speed: Some(0),
+            ..Print::default()
+        },
+    ] {
+        assert_eq!(label.zpl(&wrong).unwrap_err(), Error::BadSize);
+        assert_eq!(label.tspl(&wrong).unwrap_err(), Error::BadSize);
+        assert_eq!(label.epl(&wrong).unwrap_err(), Error::BadSize);
+    }
+    let wrong = Receipt {
+        drawer: 3,
+        ..Receipt::default()
+    };
+    assert_eq!(label.escpos(&wrong).unwrap_err(), Error::BadSize);
+}
+
+#[test]
+fn printers_say_how_they_are() {
+    // As Zebra's handbook has the three lines.
+    let hs = |first: &str, second: &str| {
+        State::of_zpl(
+            format!("\x02{first}\x03\r\n\x02{second}\x03\r\n\x021234,0\x03\r\n").as_bytes(),
+        )
+    };
+    let fine = "030,0,0,1245,000,0,0,0,000,0,0,0";
+    let state = hs(fine, "000,0,0,0,0,2,4,0,00000000,1,000").unwrap();
+    assert_eq!(state, State::default());
+    assert!(state.is_ready());
+    let state = hs(fine, "000,0,0,0,0,2,4,0,00000012,1,000").unwrap();
+    assert!(state.busy && state.is_ready() && state.left == 12);
+    let state = hs(
+        "030,1,1,1245,000,0,0,0,000,0,0,1",
+        "001,0,1,1,1,1,4,1,00000003,1,000",
+    )
+    .unwrap();
+    assert!(state.no_paper && state.paused && state.heat && state.open && state.no_ribbon);
+    assert!(state.waiting && !state.is_ready());
+
+    let tspl = |byte: u8| State::of_tspl(&[byte]).unwrap();
+    assert!(tspl(0).is_ready() && tspl(0x20).is_ready() && tspl(0x20).busy);
+    assert!(tspl(0x05).no_paper && tspl(0x05).open && !tspl(0x05).is_ready());
+    assert!(tspl(0x0A).stuck && tspl(0x0A).no_ribbon);
+    assert!(tspl(0x10).paused && tspl(0x80).fault);
+
+    let esc = |bytes: [u8; 4]| State::of_escpos(&bytes).unwrap();
+    assert_eq!(esc([0x12; 4]), State::default());
+    // The drawer is none of its faults.
+    assert_eq!(esc([0x16, 0x12, 0x12, 0x12]), State::default());
+    let open = esc([0x1A, 0x16, 0x12, 0x12]);
+    assert!(open.open && !open.fault && !open.is_ready());
+    let empty = esc([0x1A, 0x32, 0x12, 0x7E]);
+    assert!(empty.no_paper && empty.little_paper && !empty.is_ready());
+    assert!(esc([0x12, 0x12, 0x12, 0x1E]).little_paper);
+    assert!(esc([0x1A, 0x52, 0x1A, 0x12]).stuck);
+    assert!(esc([0x1A, 0x12, 0x12, 0x12]).fault);
+
+    for wrong in [
+        &b""[..],
+        b"abc",
+        b"\x02\x03",
+        b"\x02a,b\x03\x02c\x03",
+        &[0; 4],
+        &[0xFF; 4],
+    ] {
+        assert_eq!(State::of_zpl(wrong).unwrap_err(), Error::BadAnswer);
+        assert_eq!(State::of_tspl(wrong).unwrap_err(), Error::BadAnswer);
+        assert_eq!(State::of_escpos(wrong).unwrap_err(), Error::BadAnswer);
     }
 }
 
@@ -524,7 +690,7 @@ fn codes_on_a_label_are_read_again() {
 #[test]
 fn the_same_label_is_the_same_bytes() {
     let (a, b) = (full(), full());
-    assert_eq!(a.zpl(1), b.zpl(1));
+    assert_eq!(a.zpl(&Print::default()), b.zpl(&Print::default()));
     assert_eq!(
         dots(
             &Code::new(Kind::Qr, "x")
