@@ -1,10 +1,11 @@
 //! Squares found in pictures: QR and its relatives, Data Matrix, Aztec, and PDF417. What reads them is `rxing`; here is where to look, and what comes out.
 
-use rxing::common::{CharacterSet, HybridBinarizer, string_utils::guessCharset};
+use rxing::common::{CharacterSet, HybridBinarizer, Result, string_utils::guessCharset};
 use rxing::multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader as _};
 use rxing::{
-    BarcodeFormat, Binarizer as _, BinaryBitmap, DecodeHints, Luma8LuminanceSource,
+    BarcodeFormat, Binarizer, BinaryBitmap, DecodeHints, Exceptions, Luma8LuminanceSource,
     MultiUseMultiFormatReader, RXingResult, RXingResultMetadataType, RXingResultMetadataValue,
+    Reader,
 };
 
 use crate::code::Kind;
@@ -32,30 +33,39 @@ impl Square {
 
 /// Which of them are looked for.
 pub(crate) struct Formats {
-    all: Vec<BarcodeFormat>,
+    /// In the order they are looked for; those together that one reader finds.
+    all: Vec<Vec<BarcodeFormat>>,
     aztec: bool,
     small: bool,
 }
 
 impl Formats {
     pub fn of(wanted: impl Fn(Kind) -> bool) -> Self {
+        let small = wanted(Kind::MicroQr) || wanted(Kind::Rmqr);
         let sorts = [
-            (BarcodeFormat::QR_CODE, Kind::Qr),
-            (BarcodeFormat::QR_CODE, Kind::Gs1Qr),
-            (BarcodeFormat::DATA_MATRIX, Kind::DataMatrix),
-            (BarcodeFormat::DATA_MATRIX, Kind::Gs1DataMatrix),
-            (BarcodeFormat::MICRO_QR_CODE, Kind::MicroQr),
-            // The reader that takes several sorts finds these with the small ones, and not by their own name.
-            (BarcodeFormat::MICRO_QR_CODE, Kind::Rmqr),
-            (BarcodeFormat::RECTANGULAR_MICRO_QR_CODE, Kind::Rmqr),
-            (BarcodeFormat::PDF_417, Kind::Pdf417),
+            (
+                wanted(Kind::Qr) || wanted(Kind::Gs1Qr),
+                vec![BarcodeFormat::QR_CODE],
+            ),
+            (
+                wanted(Kind::DataMatrix) || wanted(Kind::Gs1DataMatrix),
+                vec![BarcodeFormat::DATA_MATRIX],
+            ),
+            (wanted(Kind::Pdf417), vec![BarcodeFormat::PDF_417]),
+            // The second is found only if the first is asked for, too.
+            (
+                small,
+                vec![
+                    BarcodeFormat::MICRO_QR_CODE,
+                    BarcodeFormat::RECTANGULAR_MICRO_QR_CODE,
+                ],
+            ),
         ];
-        let mut all: Vec<_> = sorts.iter().filter(|s| wanted(s.1)).map(|s| s.0).collect();
-        all.dedup();
+        let all = sorts.into_iter().filter(|s| s.0).map(|s| s.1).collect();
         Self {
             all,
             aztec: wanted(Kind::Aztec),
-            small: wanted(Kind::MicroQr) || wanted(Kind::Rmqr),
+            small,
         }
     }
 }
@@ -176,23 +186,48 @@ fn source(picture: &Grey) -> Option<Luma8LuminanceSource> {
     Luma8LuminanceSource::new(picture.dots.clone(), width, height).ok()
 }
 
+/// Looks for one sort after the other. Given all at once, `rxing` takes them in the order of a set, which is another in each run; and what it finds first decides where it goes on.
+struct InOrder(Vec<(DecodeHints, MultiUseMultiFormatReader)>);
+
+impl Reader for InOrder {
+    fn decode<B: Binarizer>(&mut self, dots: &mut BinaryBitmap<B>) -> Result<RXingResult> {
+        for (hints, reader) in &mut self.0 {
+            if let Ok(found) = reader.decode_with_hints(dots, hints) {
+                return Ok(found);
+            }
+        }
+        Err(Exceptions::NOT_FOUND)
+    }
+
+    fn decode_with_hints<B: Binarizer>(
+        &mut self,
+        dots: &mut BinaryBitmap<B>,
+        _: &DecodeHints,
+    ) -> Result<RXingResult> {
+        self.decode(dots)
+    }
+}
+
 /// `inverted` looks for light ones on dark, too.
 fn once(picture: &Grey, times: f32, formats: &Formats, inverted: bool) -> Vec<Square> {
     let Some(source) = source(picture) else {
         return Vec::new();
     };
-    let hints = DecodeHints {
-        PossibleFormats: Some(formats.all.iter().copied().collect()),
-        TryHarder: Some(true),
-        AlsoInverted: Some(inverted),
-        // So that each byte becomes a letter: which text they are is found out below.
-        CharacterSet: Some("ISO-8859-1".to_owned()),
-        ..DecodeHints::default()
+    let one = |formats: &Vec<BarcodeFormat>| {
+        let hints = DecodeHints {
+            PossibleFormats: Some(formats.iter().copied().collect()),
+            TryHarder: Some(true),
+            AlsoInverted: Some(inverted),
+            // So that each byte becomes a letter: which text they are is found out below.
+            CharacterSet: Some("ISO-8859-1".to_owned()),
+            ..DecodeHints::default()
+        };
+        (hints, MultiUseMultiFormatReader::default())
     };
-    let mut reader = GenericMultipleBarcodeReader::new(MultiUseMultiFormatReader::default());
+    let readers = InOrder(formats.all.iter().map(one).collect());
     let mut dots = BinaryBitmap::new(HybridBinarizer::new(source));
-    let found = reader
-        .decode_multiple_with_hints(&mut dots, &hints)
+    let found = GenericMultipleBarcodeReader::new(readers)
+        .decode_multiple(&mut dots)
         .unwrap_or_default();
     found.iter().filter_map(|f| read(f, times)).collect()
 }

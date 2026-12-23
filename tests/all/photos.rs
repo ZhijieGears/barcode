@@ -121,6 +121,32 @@ fn long_ones_are_found_in_any_direction() {
     }
 }
 
+/// Close to each other, what is found first decides where the search goes on: it has to be the same each time.
+#[test]
+fn the_same_picture_gives_the_same_codes() {
+    let mut label = Label::new(62.0, 52.0, 203).unwrap();
+    for (kind, text, x, y) in [
+        (Kind::Pdf417, "PDF417 Code", 18.0, 1.0),
+        (Kind::Qr, "QR Code", 1.0, 22.0),
+        (Kind::DataMatrix, "Data Matrix Code", 26.0, 22.0),
+        (Kind::MicroQr, "12345", 40.0, 30.0),
+        (Kind::Qr, "another QR Code", 26.0, 33.0),
+    ] {
+        let look = Look {
+            quiet: false,
+            ..Look::default()
+        };
+        let code = Code::new(kind, text).unwrap();
+        label.code(&code, &look, x, y, 0).unwrap();
+    }
+    let picture = label.png();
+    let first = scan(&picture, &Search::default()).unwrap();
+    assert!(first.len() > 2, "{first:?}");
+    for _ in 0..30 {
+        assert_eq!(scan(&picture, &Search::default()).unwrap(), first);
+    }
+}
+
 /// Bars of any width are no barcode.
 #[test]
 fn stripes_are_nothing() {
