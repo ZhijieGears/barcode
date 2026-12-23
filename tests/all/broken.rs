@@ -109,7 +109,9 @@ fn whatever_is_scanned_is_read_or_refused() {
             .collect();
         if let Ok(read) = Gs1::read(&text) {
             // What was read is read again, in every form.
-            assert_eq!(Gs1::read(&read.raw()).as_ref(), Ok(&read), "{text:?}");
+            // Digits alone may be the number of a product: a scanner says that they are elements.
+            let raw = format!("]C1{}", read.raw());
+            assert_eq!(Gs1::read(&raw).as_ref(), Ok(&read), "{text:?}");
             assert_eq!(Gs1::read(&read.brackets()).as_ref(), Ok(&read), "{text:?}");
         }
         let _ = (

@@ -160,6 +160,62 @@ fn a_product_alone_is_no_list_of_elements() {
     assert_eq!(barcode::product("HU 4711").unwrap_err(), Error::NoProduct);
 }
 
+/// What people type wrong every day: numbers of Germany begin with 400, which is an element, too.
+#[test]
+fn a_product_typed_wrong_is_no_list_of_elements() {
+    for (text, error) in [
+        ("4006381333930", Error::BadCheckDigit('1')),
+        ("4006381333930+05", Error::BadCheckDigit('1')),
+        (" 4006381333930\n", Error::BadCheckDigit('1')),
+        // Without the check digit it is as long as a UPC-A.
+        ("400638133393", Error::BadCheckDigit('0')),
+        ("036000291453", Error::BadCheckDigit('2')),
+        ("96385075", Error::BadCheckDigit('4')),
+        ("15400141288764", Error::BadCheckDigit('3')),
+        ("10123456789012", Error::BadCheckDigit('9')),
+        // A UPC-A without its check digit.
+        ("41234567890", Error::BadLength),
+        ("]E04006381333930", Error::BadCheckDigit('1')),
+    ] {
+        assert_eq!(Gs1::read(text).unwrap_err(), error, "{text}");
+        assert_eq!(barcode::product(text).unwrap_err(), error, "{text}");
+    }
+    // With the digits of an issue beside it, as `product` has it.
+    let read = |text: &str| Gs1::read(text).map(|g| g.brackets());
+    assert_eq!(read("4006381333931+05").unwrap(), "(01)04006381333931");
+    assert_eq!(read("]E3400638133393152595").unwrap(), "(01)04006381333931");
+    // A scanner that says so, brackets, and control characters leave no doubt.
+    assert_eq!(read("]C14006381333930").unwrap(), "(400)6381333930");
+    assert_eq!(read("]C14006381333931").unwrap(), "(400)6381333931");
+    assert_eq!(read("(400)6381333930").unwrap(), "(400)6381333930");
+    assert_eq!(read("]C110123456789012").unwrap(), "(10)123456789012");
+    assert_eq!(read("40063813\u{1D}3021").unwrap(), "(400)63813(30)21");
+    assert_eq!(
+        barcode::product("]C14006381333931").unwrap_err(),
+        Error::NoProduct
+    );
+    // Days are as long as an EAN-8.
+    assert_eq!(read("17271231").unwrap(), "(17)271231");
+    assert_eq!(barcode::product("17271231").unwrap_err(), Error::NoProduct);
+}
+
+/// 04252614 is 042100005264 written short, as the General Specifications have it.
+#[test]
+fn the_short_form_of_a_upc_is_the_same_product() {
+    assert_eq!(
+        barcode::product("04252614").as_deref(),
+        Ok("00042100005264")
+    );
+    assert_eq!(
+        Gs1::read("04252614").unwrap().gtin(),
+        Some("00042100005264")
+    );
+    assert_eq!(
+        barcode::product("04252615").unwrap_err().code(),
+        "bad_check_digit"
+    );
+}
+
 #[test]
 fn prices_come_with_their_currency() {
     let price = |text: &str| Gs1::read(text).unwrap().price();

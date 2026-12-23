@@ -197,22 +197,16 @@ pub fn in_store(number: &str, pattern: &str) -> Option<(String, u64)> {
     Some((item, value))
 }
 
-/// The number of the product behind anything a scanner reads: EAN-13, EAN-8, UPC-A, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front. Digits beside it, behind a plus or run together with it by the scanner, are left aside.
+/// The number of the product behind anything a scanner reads or somebody types: EAN-13, EAN-8, UPC-A, UPC-E, ITF-14, or a GS1 barcode or link that holds one. Always 14 digits, with noughts in front. Digits beside it, behind a plus or run together with it by the scanner, are left aside. A wrong check digit is [`Error::BadCheckDigit`], one that is missing [`Error::BadLength`]; what is no number of a product is [`Error::NoProduct`]. What digits alone are is said at [`Gs1::read`].
 pub fn product(scanned: &str) -> Result<String, Error> {
-    let scanned = scanned.trim();
-    let plain = without_sort(scanned);
-    let plain = match scanned.get(..3) {
-        // An EAN-13 with what is beside it.
-        Some("]E3") => plain.get(..13).unwrap_or(plain),
-        _ => match plain.split_once('+') {
-            Some((goods, more)) if matches!(more.len(), 2 | 5) && digits(more) => goods,
-            _ => plain,
-        },
-    };
-    if matches!(plain.len(), 8 | 12 | 13 | 14) && right(plain) {
-        return Ok(format!("{plain:0>14}"));
+    let text = trimmed(scanned);
+    match alone(text) {
+        // Asked for a product, a day that could be one is one.
+        Some(Err(_)) if is_day(text) => return Err(Error::NoProduct),
+        Some(goods) => return goods,
+        None => {}
     }
-    let read = Gs1::read(scanned).map_err(|error| match error {
+    let read = Gs1::read(text).map_err(|error| match error {
         Error::UnknownAi(_) => Error::NoProduct,
         error => error,
     })?;
@@ -220,40 +214,107 @@ pub fn product(scanned: &str) -> Result<String, Error> {
     gtin.map(str::to_owned).ok_or(Error::NoProduct)
 }
 
-/// Some scanners say first what sort of barcode it was: `]C1`.
-fn without_sort(text: &str) -> &str {
-    match text.strip_prefix(']') {
-        Some(rest) => rest.get(2..).unwrap_or(text),
-        None => text,
+fn trimmed(text: &str) -> &str {
+    text.trim_matches([' ', '\r', '\n', '\t'])
+}
+
+/// Some scanners say first what sort of barcode it was, `]C1`: these two letters, and the rest.
+fn sorted(text: &str) -> (&str, &str) {
+    let sort = text
+        .strip_prefix(']')
+        .and_then(|rest| rest.split_at_checked(2));
+    sort.unwrap_or(("", text))
+}
+
+/// These hold elements of GS1, and nothing else.
+fn is_elements(sort: &str) -> bool {
+    matches!(
+        sort,
+        "C1" | "e0" | "e1" | "e2" | "d2" | "d5" | "Q3" | "Q4" | "J1"
+    )
+}
+
+/// An element that is a day and nothing else, `17271219`: as long as an EAN-8. What a scanner says to be from a shop is none.
+fn is_day(text: &str) -> bool {
+    let (sort, text) = sorted(text);
+    !sort.starts_with('E')
+        && text.len() == 8
+        && ["11", "12", "13", "15", "16", "17"]
+            .iter()
+            .any(|ai| text.starts_with(ai))
+        && Gs1::from_raw(text).is_ok()
+}
+
+/// The 12 digits of the UPC-A that a UPC-E stands for, if its check digit is right.
+pub(crate) fn from_upc_e(text: &str) -> Option<String> {
+    if text.len() != 8 || !digits(text) || !text.starts_with(['0', '1']) {
+        return None;
     }
+    let (short, last) = text.split_at_checked(7)?;
+    let wide = crate::linear::wide(short)?;
+    let check = check_digit(&wide)?;
+    last.starts_with(check).then(|| format!("{wide}{check}"))
+}
+
+/// The number of a product as 14 digits, if a text is nothing else: as many digits as such a number has, with two or five more behind a plus or not. `None` if it is something else.
+fn alone(text: &str) -> Option<Result<String, Error>> {
+    let (sort, rest) = sorted(text);
+    let goods = match sort {
+        _ if is_elements(sort) => return None,
+        // With what is beside it.
+        "E3" => rest.get(..13).unwrap_or(rest),
+        _ => match rest.split_once('+') {
+            Some((goods, more)) if matches!(more.len(), 2 | 5) && digits(more) => goods,
+            _ => rest,
+        },
+    };
+    if !digits(goods) || !matches!(goods.len(), 8 | 11..=14) {
+        return None;
+    }
+    // A UPC-A without its check digit, which some scanners leave out.
+    if goods.len() == 11 {
+        return Some(Err(Error::BadLength));
+    }
+    // An EAN-8 with a nought in front is never sold outside one shop; with a 1 it may be a day, too.
+    let short = from_upc_e(goods).filter(|_| sort != "E4");
+    let (all, last) = goods.split_at_checked(goods.len() - 1)?;
+    let check = check_digit(all)?;
+    let is_right = last.starts_with(check);
+    Some(match short {
+        Some(wide) if goods.starts_with('0') || !is_right && !is_day(text) => {
+            Ok(format!("{wide:0>14}"))
+        }
+        _ if is_right => Ok(format!("{goods:0>14}")),
+        _ => Err(Error::BadCheckDigit(check)),
+    })
 }
 
 impl Gs1 {
-    /// Reads what a scanner gives: raw, with the control character 29 after elements of open length; the form for people, `(01)..(10)..`; or a GS1 Digital Link, `https://..`. A scanner may say first which sort of barcode it was: `]d2`, `]E0`.
+    /// Reads what a scanner gives: raw, with the control character 29 after elements of open length; the form for people, `(01)..(10)..`; or a GS1 Digital Link, `https://..`. A scanner may say first which sort of barcode it was, its symbology identifier: `]d2`, `]E0`. Set it so.
+    ///
+    /// Without that, digits alone could be two things: `4006381333930` is a product's number typed wrong, or the element 400. As many digits as such a number has, 8, 12, 13 or 14, are always that number, and the error is [`Error::BadCheckDigit`] if the last one is wrong; 11 are one without its check digit, [`Error::BadLength`]. Only a day alone, `17271219`, stays an element. Behind `]C1` and the others of GS1 everything is elements.
     pub fn read(text: &str) -> Result<Self, Error> {
-        let text = text.trim_matches([' ', '\r', '\n', '\t']);
-        if text.starts_with("]E") {
-            // The barcodes of shops hold a GTIN and nothing else.
-            let digits = without_sort(text);
-            return Self::new([("01", format!("{digits:0>14}"))]);
+        let text = trimmed(text);
+        let (sort, rest) = sorted(text);
+        if !is_day(text)
+            && let Some(goods) = alone(text)
+        {
+            return Self::new([("01", goods?)]);
         }
-        let text = without_sort(text);
-        if text.starts_with('(') {
-            return Self::from_brackets(text);
+        if sort.starts_with('E') {
+            // The barcodes of shops hold the number of a product and nothing else.
+            return Self::new([("01", format!("{rest:0>14}"))]);
         }
-        let scheme = text
+        if rest.starts_with('(') {
+            return Self::from_brackets(rest);
+        }
+        let scheme = rest
             .split_once("://")
             .map(|(scheme, _)| scheme.to_ascii_lowercase());
         if scheme.is_some_and(|s| s == "http" || s == "https") {
-            return Self::from_link(text);
+            return Self::from_link(rest);
         }
-        let read = Self::from_raw(text);
-        // The number of a product alone, as shops scan it. Of 8 digits those that begin with 1 may be a day or a batch, too: `17271219`.
-        let goods = right(text) && matches!(text.len(), 8 | 12 | 13 | 14);
-        if goods && !(text.len() == 8 && text.starts_with('1') && read.is_ok()) {
-            return Self::new([("01", format!("{text:0>14}"))]);
-        }
-        read
+        Self::from_raw(rest)
     }
 
     fn from_raw(text: &str) -> Result<Self, Error> {
@@ -484,7 +545,7 @@ impl Gs1 {
         out
     }
 
-    /// The form scanners give, the control character 29 after elements of open length.
+    /// The form scanners give, the control character 29 after elements of open length. To read it again put `]C1` in front: elements that are digits only may be as long as the number of a product.
     pub fn raw(&self) -> String {
         let mut out = String::new();
         let mut open = false;
